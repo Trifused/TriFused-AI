@@ -78,10 +78,10 @@
     "pkr": "PKR"
   },
   "vibe2a": {
-    "badge": "Outil d'Analyse de Site Gratuit",
-    "title_line1": "Vibe Code Votre Site vers",
-    "title_line2": "A avec des Rapports IA-Native",
-    "subtitle": "Obtenez le score de santé complet de votre site en secondes. Huit vérifications critiques, un rapport IA-ready, zéro supposition.",
+    "badge": "Lancez Vibe2A Avant de Publier",
+    "title_line1": "Transformez N'importe Quel Site en",
+    "title_line2": "Actif A-Grade, Prêt pour l'IA",
+    "subtitle": "Un scan. Huit vérifications. Corrections actionnables en moins de 30 secondes. Voyez exactement quoi corriger avant de lancer, faire de la pub, ou pitcher.",
     "placeholder": "Entrez l'URL de votre site (ex: exemple.fr)",
     "analyze": "Analyser Mon Site",
     "deep_scan": "Scan de Performance Approfondi",
