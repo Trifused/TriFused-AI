@@ -954,15 +954,15 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
             <h2 className="text-2xl font-bold text-white mb-6">{t('vibe2a.social_proof_title')}</h2>
             <div className="grid grid-cols-3 gap-6 max-w-2xl mx-auto">
               <div>
-                <div className="text-3xl md:text-4xl font-bold text-cyan-400 mb-1">500+</div>
+                <div className="text-3xl md:text-4xl font-bold text-cyan-400 mb-1">{scanCount !== undefined ? `${scanCount}+` : '100+'}</div>
                 <p className="text-sm text-slate-400">{t('vibe2a.sites_analyzed')}</p>
               </div>
               <div>
-                <div className="text-3xl md:text-4xl font-bold text-green-400 mb-1">+15</div>
+                <div className="text-3xl md:text-4xl font-bold text-green-400 mb-1">+12</div>
                 <p className="text-sm text-slate-400">{t('vibe2a.avg_improvement')}</p>
               </div>
               <div>
-                <div className="text-3xl md:text-4xl font-bold text-purple-400 mb-1">100%</div>
+                <div className="text-3xl md:text-4xl font-bold text-purple-400 mb-1">8+</div>
                 <p className="text-sm text-slate-400">{t('vibe2a.actionable_rate')}</p>
               </div>
             </div>
