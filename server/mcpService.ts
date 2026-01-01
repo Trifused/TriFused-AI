@@ -6,6 +6,7 @@ import {
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { storage } from "./storage";
+import dns from "dns/promises";
 
 export interface HealthCheckResult {
   status: "healthy" | "degraded" | "unhealthy";
@@ -211,6 +212,51 @@ const COMPARE_WEBSITES_TOOL: Tool = {
   },
 };
 
+const SCAN_DOMAIN_TOOL: Tool = {
+  name: "scan_domain",
+  description: "Scan a domain for DNS, hosting geo-location, IP info, redirects, and blacklist status. Returns detailed domain intelligence.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      domain: {
+        type: "string",
+        description: "Domain to scan (e.g., example.com)",
+      },
+    },
+    required: ["domain"],
+  },
+};
+
+const SCAN_EMAIL_SECURITY_TOOL: Tool = {
+  name: "scan_email_security",
+  description: "Check email security configuration including MX records, SPF, DKIM, and DMARC. Returns authentication status and recommendations.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      domain: {
+        type: "string",
+        description: "Domain to check email security for (e.g., example.com)",
+      },
+    },
+    required: ["domain"],
+  },
+};
+
+const SCAN_COMPLIANCE_TOOL: Tool = {
+  name: "scan_compliance",
+  description: "Scan a website for regulatory compliance indicators including FDIC, PCI-DSS, GDPR, SEC, ADA/WCAG, and FCA requirements.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: {
+        type: "string",
+        description: "Full URL of website to scan for compliance",
+      },
+    },
+    required: ["url"],
+  },
+};
+
 const BOOK_CONSULTATION_TOOL: Tool = {
   name: "book_consultation",
   description: "Submit a consultation request to discuss website improvements or TriFused services. Creates a contact submission for follow-up.",
@@ -259,7 +305,7 @@ export class MCPHealthCheckService {
       },
       tools: this.getTools(),
       capabilities: {
-        tools: ["check_website_health", "get_website_grade", "get_website_scorecard", "analyze_ai_readiness", "get_improvement_recommendations", "compare_websites", "list_graded_websites", "get_blog_posts", "get_services", "get_api_documentation", "get_about", "book_consultation"],
+        tools: ["check_website_health", "get_website_grade", "get_website_scorecard", "analyze_ai_readiness", "get_improvement_recommendations", "compare_websites", "scan_domain", "scan_email_security", "scan_compliance", "list_graded_websites", "get_blog_posts", "get_services", "get_api_documentation", "get_about", "book_consultation"],
         resources: [],
         prompts: [],
       },
@@ -282,6 +328,9 @@ export class MCPHealthCheckService {
       ANALYZE_AI_READINESS_TOOL,
       GET_IMPROVEMENT_RECOMMENDATIONS_TOOL,
       COMPARE_WEBSITES_TOOL,
+      SCAN_DOMAIN_TOOL,
+      SCAN_EMAIL_SECURITY_TOOL,
+      SCAN_COMPLIANCE_TOOL,
       LIST_GRADED_WEBSITES_TOOL,
       GET_BLOG_POSTS_TOOL,
       GET_SERVICES_TOOL,
@@ -811,6 +860,343 @@ export class MCPHealthCheckService {
     };
   }
 
+  async scanDomain(domain: string) {
+    if (!domain || typeof domain !== 'string') {
+      return { error: "Missing required field: domain", success: false };
+    }
+
+    // Clean domain - remove protocol and path if provided
+    const cleanDomain = domain.replace(/^https?:\/\//, '').split('/')[0].toLowerCase();
+
+    const result: Record<string, any> = {
+      domain: cleanDomain,
+      timestamp: new Date().toISOString(),
+      dns: {},
+      hosting: {},
+      blacklist: {},
+    };
+
+    // DNS Resolution
+    try {
+      const addresses = await dns.resolve4(cleanDomain);
+      result.dns.ipv4 = addresses;
+      result.dns.hasIpv4 = true;
+    } catch {
+      result.dns.ipv4 = [];
+      result.dns.hasIpv4 = false;
+    }
+
+    try {
+      const addresses = await dns.resolve6(cleanDomain);
+      result.dns.ipv6 = addresses;
+      result.dns.hasIpv6 = true;
+    } catch {
+      result.dns.ipv6 = [];
+      result.dns.hasIpv6 = false;
+    }
+
+    // Nameservers
+    try {
+      const ns = await dns.resolveNs(cleanDomain);
+      result.dns.nameservers = ns;
+    } catch {
+      result.dns.nameservers = [];
+    }
+
+    // CNAME records
+    try {
+      const cname = await dns.resolveCname(cleanDomain);
+      result.dns.cname = cname;
+    } catch {
+      result.dns.cname = [];
+    }
+
+    // TXT records
+    try {
+      const txt = await dns.resolveTxt(cleanDomain);
+      result.dns.txtRecords = txt.flat();
+    } catch {
+      result.dns.txtRecords = [];
+    }
+
+    // Hosting geo-location using ip-api.com
+    if (result.dns.ipv4 && result.dns.ipv4.length > 0) {
+      const ip = result.dns.ipv4[0];
+      try {
+        const response = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,isp,as,org`);
+        if (response.ok) {
+          const data = await response.json() as any;
+          if (data.status === 'success') {
+            result.hosting = {
+              ip,
+              country: data.country,
+              countryCode: data.countryCode,
+              region: data.regionName,
+              city: data.city,
+              isp: data.isp,
+              asn: data.as,
+              organization: data.org,
+            };
+          }
+        }
+      } catch {
+        result.hosting.ip = ip;
+        result.hosting.error = 'Could not resolve geo-location';
+      }
+
+      // Blacklist check
+      const blacklists = ['zen.spamhaus.org', 'bl.spamcop.net', 'b.barracudacentral.org'];
+      const reversedIp = ip.split('.').reverse().join('.');
+      const listedOn: string[] = [];
+      
+      for (const bl of blacklists) {
+        try {
+          await dns.resolve4(`${reversedIp}.${bl}`);
+          listedOn.push(bl);
+        } catch {
+          // Not listed
+        }
+      }
+      
+      result.blacklist = {
+        status: listedOn.length > 0 ? 'listed' : 'clean',
+        checkedLists: blacklists,
+        listedOn,
+      };
+    }
+
+    // Check for redirects
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const response = await fetch(`https://${cleanDomain}`, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      
+      result.redirects = {
+        hasHttps: true,
+        statusCode: response.status,
+        redirectsTo: response.headers.get('location') || null,
+      };
+    } catch {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        const response = await fetch(`http://${cleanDomain}`, {
+          method: 'HEAD',
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        
+        result.redirects = {
+          hasHttps: false,
+          statusCode: response.status,
+          redirectsTo: response.headers.get('location') || null,
+        };
+      } catch {
+        result.redirects = { error: 'Domain unreachable' };
+      }
+    }
+
+    return result;
+  }
+
+  async scanEmailSecurity(domain: string) {
+    if (!domain || typeof domain !== 'string') {
+      return { error: "Missing required field: domain", success: false };
+    }
+
+    // Clean domain
+    const cleanDomain = domain.replace(/^https?:\/\//, '').split('/')[0].toLowerCase();
+
+    const result: Record<string, any> = {
+      domain: cleanDomain,
+      timestamp: new Date().toISOString(),
+      score: 100,
+      findings: [],
+    };
+
+    // MX Records
+    try {
+      const mx = await dns.resolveMx(cleanDomain);
+      result.mxRecords = mx.map(r => ({ exchange: r.exchange, priority: r.priority }));
+      if (mx.length > 0) {
+        result.findings.push({ check: 'MX Records', status: 'pass', detail: `${mx.length} MX record(s) configured` });
+      } else {
+        result.findings.push({ check: 'MX Records', status: 'fail', detail: 'No MX records found' });
+        result.score -= 20;
+      }
+    } catch {
+      result.mxRecords = [];
+      result.findings.push({ check: 'MX Records', status: 'fail', detail: 'No MX records found' });
+      result.score -= 20;
+    }
+
+    // SPF Record
+    try {
+      const txtRecords = await dns.resolveTxt(cleanDomain);
+      const spf = txtRecords.flat().find(r => r.startsWith('v=spf1'));
+      if (spf) {
+        result.spf = { record: spf, status: 'configured' };
+        result.findings.push({ check: 'SPF', status: 'pass', detail: 'SPF record configured' });
+      } else {
+        result.spf = { record: null, status: 'missing' };
+        result.findings.push({ check: 'SPF', status: 'fail', detail: 'Missing SPF record', recommendation: 'Add v=spf1 include:_spf.google.com ~all' });
+        result.score -= 25;
+      }
+    } catch {
+      result.spf = { record: null, status: 'missing' };
+      result.findings.push({ check: 'SPF', status: 'fail', detail: 'Missing SPF record' });
+      result.score -= 25;
+    }
+
+    // DMARC Record
+    try {
+      const dmarcRecords = await dns.resolveTxt(`_dmarc.${cleanDomain}`);
+      const dmarc = dmarcRecords.flat().find(r => r.startsWith('v=DMARC1'));
+      if (dmarc) {
+        result.dmarc = { record: dmarc, status: 'configured' };
+        result.findings.push({ check: 'DMARC', status: 'pass', detail: 'DMARC policy configured' });
+      } else {
+        result.dmarc = { record: null, status: 'missing' };
+        result.findings.push({ check: 'DMARC', status: 'fail', detail: 'Missing DMARC policy', recommendation: 'Add v=DMARC1; p=quarantine; rua=mailto:dmarc@domain.com' });
+        result.score -= 25;
+      }
+    } catch {
+      result.dmarc = { record: null, status: 'missing' };
+      result.findings.push({ check: 'DMARC', status: 'fail', detail: 'Missing DMARC policy' });
+      result.score -= 25;
+    }
+
+    // DKIM - check common selectors
+    const dkimSelectors = ['default', 'google', 'selector1', 'selector2', 'k1', 's1'];
+    let foundDkim = false;
+    let dkimSelector = '';
+    
+    for (const selector of dkimSelectors) {
+      try {
+        const dkimRecords = await dns.resolveTxt(`${selector}._domainkey.${cleanDomain}`);
+        if (dkimRecords.length > 0) {
+          foundDkim = true;
+          dkimSelector = selector;
+          break;
+        }
+      } catch {
+        // Continue checking
+      }
+    }
+
+    if (foundDkim) {
+      result.dkim = { selector: dkimSelector, status: 'configured' };
+      result.findings.push({ check: 'DKIM', status: 'pass', detail: `DKIM signature found (selector: ${dkimSelector})` });
+    } else {
+      result.dkim = { selector: null, status: 'not_found' };
+      result.findings.push({ check: 'DKIM', status: 'warn', detail: 'No DKIM signature detected (common selectors checked)', recommendation: 'Configure DKIM with your email provider' });
+      result.score -= 20;
+    }
+
+    result.score = Math.max(0, result.score);
+    result.grade = result.score >= 90 ? 'A' : result.score >= 80 ? 'B' : result.score >= 70 ? 'C' : result.score >= 60 ? 'D' : 'F';
+
+    return result;
+  }
+
+  async scanCompliance(url: string) {
+    if (!url || typeof url !== 'string') {
+      return { error: "Missing required field: url", success: false };
+    }
+
+    // Get existing grade if available
+    const grade = await storage.getRecentGradeForUrl(url);
+    
+    if (!grade) {
+      return {
+        error: `No grade found for ${url}. Run a website scan first using check_website_health or the Vibe2A grader.`,
+        suggestion: "Use the Vibe2A website grader to scan this URL first, then run compliance checks.",
+      };
+    }
+
+    const result: Record<string, any> = {
+      url: grade.url,
+      domain: grade.domain,
+      timestamp: new Date().toISOString(),
+      compliance: {},
+    };
+
+    // Extract compliance scores from grade
+    if (grade.fdicScore !== null && grade.fdicScore !== undefined) {
+      result.compliance.fdic = {
+        score: grade.fdicScore,
+        status: grade.fdicScore >= 80 ? 'compliant' : grade.fdicScore >= 50 ? 'partial' : 'non-compliant',
+        description: 'FDIC banking regulations compliance indicators',
+      };
+    }
+
+    if (grade.pciScore !== null && grade.pciScore !== undefined) {
+      result.compliance.pci = {
+        score: grade.pciScore,
+        status: grade.pciScore >= 80 ? 'compliant' : grade.pciScore >= 50 ? 'partial' : 'non-compliant',
+        description: 'PCI-DSS payment card industry data security standards',
+      };
+    }
+
+    if (grade.gdprScore !== null && grade.gdprScore !== undefined) {
+      result.compliance.gdpr = {
+        score: grade.gdprScore,
+        status: grade.gdprScore >= 80 ? 'compliant' : grade.gdprScore >= 50 ? 'partial' : 'non-compliant',
+        description: 'GDPR data protection and privacy requirements',
+      };
+    }
+
+    if (grade.secScore !== null && grade.secScore !== undefined) {
+      result.compliance.sec = {
+        score: grade.secScore,
+        status: grade.secScore >= 80 ? 'compliant' : grade.secScore >= 50 ? 'partial' : 'non-compliant',
+        description: 'SEC securities regulations compliance indicators',
+      };
+    }
+
+    if (grade.adaScore !== null && grade.adaScore !== undefined) {
+      result.compliance.ada = {
+        score: grade.adaScore,
+        status: grade.adaScore >= 80 ? 'compliant' : grade.adaScore >= 50 ? 'partial' : 'non-compliant',
+        description: 'ADA/WCAG accessibility requirements',
+      };
+    }
+
+    if (grade.fcaScore !== null && grade.fcaScore !== undefined) {
+      result.compliance.fca = {
+        score: grade.fcaScore,
+        status: grade.fcaScore >= 80 ? 'compliant' : grade.fcaScore >= 50 ? 'partial' : 'non-compliant',
+        description: 'FCA UK financial services regulations',
+      };
+    }
+
+    // Include compliance flags if available
+    if (grade.complianceFlags) {
+      result.detailedFlags = grade.complianceFlags;
+    }
+
+    // Security-related compliance
+    result.security = {
+      overallScore: grade.securityScore,
+    };
+
+    // Summary
+    const scores = Object.values(result.compliance).filter((c: any) => c && typeof c.score === 'number').map((c: any) => c.score);
+    result.summary = {
+      checksRun: scores.length,
+      averageScore: scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+      overallStatus: scores.length === 0 ? 'not_applicable' : scores.every((s: number) => s >= 80) ? 'compliant' : scores.some((s: number) => s < 50) ? 'non-compliant' : 'partial',
+    };
+
+    return result;
+  }
+
   async bookConsultation(name: string, email: string, message: string, company?: string, website?: string) {
     // Validate required fields
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
@@ -876,6 +1262,15 @@ export class MCPHealthCheckService {
 
       case "compare_websites":
         return await this.compareWebsites(args.url1 as string, args.url2 as string);
+
+      case "scan_domain":
+        return await this.scanDomain(args.domain as string);
+
+      case "scan_email_security":
+        return await this.scanEmailSecurity(args.domain as string);
+
+      case "scan_compliance":
+        return await this.scanCompliance(args.url as string);
 
       case "list_graded_websites":
         return await this.listGradedWebsites(args.limit as number | undefined);
