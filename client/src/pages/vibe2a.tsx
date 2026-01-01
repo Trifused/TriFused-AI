@@ -674,7 +674,8 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
             >
               <div className="max-w-4xl mx-auto bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 p-8">
                 <div className="text-center mb-8">
-                  <p className="text-slate-400 text-sm mb-2">{result.url}</p>
+                  <p className="text-slate-400 text-sm mb-1">{result.url}</p>
+                  <p className="text-slate-500 text-xs mb-2">Scanned: {new Date(result.createdAt).toLocaleString()}</p>
                   <div className="inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-to-br from-white/10 to-white/5 mb-4">
                     <span className={`text-6xl font-bold ${getGradeColor(result.overallScore)}`}>
                       {getGradeLetter(result.overallScore)}
