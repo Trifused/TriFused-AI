@@ -222,6 +222,18 @@ export default function Vibe2A() {
     },
   });
 
+  // Fetch scan count for social proof
+  const { data: statsData } = useQuery<{ scanCount: number }>({
+    queryKey: ['/api/vibe2a/stats'],
+    queryFn: async () => {
+      const res = await fetch('/api/vibe2a/stats');
+      if (!res.ok) return { scanCount: 100 };
+      return res.json();
+    },
+    staleTime: 60000, // Cache for 1 minute
+  });
+  const scanCount = statsData?.scanCount;
+
   // Mutation to track signup attempts and notify admin
   const signupAttemptMutation = useMutation({
     mutationFn: async (data: { email: string; attemptType: string; selectedOffer?: string; offerId?: string; websiteUrl?: string; niche?: string }) => {
@@ -268,7 +280,7 @@ export default function Vibe2A() {
     const vibe2aOgImage = `${baseUrl}/vibe2a-og-image.jpg`;
 
     // Update title
-    document.title = 'Vibe2A | AI-Native Website Grader - Free SEO & Security Analysis';
+    document.title = 'Vibe2A | Free Website Grader for SEO, Security & Performance';
 
     // Update meta tags
     const updateMeta = (selector: string, attribute: string, value: string) => {
@@ -280,11 +292,11 @@ export default function Vibe2A() {
 
     updateMeta('meta[property="og:image"]', 'content', vibe2aOgImage);
     updateMeta('meta[name="twitter:image"]', 'content', vibe2aOgImage);
-    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | AI-Native Website Grader');
-    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | AI-Native Website Grader');
-    updateMeta('meta[property="og:description"]', 'content', 'Free website grader for SEO, security, performance, and AI readiness. Get prioritized, actionable insights to improve your online presence in seconds.');
-    updateMeta('meta[name="twitter:description"]', 'content', 'Free website grader for SEO, security, performance, and AI readiness. Get prioritized, actionable insights to improve your online presence in seconds.');
-    updateMeta('meta[name="description"]', 'content', 'Free website grader for SEO, security, performance, and AI readiness. Get prioritized, actionable insights to improve your online presence in seconds.');
+    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | Free Website Grader for SEO, Security & Performance');
+    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | Free Website Grader for SEO, Security & Performance');
+    updateMeta('meta[property="og:description"]', 'content', 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.');
+    updateMeta('meta[name="twitter:description"]', 'content', 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.');
+    updateMeta('meta[name="description"]', 'content', 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.');
     updateMeta('meta[property="og:url"]', 'content', `${baseUrl}/vibe2a`);
 
     // Cleanup: restore original meta tags when component unmounts
@@ -474,7 +486,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
             {/* Social Proof Layer */}
             <div className="flex flex-wrap items-center justify-center gap-4 mb-10">
               <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                <span className="text-cyan-400 font-bold">122+</span>
+                <span className="text-cyan-400 font-bold">{scanCount !== undefined ? `${scanCount}+` : '100+'}</span>
                 <span className="text-slate-400 text-sm">Sites Scanned</span>
               </div>
               <div className="hidden md:flex items-center gap-3 text-slate-500 text-sm">

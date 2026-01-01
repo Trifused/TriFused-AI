@@ -11,8 +11,8 @@ export const routeMetaTags: Record<string, { title: string; description: string;
     description: 'View your website grade report with detailed SEO, security, performance, and accessibility analysis.',
   },
   '/vibe2a': {
-    title: 'Vibe2A | AI-Powered Website Grader',
-    description: 'Grade your website for SEO, security, performance, and AI readiness. Get actionable insights in seconds with Vibe2A.',
+    title: 'Vibe2A | Free Website Grader for SEO, Security & Performance',
+    description: 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.',
     image: '/vibe2a-og-image.jpg',
   },
 };

@@ -6189,6 +6189,18 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  // Get total scan count for social proof
+  app.get("/api/vibe2a/stats", async (req: Request, res: Response) => {
+    try {
+      const result = await db.execute(sql`SELECT COUNT(*) as count FROM website_grades`);
+      const count = parseInt((result.rows[0] as any)?.count || '0', 10);
+      res.json({ scanCount: count });
+    } catch (error) {
+      console.error("Vibe2A stats error:", error);
+      res.json({ scanCount: 100 }); // Fallback
+    }
+  });
+
   // List Vibe2A-specific offers/products
   app.get("/api/vibe2a/offers", async (req: Request, res: Response) => {
     try {
