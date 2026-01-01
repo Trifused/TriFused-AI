@@ -78,10 +78,10 @@
     "pkr": "PKR"
   },
   "vibe2a": {
-    "badge": "Free Website Analysis Tool",
-    "title_line1": "Vibe Code Your Website to",
-    "title_line2": "A with AI-Native Reports",
-    "subtitle": "Get your website's complete health score in seconds. Eight critical checks, one AI-ready report, zero guesswork.",
+    "badge": "Run Vibe2A Before You Ship",
+    "title_line1": "Turn Any Website Into an",
+    "title_line2": "A-Grade, AI-Ready Asset",
+    "subtitle": "One scan. Eight checks. Actionable fixes in under 30 seconds. See exactly what to fix before you launch, run ads, or pitch investors.",
     "placeholder": "Enter your website URL (e.g., example.com)",
     "analyze": "Analyze My Site",
     "deep_scan": "Deep Performance Scan",
