@@ -876,23 +876,36 @@ export class MCPHealthCheckService {
       blacklist: {},
     };
 
-    // DNS Resolution
+    // DNS Resolution - check IPv4 first, fail fast if domain doesn't exist
+    let hasAnyDns = false;
     try {
       const addresses = await dns.resolve4(cleanDomain);
       result.dns.ipv4 = addresses;
       result.dns.hasIpv4 = true;
-    } catch {
+      hasAnyDns = true;
+    } catch (err: any) {
       result.dns.ipv4 = [];
       result.dns.hasIpv4 = false;
+      if (err.code === 'ENOTFOUND' || err.code === 'ENODATA') {
+        result.dns.error = `Domain '${cleanDomain}' does not exist or has no DNS records`;
+      }
     }
 
     try {
       const addresses = await dns.resolve6(cleanDomain);
       result.dns.ipv6 = addresses;
       result.dns.hasIpv6 = true;
+      hasAnyDns = true;
     } catch {
       result.dns.ipv6 = [];
       result.dns.hasIpv6 = false;
+    }
+
+    // If no DNS records at all, return early with error
+    if (!hasAnyDns) {
+      result.status = 'unresolvable';
+      result.error = `Cannot resolve domain '${cleanDomain}'. The domain may not exist or has no DNS records.`;
+      return result;
     }
 
     // Nameservers
@@ -919,11 +932,19 @@ export class MCPHealthCheckService {
       result.dns.txtRecords = [];
     }
 
-    // Hosting geo-location using ip-api.com
+    // Hosting geo-location using ip-api.com (http is required by free tier)
     if (result.dns.ipv4 && result.dns.ipv4.length > 0) {
       const ip = result.dns.ipv4[0];
+      result.hosting.ip = ip;
+      
       try {
-        const response = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,isp,as,org`);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const response = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,isp,as,org`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        
         if (response.ok) {
           const data = await response.json() as any;
           if (data.status === 'success') {
@@ -940,8 +961,7 @@ export class MCPHealthCheckService {
           }
         }
       } catch {
-        result.hosting.ip = ip;
-        result.hosting.error = 'Could not resolve geo-location';
+        // Geo lookup failed, keep IP only
       }
 
       // Blacklist check
@@ -968,7 +988,7 @@ export class MCPHealthCheckService {
     // Check for redirects
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
+      const timeout = setTimeout(() => controller.abort(), 8000);
       const response = await fetch(`https://${cleanDomain}`, {
         method: 'HEAD',
         redirect: 'manual',
@@ -984,7 +1004,7 @@ export class MCPHealthCheckService {
     } catch {
       try {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10000);
+        const timeout = setTimeout(() => controller.abort(), 8000);
         const response = await fetch(`http://${cleanDomain}`, {
           method: 'HEAD',
           redirect: 'manual',
@@ -998,10 +1018,11 @@ export class MCPHealthCheckService {
           redirectsTo: response.headers.get('location') || null,
         };
       } catch {
-        result.redirects = { error: 'Domain unreachable' };
+        result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
       }
     }
 
+    result.status = 'success';
     return result;
   }
 
@@ -1021,54 +1042,59 @@ export class MCPHealthCheckService {
     };
 
     // MX Records
+    let hasMx = false;
     try {
       const mx = await dns.resolveMx(cleanDomain);
       result.mxRecords = mx.map(r => ({ exchange: r.exchange, priority: r.priority }));
-      if (mx.length > 0) {
-        result.findings.push({ check: 'MX Records', status: 'pass', detail: `${mx.length} MX record(s) configured` });
-      } else {
-        result.findings.push({ check: 'MX Records', status: 'fail', detail: 'No MX records found' });
-        result.score -= 20;
-      }
+      hasMx = mx.length > 0;
     } catch {
       result.mxRecords = [];
+    }
+    
+    if (hasMx) {
+      result.findings.push({ check: 'MX Records', status: 'pass', detail: `${result.mxRecords.length} MX record(s) configured` });
+    } else {
       result.findings.push({ check: 'MX Records', status: 'fail', detail: 'No MX records found' });
       result.score -= 20;
     }
 
     // SPF Record
+    let hasSpf = false;
+    let spfRecord: string | null = null;
     try {
       const txtRecords = await dns.resolveTxt(cleanDomain);
-      const spf = txtRecords.flat().find(r => r.startsWith('v=spf1'));
-      if (spf) {
-        result.spf = { record: spf, status: 'configured' };
-        result.findings.push({ check: 'SPF', status: 'pass', detail: 'SPF record configured' });
-      } else {
-        result.spf = { record: null, status: 'missing' };
-        result.findings.push({ check: 'SPF', status: 'fail', detail: 'Missing SPF record', recommendation: 'Add v=spf1 include:_spf.google.com ~all' });
-        result.score -= 25;
-      }
+      spfRecord = txtRecords.flat().find(r => r.startsWith('v=spf1')) || null;
+      hasSpf = !!spfRecord;
     } catch {
+      // No TXT records
+    }
+    
+    if (hasSpf) {
+      result.spf = { record: spfRecord, status: 'configured' };
+      result.findings.push({ check: 'SPF', status: 'pass', detail: 'SPF record configured' });
+    } else {
       result.spf = { record: null, status: 'missing' };
-      result.findings.push({ check: 'SPF', status: 'fail', detail: 'Missing SPF record' });
+      result.findings.push({ check: 'SPF', status: 'fail', detail: 'Missing SPF record', recommendation: 'Add v=spf1 include:_spf.google.com ~all' });
       result.score -= 25;
     }
 
     // DMARC Record
+    let hasDmarc = false;
+    let dmarcRecord: string | null = null;
     try {
       const dmarcRecords = await dns.resolveTxt(`_dmarc.${cleanDomain}`);
-      const dmarc = dmarcRecords.flat().find(r => r.startsWith('v=DMARC1'));
-      if (dmarc) {
-        result.dmarc = { record: dmarc, status: 'configured' };
-        result.findings.push({ check: 'DMARC', status: 'pass', detail: 'DMARC policy configured' });
-      } else {
-        result.dmarc = { record: null, status: 'missing' };
-        result.findings.push({ check: 'DMARC', status: 'fail', detail: 'Missing DMARC policy', recommendation: 'Add v=DMARC1; p=quarantine; rua=mailto:dmarc@domain.com' });
-        result.score -= 25;
-      }
+      dmarcRecord = dmarcRecords.flat().find(r => r.startsWith('v=DMARC1')) || null;
+      hasDmarc = !!dmarcRecord;
     } catch {
+      // No DMARC records
+    }
+    
+    if (hasDmarc) {
+      result.dmarc = { record: dmarcRecord, status: 'configured' };
+      result.findings.push({ check: 'DMARC', status: 'pass', detail: 'DMARC policy configured' });
+    } else {
       result.dmarc = { record: null, status: 'missing' };
-      result.findings.push({ check: 'DMARC', status: 'fail', detail: 'Missing DMARC policy' });
+      result.findings.push({ check: 'DMARC', status: 'fail', detail: 'Missing DMARC policy', recommendation: 'Add v=DMARC1; p=quarantine; rua=mailto:dmarc@domain.com' });
       result.score -= 25;
     }
 
@@ -1127,58 +1153,60 @@ export class MCPHealthCheckService {
       compliance: {},
     };
 
-    // Extract compliance scores from grade
-    if (grade.fdicScore !== null && grade.fdicScore !== undefined) {
+    // Extract compliance scores from grade (using type assertion for optional fields)
+    const gradeAny = grade as any;
+    
+    if (gradeAny.fdicScore !== null && gradeAny.fdicScore !== undefined) {
       result.compliance.fdic = {
-        score: grade.fdicScore,
-        status: grade.fdicScore >= 80 ? 'compliant' : grade.fdicScore >= 50 ? 'partial' : 'non-compliant',
+        score: gradeAny.fdicScore,
+        status: gradeAny.fdicScore >= 80 ? 'compliant' : gradeAny.fdicScore >= 50 ? 'partial' : 'non-compliant',
         description: 'FDIC banking regulations compliance indicators',
       };
     }
 
-    if (grade.pciScore !== null && grade.pciScore !== undefined) {
+    if (gradeAny.pciScore !== null && gradeAny.pciScore !== undefined) {
       result.compliance.pci = {
-        score: grade.pciScore,
-        status: grade.pciScore >= 80 ? 'compliant' : grade.pciScore >= 50 ? 'partial' : 'non-compliant',
+        score: gradeAny.pciScore,
+        status: gradeAny.pciScore >= 80 ? 'compliant' : gradeAny.pciScore >= 50 ? 'partial' : 'non-compliant',
         description: 'PCI-DSS payment card industry data security standards',
       };
     }
 
-    if (grade.gdprScore !== null && grade.gdprScore !== undefined) {
+    if (gradeAny.gdprScore !== null && gradeAny.gdprScore !== undefined) {
       result.compliance.gdpr = {
-        score: grade.gdprScore,
-        status: grade.gdprScore >= 80 ? 'compliant' : grade.gdprScore >= 50 ? 'partial' : 'non-compliant',
+        score: gradeAny.gdprScore,
+        status: gradeAny.gdprScore >= 80 ? 'compliant' : gradeAny.gdprScore >= 50 ? 'partial' : 'non-compliant',
         description: 'GDPR data protection and privacy requirements',
       };
     }
 
-    if (grade.secScore !== null && grade.secScore !== undefined) {
+    if (gradeAny.secScore !== null && gradeAny.secScore !== undefined) {
       result.compliance.sec = {
-        score: grade.secScore,
-        status: grade.secScore >= 80 ? 'compliant' : grade.secScore >= 50 ? 'partial' : 'non-compliant',
+        score: gradeAny.secScore,
+        status: gradeAny.secScore >= 80 ? 'compliant' : gradeAny.secScore >= 50 ? 'partial' : 'non-compliant',
         description: 'SEC securities regulations compliance indicators',
       };
     }
 
-    if (grade.adaScore !== null && grade.adaScore !== undefined) {
+    if (gradeAny.adaScore !== null && gradeAny.adaScore !== undefined) {
       result.compliance.ada = {
-        score: grade.adaScore,
-        status: grade.adaScore >= 80 ? 'compliant' : grade.adaScore >= 50 ? 'partial' : 'non-compliant',
+        score: gradeAny.adaScore,
+        status: gradeAny.adaScore >= 80 ? 'compliant' : gradeAny.adaScore >= 50 ? 'partial' : 'non-compliant',
         description: 'ADA/WCAG accessibility requirements',
       };
     }
 
-    if (grade.fcaScore !== null && grade.fcaScore !== undefined) {
+    if (gradeAny.fcaScore !== null && gradeAny.fcaScore !== undefined) {
       result.compliance.fca = {
-        score: grade.fcaScore,
-        status: grade.fcaScore >= 80 ? 'compliant' : grade.fcaScore >= 50 ? 'partial' : 'non-compliant',
+        score: gradeAny.fcaScore,
+        status: gradeAny.fcaScore >= 80 ? 'compliant' : gradeAny.fcaScore >= 50 ? 'partial' : 'non-compliant',
         description: 'FCA UK financial services regulations',
       };
     }
 
     // Include compliance flags if available
-    if (grade.complianceFlags) {
-      result.detailedFlags = grade.complianceFlags;
+    if (gradeAny.complianceFlags) {
+      result.detailedFlags = gradeAny.complianceFlags;
     }
 
     // Security-related compliance
@@ -1186,12 +1214,17 @@ export class MCPHealthCheckService {
       overallScore: grade.securityScore,
     };
 
-    // Summary
+    // Check if any compliance data was found
     const scores = Object.values(result.compliance).filter((c: any) => c && typeof c.score === 'number').map((c: any) => c.score);
+    
+    if (scores.length === 0) {
+      result.note = "No compliance scores available for this website. Compliance scoring requires a full scan with compliance checks enabled.";
+    }
+    
     result.summary = {
       checksRun: scores.length,
       averageScore: scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
-      overallStatus: scores.length === 0 ? 'not_applicable' : scores.every((s: number) => s >= 80) ? 'compliant' : scores.some((s: number) => s < 50) ? 'non-compliant' : 'partial',
+      overallStatus: scores.length === 0 ? 'not_available' : scores.every((s: number) => s >= 80) ? 'compliant' : scores.some((s: number) => s < 50) ? 'non-compliant' : 'partial',
     };
 
     return result;
