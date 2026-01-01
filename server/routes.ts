@@ -3140,6 +3140,28 @@ Your primary goal is to help users AND capture their contact information natural
         if (html.length < 500 || !html.includes('<title')) {
           console.log(`[Grader:${requestId}] WARNING: Potentially incomplete response`);
         }
+        
+        // Check for GZip/Brotli compression (informational)
+        const contentEncoding = responseHeaders['content-encoding'];
+        if (contentEncoding && (contentEncoding.includes('gzip') || contentEncoding.includes('br') || contentEncoding.includes('deflate'))) {
+          findings.push({
+            category: "performance",
+            issue: `HTTP compression enabled (${contentEncoding})`,
+            impact: "Compression reduces transfer size and improves load times",
+            priority: "optional",
+            howToFix: "",
+            passed: true,
+          });
+        } else {
+          findings.push({
+            category: "performance",
+            issue: "HTTP compression not detected (GZip/Brotli)",
+            impact: "Enabling compression can reduce page size by 70-90% for text-based assets",
+            priority: "optional",
+            howToFix: "Enable GZip or Brotli compression on your web server to reduce transfer sizes",
+            passed: true, // Informational - doesn't affect score
+          });
+        }
       } catch (fetchError: any) {
         clearTimeout(timeout);
         const elapsed = Date.now() - graderStart;

@@ -22,11 +22,19 @@ TriFused provides an MCP server for AI agents to access website analysis and com
 **Available MCP Tools**:
 - `check_website_health`: Comprehensive website analysis (SEO, security, performance, accessibility)
 - `get_website_grade`: Retrieve existing grade for a previously analyzed URL
+- `get_website_scorecard`: Get formatted scorecard with letter grades and key metrics
+- `analyze_ai_readiness`: Detailed AI readiness analysis (crawlability, structured data, MCP compliance)
+- `get_improvement_recommendations`: Prioritized actionable recommendations to improve scores
+- `compare_websites`: Compare two websites side-by-side across all scoring categories
+- `scan_domain`: DNS lookup, hosting geo-location, IP info, redirects, and blacklist status
+- `scan_email_security`: Email security check (MX records, SPF, DKIM, DMARC)
+- `scan_compliance`: Regulatory compliance indicators (FDIC, PCI, GDPR, SEC, ADA, FCA)
 - `list_graded_websites`: List all graded websites with scores and last scan dates
 - `get_services`: Get detailed information about services and pricing tiers
 - `get_blog_posts`: Fetch recent blog posts from the TriFused blog
 - `get_api_documentation`: Access API documentation for integration
 - `get_about`: Get company mission, values, capabilities, and changelog
+- `book_consultation`: Submit a consultation request for website improvements
 
 **Authentication**: Bearer token (API key) required
 **Protocol**: JSON-RPC 2.0
