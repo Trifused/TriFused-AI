@@ -290,8 +290,8 @@ export default function Vibe2A() {
       }
     };
 
-    // Meta description optimized to 155 characters (within 150-160 range)
-    const metaDescription = 'Vibe2A grades your website for SEO, security, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds.';
+    // Meta description optimized to 153 characters (within 150-160 range)
+    const metaDescription = 'Vibe2A: Free AI-native Website Grader & SEO Checker. Analyze your site for SEO, security, performance & AI readiness. Get actionable fixes in 30 seconds.';
 
     updateMeta('meta[property="og:image"]', 'content', vibe2aOgImage);
     updateMeta('meta[name="twitter:image"]', 'content', vibe2aOgImage);
@@ -583,7 +583,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 data-testid="checkbox-seo-card"
               >
                 <ExternalLink className="w-4 h-4" />
-                <span>SEO Card</span>
+                <span>Card</span>
                 {useSeoCard && <CheckCircle2 className="w-4 h-4" />}
               </button>
               <button
