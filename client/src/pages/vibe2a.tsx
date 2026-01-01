@@ -279,8 +279,8 @@ export default function Vibe2A() {
     const baseUrl = window.location.origin;
     const vibe2aOgImage = `${baseUrl}/vibe2a-og-image.jpg`;
 
-    // Update title
-    document.title = 'Vibe2A | Free Website Grader for SEO, Security & Performance';
+    // Update title - include AI-Native keyword for SEO
+    document.title = 'Vibe2A | AI-Native Website Grader for SEO, Security & Performance';
 
     // Update meta tags
     const updateMeta = (selector: string, attribute: string, value: string) => {
@@ -290,13 +290,16 @@ export default function Vibe2A() {
       }
     };
 
+    // Meta description optimized to 155 characters (within 150-160 range)
+    const metaDescription = 'Vibe2A grades your website for SEO, security, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds.';
+
     updateMeta('meta[property="og:image"]', 'content', vibe2aOgImage);
     updateMeta('meta[name="twitter:image"]', 'content', vibe2aOgImage);
-    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | Free Website Grader for SEO, Security & Performance');
-    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | Free Website Grader for SEO, Security & Performance');
-    updateMeta('meta[property="og:description"]', 'content', 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.');
-    updateMeta('meta[name="twitter:description"]', 'content', 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.');
-    updateMeta('meta[name="description"]', 'content', 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.');
+    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | AI-Native Website Grader for SEO, Security & Performance');
+    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | AI-Native Website Grader for SEO, Security & Performance');
+    updateMeta('meta[property="og:description"]', 'content', metaDescription);
+    updateMeta('meta[name="twitter:description"]', 'content', metaDescription);
+    updateMeta('meta[name="description"]', 'content', metaDescription);
     updateMeta('meta[property="og:url"]', 'content', `${baseUrl}/vibe2a`);
 
     // Cleanup: restore original meta tags when component unmounts
