@@ -236,7 +236,7 @@ export default function Vibe2A() {
 
   // Mutation to track signup attempts and notify admin
   const signupAttemptMutation = useMutation({
-    mutationFn: async (data: { email: string; attemptType: string; selectedOffer?: string; offerId?: string; websiteUrl?: string; niche?: string }) => {
+    mutationFn: async (data: { email: string; attemptType: string; selectedOffer?: string; offerId?: string; websiteUrl?: string; niche?: string; source?: string }) => {
       const res = await fetch('/api/vibe2a/signup-attempt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
