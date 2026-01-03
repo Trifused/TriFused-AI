@@ -57,6 +57,10 @@ interface UsageStats {
     total: number;
     recent: Awaited<ReturnType<typeof storage.getAllDiagnosticScans>>;
   };
+  chatSessions: {
+    total: number;
+    recent: Awaited<ReturnType<typeof storage.getChatSessions>>;
+  };
 }
 
 async function getLeadsSince(since: Date): Promise<LeadReportData> {
@@ -76,8 +80,10 @@ async function getLeadsSince(since: Date): Promise<LeadReportData> {
 async function getUsageStats(since: Date): Promise<UsageStats> {
   const allGrades = await storage.getAllWebsiteGrades();
   const allScans = await storage.getAllDiagnosticScans();
+  const allSessions = await storage.getChatSessions();
   const totalGrades = await storage.getWebsiteGradesCount();
   const totalScans = await storage.getDiagnosticScansCount();
+  const totalSessions = await storage.getChatSessionsCount();
 
   return {
     websiteGrades: {
@@ -88,20 +94,25 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
       total: totalScans,
       recent: allScans.filter(s => new Date(s.scannedAt) > since),
     },
+    chatSessions: {
+      total: totalSessions,
+      recent: allSessions.filter(s => s.lastMessageAt && new Date(s.lastMessageAt) > since),
+    },
   };
 }
 
 async function getTotalMetrics() {
-  const [contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics] = await Promise.all([
+  const [contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics, chatSessions] = await Promise.all([
     storage.getContactSubmissionsCount(),
     storage.getChatLeadsCount(),
     storage.getServiceLeadsCount(),
     storage.getEmailSubscribersCount(),
     storage.getWebsiteGradesCount(),
     storage.getDiagnosticScansCount(),
+    storage.getChatSessionsCount(),
   ]);
 
-  return { contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics };
+  return { contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics, chatSessions };
 }
 
 function generateLeadReportHtml(
@@ -178,6 +189,19 @@ function generateLeadReportHtml(
     `;
   }
 
+  let chatSessionRows = '';
+  for (const session of usageStats.chatSessions.recent.slice(0, 10)) {
+    const lastMsg = session.lastMessageAt ? format(new Date(session.lastMessageAt), 'MMM d, h:mm a') : '-';
+    chatSessionRows += `
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+        <td style="padding: 12px; color: #22d3ee; font-family: monospace; font-size: 11px;">${session.sessionId.slice(0, 12)}...</td>
+        <td style="padding: 12px; color: #cbd5e1;">${session.messageCount}</td>
+        <td style="padding: 12px; color: ${session.hasLead ? '#10b981' : '#64748b'};">${session.hasLead ? 'Yes' : 'No'}</td>
+        <td style="padding: 12px; color: #64748b; font-size: 12px;">${lastMsg}</td>
+      </tr>
+    `;
+  }
+
   return `
     <!DOCTYPE html>
     <html>
@@ -227,7 +251,7 @@ function generateLeadReportHtml(
         <h2 style="color: #ffffff; font-size: 18px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
           📈 Platform Usage (New / Total)
         </h2>
-        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 32px;">
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px;">
           <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 16px; text-align: center;">
             <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">🔍 Website Grades</p>
             <p style="color: #10b981; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.websiteGrades.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${totalMetrics.grades}</span></p>
@@ -235,6 +259,10 @@ function generateLeadReportHtml(
           <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 8px; padding: 16px; text-align: center;">
             <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">🖥️ Diagnostic Scans</p>
             <p style="color: #8b5cf6; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.diagnosticScans.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${totalMetrics.diagnostics}</span></p>
+          </div>
+          <div style="background: rgba(249, 115, 22, 0.1); border: 1px solid rgba(249, 115, 22, 0.3); border-radius: 8px; padding: 16px; text-align: center;">
+            <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">💬 Chat Sessions</p>
+            <p style="color: #f97316; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.chatSessions.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${totalMetrics.chatSessions}</span></p>
           </div>
         </div>
 
@@ -340,7 +368,28 @@ function generateLeadReportHtml(
         </div>
         ` : ''}
 
-        ${totalNewLeads === 0 && usageStats.websiteGrades.recent.length === 0 && usageStats.diagnosticScans.recent.length === 0 ? `
+        ${usageStats.chatSessions.recent.length > 0 ? `
+        <div style="margin-bottom: 32px;">
+          <h2 style="color: #ffffff; font-size: 18px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
+            💬 Recent Chat Sessions (${usageStats.chatSessions.recent.length})
+          </h2>
+          <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+              <tr style="border-bottom: 2px solid rgba(249, 115, 22, 0.3);">
+                <th style="padding: 12px; text-align: left; color: #94a3b8; font-size: 12px;">Session ID</th>
+                <th style="padding: 12px; text-align: left; color: #94a3b8; font-size: 12px;">Messages</th>
+                <th style="padding: 12px; text-align: left; color: #94a3b8; font-size: 12px;">Lead?</th>
+                <th style="padding: 12px; text-align: left; color: #94a3b8; font-size: 12px;">Last Activity</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${chatSessionRows}
+            </tbody>
+          </table>
+        </div>
+        ` : ''}
+
+        ${totalNewLeads === 0 && usageStats.websiteGrades.recent.length === 0 && usageStats.diagnosticScans.recent.length === 0 && usageStats.chatSessions.recent.length === 0 ? `
         <div style="text-align: center; padding: 40px; color: #64748b;">
           <p style="font-size: 16px; margin: 0;">No new activity in this period.</p>
         </div>
@@ -377,11 +426,11 @@ async function sendLeadReport() {
       data.serviceLeads.length + 
       data.emailSubscribers.length;
 
-    const totalActivity = totalNewLeads + usageStats.websiteGrades.recent.length + usageStats.diagnosticScans.recent.length;
+    const totalActivity = totalNewLeads + usageStats.websiteGrades.recent.length + usageStats.diagnosticScans.recent.length + usageStats.chatSessions.recent.length;
 
     const envPrefix = process.env.NODE_ENV === 'production' ? '[PROD]' : '[DEV]';
     const subject = totalActivity > 0 
-      ? `${envPrefix} TriFused Analytics: ${totalNewLeads} Leads, ${usageStats.websiteGrades.recent.length} Grades, ${usageStats.diagnosticScans.recent.length} Scans`
+      ? `${envPrefix} TriFused Analytics: ${totalNewLeads} Leads, ${usageStats.websiteGrades.recent.length} Grades, ${usageStats.chatSessions.recent.length} Chats`
       : `${envPrefix} TriFused Analytics: No New Activity`;
 
     // Send to all recipients
