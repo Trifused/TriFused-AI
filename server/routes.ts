@@ -6782,17 +6782,18 @@ Your primary goal is to help users AND capture their contact information natural
         const item = sub.items.data[0];
         const price = item?.price;
         const product = typeof price?.product === 'object' ? price.product : null;
+        const isValidProduct = product && !('deleted' in product && product.deleted);
         
         return {
           subscription_id: sub.id,
           status: sub.status,
-          current_period_start: sub.current_period_start,
-          current_period_end: sub.current_period_end,
+          current_period_start: (sub as any).current_period_start ?? null,
+          current_period_end: (sub as any).current_period_end ?? null,
           cancel_at_period_end: sub.cancel_at_period_end,
           canceled_at: sub.canceled_at,
           created: sub.created,
-          product_name: product?.name || null,
-          product_description: product?.description || null,
+          product_name: isValidProduct ? (product as any).name : null,
+          product_description: isValidProduct ? (product as any).description : null,
           unit_amount: price?.unit_amount || null,
           currency: price?.currency || null,
           recurring: price?.recurring || null,
