@@ -41,7 +41,8 @@ import {
   Trash2,
   Smartphone,
   ShoppingCart,
-  Bot
+  Bot,
+  Radar
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent, trackPageView } from "@/lib/analytics";
@@ -69,6 +70,39 @@ interface CoreWebVitals {
   lighthouseBestPractices: number | null;
 }
 
+interface SubdomainResult {
+  subdomain: string;
+  ipAddress?: string;
+  isActive: boolean;
+}
+
+interface TechStackResult {
+  name: string;
+  category: string;
+  version?: string;
+  confidence: number;
+}
+
+interface BreachResult {
+  domain: string;
+  breachCount: number;
+  breaches: Array<{
+    name: string;
+    breachDate: string;
+    dataClasses: string[];
+  }>;
+}
+
+interface WhoisResult {
+  registrar?: string;
+  createdDate?: string;
+  expiresDate?: string;
+  updatedDate?: string;
+  nameServers?: string[];
+  registrantOrg?: string;
+  registrantCountry?: string;
+}
+
 interface GradeResult {
   id: string;
   url: string;
@@ -87,6 +121,12 @@ interface GradeResult {
     mcpCompliance: number;
     crawlability: number;
   };
+  reconEnabled?: number;
+  reconScore?: number;
+  subdomains?: SubdomainResult[];
+  techStack?: TechStackResult[];
+  breachData?: BreachResult | null;
+  whoisData?: WhoisResult | null;
   findings: Finding[];
   createdAt: string;
   shareToken: string | null;
@@ -288,6 +328,7 @@ export default function Grader() {
   const [forceRefresh, setForceRefresh] = useState(false);
   const [useLighthouse, setUseLighthouse] = useState(false);
   const [useAiReadiness, setUseAiReadiness] = useState(false);
+  const [useRecon, setUseRecon] = useState(false);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const { toast } = useToast();
@@ -332,7 +373,7 @@ export default function Grader() {
         const response = await fetch("/api/grade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: websiteUrl, complianceChecks, forceRefresh, useLighthouse, useAiReadiness }),
+          body: JSON.stringify({ url: websiteUrl, complianceChecks, forceRefresh, useLighthouse, useAiReadiness, useRecon }),
         });
         if (!response.ok) {
           const errorData = await response.json();
@@ -637,6 +678,34 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                     <span>AI Readiness Check</span>
                   </button>
                   
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!user?.stripeSubscriptionId) {
+                        toast({
+                          title: "Premium Feature",
+                          description: "Advanced Reconnaissance requires an active subscription. Upgrade to unlock subdomain discovery, tech stack detection, and breach monitoring.",
+                        });
+                        return;
+                      }
+                      setUseRecon(!useRecon);
+                    }}
+                    className={`min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                      useRecon && user?.stripeSubscriptionId
+                        ? "bg-cyan-500/20 border-cyan-500 text-cyan-400"
+                        : !user?.stripeSubscriptionId
+                        ? "bg-white/5 border-white/10 text-muted-foreground opacity-60"
+                        : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/30"
+                    }`}
+                    data-testid="checkbox-recon"
+                  >
+                    <Radar className="w-4 h-4" />
+                    <span>Advanced Recon</span>
+                    {!user?.stripeSubscriptionId && (
+                      <span className="text-xs bg-primary/20 text-primary px-1.5 py-0.5 rounded">PRO</span>
+                    )}
+                  </button>
+                  
                   {premiumFeatures.map((feature) => (
                     <div
                       key={feature.id}
@@ -822,6 +891,9 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                         {result.aiReadinessScore != null && (
                           <ScoreCircle score={result.aiReadinessScore} label="AI Ready" icon={Bot} />
                         )}
+                        {result.reconScore != null && (
+                          <ScoreCircle score={result.reconScore} label="Recon" icon={Radar} />
+                        )}
                         {result.fdicScore !== null && result.fdicScore !== undefined && (
                           <ScoreCircle score={result.fdicScore} label="FDIC" icon={Building} />
                         )}
@@ -997,6 +1069,93 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                               </div>
                             </div>
                           )}
+                        </div>
+                      )}
+
+                      {result.reconEnabled === 1 && result.reconScore != null && (
+                        <div className="mt-4 p-4 bg-gradient-to-br from-orange-500/10 to-red-500/10 rounded-lg border border-orange-500/20">
+                          <div className="flex items-center gap-2 text-sm mb-3">
+                            <Radar className="w-4 h-4 text-orange-400" />
+                            <span className="font-medium text-white">Reconnaissance Intel</span>
+                            <span className="text-xs text-muted-foreground">(Premium Feature)</span>
+                          </div>
+                          
+                          <div className="space-y-4">
+                            {result.subdomains && result.subdomains.length > 0 && (
+                              <div>
+                                <p className="text-xs text-muted-foreground mb-2">Discovered Subdomains ({result.subdomains.length})</p>
+                                <div className="flex flex-wrap gap-1">
+                                  {result.subdomains.slice(0, 10).map((sub, idx) => (
+                                    <span key={idx} className={`text-xs px-2 py-0.5 rounded ${sub.isActive ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                                      {sub.subdomain}
+                                    </span>
+                                  ))}
+                                  {result.subdomains.length > 10 && (
+                                    <span className="text-xs text-muted-foreground">+{result.subdomains.length - 10} more</span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                            
+                            {result.techStack && result.techStack.length > 0 && (
+                              <div>
+                                <p className="text-xs text-muted-foreground mb-2">Technology Stack ({result.techStack.length} detected)</p>
+                                <div className="flex flex-wrap gap-1">
+                                  {result.techStack.map((tech, idx) => (
+                                    <span key={idx} className="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400">
+                                      {tech.name} {tech.version ? `v${tech.version}` : ''} ({tech.category})
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            
+                            {result.breachData && result.breachData.breachCount > 0 && (
+                              <div>
+                                <p className="text-xs text-red-400 mb-2">Data Breaches Found ({result.breachData.breachCount})</p>
+                                <div className="space-y-1">
+                                  {result.breachData.breaches.slice(0, 3).map((breach, idx) => (
+                                    <div key={idx} className="text-xs p-2 bg-red-500/10 rounded border border-red-500/20">
+                                      <span className="font-medium text-red-400">{breach.name}</span>
+                                      <span className="text-muted-foreground ml-2">({breach.breachDate})</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            
+                            {result.whoisData && (
+                              <div>
+                                <p className="text-xs text-muted-foreground mb-2">Domain Registration</p>
+                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                  {result.whoisData.registrar && (
+                                    <div>
+                                      <span className="text-muted-foreground">Registrar:</span>
+                                      <p className="text-white truncate">{result.whoisData.registrar}</p>
+                                    </div>
+                                  )}
+                                  {result.whoisData.createdDate && (
+                                    <div>
+                                      <span className="text-muted-foreground">Created:</span>
+                                      <p className="text-white">{result.whoisData.createdDate}</p>
+                                    </div>
+                                  )}
+                                  {result.whoisData.expiresDate && (
+                                    <div>
+                                      <span className="text-muted-foreground">Expires:</span>
+                                      <p className="text-white">{result.whoisData.expiresDate}</p>
+                                    </div>
+                                  )}
+                                  {result.whoisData.registrantOrg && (
+                                    <div>
+                                      <span className="text-muted-foreground">Organization:</span>
+                                      <p className="text-white truncate">{result.whoisData.registrantOrg}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>

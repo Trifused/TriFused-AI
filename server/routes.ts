@@ -37,6 +37,7 @@ import { mcpService, handleMCPRequest, MCPHealthCheckService } from "./mcpServic
 import { validateAIReadiness, type AIReadinessResult } from "./aiReadinessService";
 import { validateSEOCard, type SEOCardResult } from "./seoCardService";
 import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSignupNotification } from "./emailService";
+import { runReconnaissance, type ReconResult } from "./reconService";
 
 // AI Vision helper for FDIC badge detection
 async function detectFdicWithVision(url: string): Promise<{ found: boolean; confidence: string; location: string | null }> {
@@ -2905,10 +2906,11 @@ Your primary goal is to help users AND capture their contact information natural
     useSecurityScan: z.boolean().optional().default(false),
     useAiReadiness: z.boolean().optional().default(false),
     useSeoCard: z.boolean().optional().default(false),
+    useRecon: z.boolean().optional().default(false),
   });
 
   interface Finding {
-    category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr" | "secrets" | "exposedFiles" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "seo-card";
+    category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr" | "secrets" | "exposedFiles" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "seo-card" | "reconnaissance";
     issue: string;
     impact: string;
     priority: "critical" | "important" | "optional";
@@ -3062,7 +3064,7 @@ Your primary goal is to help users AND capture their contact information natural
     console.log(`[Grader:${requestId}] START: ${req.body?.url}`);
     
     try {
-      const { url, email, complianceChecks, forceRefresh, blind, useLighthouse, useSecurityScan, useAiReadiness, useSeoCard } = gradeUrlSchema.parse(req.body);
+      const { url, email, complianceChecks, forceRefresh, blind, useLighthouse, useSecurityScan, useAiReadiness, useSeoCard, useRecon } = gradeUrlSchema.parse(req.body);
       
       // SSRF protection: validate URL before fetching
       console.log(`[Grader:${requestId}] Validating URL...`);
@@ -4232,13 +4234,28 @@ Your primary goal is to help users AND capture their contact information natural
       const visitorIp = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor || req.socket.remoteAddress || null;
       const visitorUserAgent = req.headers['user-agent'] || null;
 
-      // Get hosting geo info, email security, blacklist status, AI readiness, and SEO card validation in parallel
-      const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard] = await Promise.all([
+      // Check if user is premium (has active subscription) for recon feature
+      let isPremiumUser = false;
+      try {
+        const userId = (req as any).user?.claims?.sub;
+        if (userId) {
+          const currentUser = await storage.getUser(userId);
+          isPremiumUser = !!(currentUser?.stripeSubscriptionId);
+        }
+      } catch (e) {
+        // User not authenticated, recon not available
+      }
+      
+      const canUseRecon = useRecon && isPremiumUser;
+      
+      // Get hosting geo info, email security, blacklist status, AI readiness, SEO card, and recon in parallel
+      const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard, reconResult] = await Promise.all([
         getHostingGeoInfo(parsedDomain),
         getEmailSecurityRecords(parsedDomain),
         getHostingGeoInfo(parsedDomain).then(geo => checkBlacklists(geo.hostIp)),
         useAiReadiness ? validateAIReadiness(url, html, null, responseHeaders) : Promise.resolve({ score: 0, findings: [], breakdown: {} }),
         useSeoCard ? validateSEOCard(url, html, ttfbMs) : Promise.resolve({ score: 0, findings: [], breakdown: {}, metadata: {} }),
+        canUseRecon ? runReconnaissance(url, html) : Promise.resolve(null as ReconResult | null),
       ]);
 
       // Add email security findings to main findings
@@ -4264,6 +4281,18 @@ Your primary goal is to help users AND capture their contact information natural
           impact: f.impact,
           priority: f.priority,
           howToFix: f.howToFix + (f.codeExample ? `\n\nExample:\n${f.codeExample}` : ''),
+          passed: f.passed,
+        })));
+      }
+      
+      // Add reconnaissance findings to main findings (only if enabled and premium)
+      if (reconResult) {
+        findings.push(...reconResult.findings.map(f => ({
+          category: 'reconnaissance' as const,
+          issue: f.issue,
+          impact: f.impact,
+          priority: f.priority as "critical" | "important" | "optional",
+          howToFix: '',
           passed: f.passed,
         })));
       }
@@ -4795,6 +4824,12 @@ Your primary goal is to help users AND capture their contact information natural
           aiReadinessBreakdown: useAiReadiness ? aiReadiness.breakdown : null,
           seoCardScore: useSeoCard ? seoCard.score : null,
           seoCardBreakdown: useSeoCard ? seoCard.breakdown : null,
+          reconEnabled: reconResult ? 1 : 0,
+          reconScore: reconResult?.reconScore || null,
+          subdomains: reconResult?.subdomains || null,
+          techStack: reconResult?.techStack || null,
+          breachData: reconResult?.breachData || null,
+          whoisData: reconResult?.whoisData || null,
           findings,
           companyName: companyName || null,
           domain: parsedDomain,
@@ -4852,6 +4887,13 @@ Your primary goal is to help users AND capture their contact information natural
         ogImage: absoluteOgImage || null,
         ogSiteName: ogSiteName || null,
         favicon: favicon || null,
+        // Reconnaissance data (premium feature)
+        reconEnabled: reconResult ? 1 : 0,
+        reconScore: reconResult?.reconScore || null,
+        subdomains: reconResult?.subdomains as any || null,
+        techStack: reconResult?.techStack as any || null,
+        breachData: reconResult?.breachData as any || null,
+        whoisData: reconResult?.whoisData as any || null,
       });
 
       // Generate and update share token and QR code
@@ -4865,6 +4907,12 @@ Your primary goal is to help users AND capture their contact information natural
         coreWebVitals,
         seoCardScore: useSeoCard ? seoCard.score : null,
         seoCardBreakdown: useSeoCard ? seoCard.breakdown : null,
+        reconEnabled: reconResult ? 1 : 0,
+        reconScore: reconResult?.reconScore || null,
+        subdomains: reconResult?.subdomains || null,
+        techStack: reconResult?.techStack || null,
+        breachData: reconResult?.breachData || null,
+        whoisData: reconResult?.whoisData || null,
       });
     } catch (error: any) {
       console.error("Website grader error:", error);

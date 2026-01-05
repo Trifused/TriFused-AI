@@ -417,6 +417,13 @@ export const websiteGrades = pgTable("website_grades", {
   viewCount: integer("view_count").default(0),
   downloadCount: integer("download_count").default(0),
   lastViewedAt: timestamp("last_viewed_at"),
+  // Reconnaissance data (premium feature)
+  reconEnabled: integer("recon_enabled").default(0),
+  reconScore: integer("recon_score"),
+  subdomains: jsonb("subdomains"),
+  techStack: jsonb("tech_stack"),
+  breachData: jsonb("breach_data"),
+  whoisData: jsonb("whois_data"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
