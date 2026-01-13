@@ -75,9 +75,13 @@ const TIMEZONES = [
 
 export default function Integrations() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading, refetch: refetchUser } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const refetchUser = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+  };
 
   const [bookingSlug, setBookingSlug] = useState("");
   const [bookingEnabled, setBookingEnabled] = useState(false);
@@ -157,14 +161,14 @@ export default function Integrations() {
   const { data: calendarEvents, isLoading: loadingCalendar, refetch: refetchCalendar } = useQuery<CalendarEvent[]>({
     queryKey: ['/api/calendar/events'],
     queryFn: async () => {
-      const res = await fetch('/api/calendar/events?maxResults=5', { credentials: 'include' });
+      const res = await fetch('/api/calendar/events?maxResults=10', { credentials: 'include' });
       if (!res.ok) {
-        if (res.status === 401) return [];
+        if (res.status === 401 || res.status === 403) return [];
         throw new Error('Failed to fetch calendar events');
       }
       return res.json();
     },
-    enabled: isAuthenticated && integrationStatus?.calendar,
+    enabled: isAuthenticated && (integrationStatus?.calendar || user?.role === 'superuser'),
   });
 
   const { data: gmailMessages, isLoading: loadingGmail, refetch: refetchGmail } = useQuery<GmailMessage[]>({
@@ -411,7 +415,7 @@ export default function Integrations() {
         </div>
 
         {/* Calendar Events */}
-        {integrationStatus?.calendar && (
+        {(integrationStatus?.calendar || user?.role === 'superuser') && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
