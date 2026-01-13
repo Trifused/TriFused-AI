@@ -45,6 +45,10 @@ export const users = pgTable("users", {
   suspendedReason: text("suspended_reason"),
   deletedAt: timestamp("deleted_at"),
   onboardingMetadata: jsonb("onboarding_metadata"),
+  bookingSlug: varchar("booking_slug").unique(),
+  bookingEnabled: integer("booking_enabled").default(0),
+  bookingDuration: integer("booking_duration").default(30),
+  bookingTimezone: varchar("booking_timezone").default("America/New_York"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

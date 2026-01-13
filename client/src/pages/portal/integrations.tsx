@@ -1,5 +1,9 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLocation } from "wouter";
 import { 
   LayoutDashboard, 
@@ -15,12 +19,14 @@ import {
   Check,
   X,
   ExternalLink,
-  Clock
+  Clock,
+  Link2,
+  Copy
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -51,10 +57,92 @@ interface GmailMessage {
   isUnread: boolean;
 }
 
+const TIMEZONES = [
+  "America/New_York",
+  "America/Chicago", 
+  "America/Denver",
+  "America/Los_Angeles",
+  "America/Phoenix",
+  "America/Anchorage",
+  "Pacific/Honolulu",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "Asia/Tokyo",
+  "Asia/Shanghai",
+  "Australia/Sydney",
+];
+
 export default function Integrations() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, refetch: refetchUser } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [bookingSlug, setBookingSlug] = useState("");
+  const [bookingEnabled, setBookingEnabled] = useState(false);
+  const [bookingDuration, setBookingDuration] = useState(30);
+  const [bookingTimezone, setBookingTimezone] = useState("America/New_York");
+  const [bookingSettingsLoaded, setBookingSettingsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (user && !bookingSettingsLoaded) {
+      const defaultSlug = user.bookingSlug || `book${(user.firstName || "user").toLowerCase()}`;
+      setBookingSlug(defaultSlug);
+      setBookingEnabled(!!user.bookingEnabled);
+      setBookingDuration(user.bookingDuration || 30);
+      setBookingTimezone(user.bookingTimezone || "America/New_York");
+      setBookingSettingsLoaded(true);
+    }
+  }, [user, bookingSettingsLoaded]);
+
+  const bookingMutation = useMutation({
+    mutationFn: async (settings: { bookingSlug: string; bookingEnabled: boolean; bookingDuration: number; bookingTimezone: string }) => {
+      const res = await fetch('/api/user/booking-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(settings),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to update booking settings');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Settings Saved",
+        description: "Your booking settings have been updated.",
+      });
+      refetchUser();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSaveBookingSettings = () => {
+    bookingMutation.mutate({
+      bookingSlug,
+      bookingEnabled,
+      bookingDuration,
+      bookingTimezone,
+    });
+  };
+
+  const copyBookingLink = () => {
+    const link = `${window.location.origin}/book/${bookingSlug}`;
+    navigator.clipboard.writeText(link);
+    toast({
+      title: "Link Copied",
+      description: "Booking link copied to clipboard.",
+    });
+  };
 
   const { data: integrationStatus, refetch: refetchStatus } = useQuery<IntegrationStatus>({
     queryKey: ['/api/integrations/status'],
@@ -473,6 +561,140 @@ export default function Integrations() {
             )}
           </motion.div>
         )}
+
+        {/* Booking Settings Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="glass-panel rounded-2xl p-6 mb-8"
+          data-testid="section-booking-settings"
+        >
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                <Link2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-white">Booking Link</h3>
+                <p className="text-sm text-muted-foreground">Let others schedule meetings with you</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="booking-enabled" className="text-muted-foreground">Enable</Label>
+              <Switch
+                id="booking-enabled"
+                checked={bookingEnabled}
+                onCheckedChange={setBookingEnabled}
+                data-testid="switch-booking-enabled"
+              />
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="booking-slug">Your Booking URL</Label>
+                <div className="flex items-center gap-2 mt-1">
+                  <div className="flex-1 flex items-center bg-white/5 rounded-lg border border-white/10 overflow-hidden">
+                    <span className="px-3 py-2 text-muted-foreground text-sm border-r border-white/10">
+                      {window.location.origin}/book/
+                    </span>
+                    <Input
+                      id="booking-slug"
+                      value={bookingSlug}
+                      onChange={(e) => setBookingSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ''))}
+                      className="border-0 bg-transparent"
+                      placeholder="yourname"
+                      data-testid="input-booking-slug"
+                    />
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    onClick={copyBookingLink}
+                    data-testid="btn-copy-booking-link"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Default format: book + your first name (e.g., bookjohn)
+                </p>
+              </div>
+
+              <div>
+                <Label htmlFor="booking-duration">Meeting Duration</Label>
+                <Select value={String(bookingDuration)} onValueChange={(v) => setBookingDuration(Number(v))}>
+                  <SelectTrigger className="mt-1" data-testid="select-booking-duration">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="15">15 minutes</SelectItem>
+                    <SelectItem value="30">30 minutes</SelectItem>
+                    <SelectItem value="45">45 minutes</SelectItem>
+                    <SelectItem value="60">60 minutes</SelectItem>
+                    <SelectItem value="90">90 minutes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="booking-timezone">Timezone</Label>
+                <Select value={bookingTimezone} onValueChange={setBookingTimezone}>
+                  <SelectTrigger className="mt-1" data-testid="select-booking-timezone">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TIMEZONES.map((tz) => (
+                      <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between">
+              <div className="glass-panel p-4 rounded-lg bg-white/5">
+                <h4 className="text-sm font-medium text-white mb-2">Preview</h4>
+                <div className="text-sm text-muted-foreground space-y-1">
+                  <p><span className="text-white/80">Link:</span> {window.location.origin}/book/{bookingSlug}</p>
+                  <p><span className="text-white/80">Duration:</span> {bookingDuration} minutes</p>
+                  <p><span className="text-white/80">Timezone:</span> {bookingTimezone}</p>
+                  <p><span className="text-white/80">Status:</span> {bookingEnabled ? <span className="text-green-400">Active</span> : <span className="text-yellow-400">Disabled</span>}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 mt-4">
+                <Button
+                  onClick={handleSaveBookingSettings}
+                  disabled={bookingMutation.isPending}
+                  data-testid="btn-save-booking"
+                >
+                  {bookingMutation.isPending ? "Saving..." : "Save Settings"}
+                </Button>
+                {bookingEnabled && bookingSlug && (
+                  <Button
+                    variant="outline"
+                    onClick={() => window.open(`/book/${bookingSlug}`, '_blank')}
+                    data-testid="btn-preview-booking"
+                  >
+                    <ExternalLink className="w-4 h-4 mr-2" />
+                    Preview Page
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {!integrationStatus?.calendar && (
+            <div className="mt-6 p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+              <p className="text-sm text-yellow-200">
+                <strong>Note:</strong> Connect Google Calendar above to enable availability checking and automatic event creation.
+              </p>
+            </div>
+          )}
+        </motion.div>
 
         {/* No integrations message */}
         {!integrationStatus?.calendar && !integrationStatus?.gmail && (

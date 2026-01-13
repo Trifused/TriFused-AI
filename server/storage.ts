@@ -223,6 +223,10 @@ export interface IStorage {
   getDueWebsiteReportSchedules(): Promise<WebsiteReportSchedule[]>;
   updateWebsiteReportSchedule(id: string, data: Partial<WebsiteReportSchedule>): Promise<WebsiteReportSchedule | undefined>;
   deleteWebsiteReportSchedule(id: string): Promise<void>;
+  
+  // Booking methods
+  getUserByBookingSlug(slug: string): Promise<User | undefined>;
+  updateUserBookingSettings(userId: string, data: { bookingSlug?: string; bookingEnabled?: number; bookingDuration?: number; bookingTimezone?: string }): Promise<User | undefined>;
 }
 
 class Storage implements IStorage {
@@ -1170,6 +1174,24 @@ class Storage implements IStorage {
     });
     
     return { totalRequests, successfulRequests, toolCallCounts, avgDuration };
+  }
+
+  // Booking methods
+  async getUserByBookingSlug(slug: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.bookingSlug, slug.toLowerCase()));
+    return user;
+  }
+
+  async updateUserBookingSettings(userId: string, data: { bookingSlug?: string; bookingEnabled?: number; bookingDuration?: number; bookingTimezone?: string }): Promise<User | undefined> {
+    const [updated] = await db
+      .update(users)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
   }
 }
 

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { format } from "date-fns";
 import OpenAI from "openai";
 import { RecaptchaEnterpriseServiceClient } from "@google-cloud/recaptcha-enterprise";
-import { getCalendarEvents, isCalendarConnected } from "./lib/google-calendar";
+import { getCalendarEvents, isCalendarConnected, getAvailableSlots, createCalendarEvent } from "./lib/google-calendar";
 import { getInboxMessages, isGmailConnected } from "./lib/gmail";
 import { getAnalyticsData, isGoogleAnalyticsConnected } from "./lib/google-analytics";
 import * as cheerio from "cheerio";
@@ -2892,6 +2892,177 @@ Your primary goal is to help users AND capture their contact information natural
         return res.status(401).json({ error: "Gmail not connected" });
       }
       res.status(500).json({ error: "Failed to fetch Gmail messages" });
+    }
+  });
+
+  // ============================================
+  // Booking Link API Endpoints
+  // ============================================
+
+  // Get booking page info by slug (public)
+  app.get("/api/booking/:slug", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const user = await storage.getUserByBookingSlug(slug);
+      
+      if (!user || user.bookingEnabled !== 1) {
+        return res.status(404).json({ error: "Booking page not found" });
+      }
+      
+      res.json({
+        slug: user.bookingSlug,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        profileImageUrl: user.profileImageUrl,
+        duration: user.bookingDuration || 30,
+        timezone: user.bookingTimezone || 'America/New_York',
+      });
+    } catch (error: any) {
+      console.error("Get booking page error:", error);
+      res.status(500).json({ error: "Failed to load booking page" });
+    }
+  });
+
+  // Get available time slots for a date (public)
+  app.get("/api/booking/:slug/availability", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const { date } = req.query;
+      
+      if (!date) {
+        return res.status(400).json({ error: "Date parameter required" });
+      }
+      
+      const user = await storage.getUserByBookingSlug(slug);
+      
+      if (!user || user.bookingEnabled !== 1) {
+        return res.status(404).json({ error: "Booking page not found" });
+      }
+      
+      const dateStr = date as string;
+      const duration = user.bookingDuration || 30;
+      const timezone = user.bookingTimezone || 'America/New_York';
+      
+      const slots = await getAvailableSlots(dateStr, duration, 9, 17, timezone);
+      
+      res.json({ slots, duration, timezone });
+    } catch (error: any) {
+      console.error("Get availability error:", error);
+      if (error.message === 'Google Calendar not connected') {
+        return res.status(503).json({ error: "Calendar not available" });
+      }
+      res.status(500).json({ error: "Failed to get availability" });
+    }
+  });
+
+  // Book an appointment (public)
+  app.post("/api/booking/:slug/book", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const { startTime, endTime, guestName, guestEmail, notes } = req.body;
+      
+      if (!startTime || !endTime || !guestName || !guestEmail) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      
+      const user = await storage.getUserByBookingSlug(slug);
+      
+      if (!user || user.bookingEnabled !== 1) {
+        return res.status(404).json({ error: "Booking page not found" });
+      }
+      
+      const duration = user.bookingDuration || 30;
+      const summary = `Meeting with ${guestName}`;
+      const description = `Booked via ${slug}\n\nGuest: ${guestName} (${guestEmail})\n${notes ? `Notes: ${notes}` : ''}`;
+      
+      const event = await createCalendarEvent({
+        summary,
+        description,
+        startTime,
+        endTime,
+        attendeeEmail: guestEmail,
+        attendeeName: guestName,
+        timezone: user.bookingTimezone || 'America/New_York',
+      });
+      
+      res.json({
+        success: true,
+        event: {
+          id: event.id,
+          summary: event.summary,
+          start: event.start,
+          end: event.end,
+          htmlLink: event.htmlLink,
+        },
+      });
+    } catch (error: any) {
+      console.error("Book appointment error:", error);
+      if (error.message === 'Google Calendar not connected') {
+        return res.status(503).json({ error: "Calendar not available" });
+      }
+      res.status(500).json({ error: "Failed to book appointment" });
+    }
+  });
+
+  // Update user booking settings (authenticated)
+  app.put("/api/user/booking-settings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const { bookingSlug, bookingEnabled, bookingDuration, bookingTimezone } = req.body;
+      
+      // Validate slug format (alphanumeric and hyphens only)
+      if (bookingSlug && !/^[a-zA-Z0-9-]+$/.test(bookingSlug)) {
+        return res.status(400).json({ error: "Booking link can only contain letters, numbers, and hyphens" });
+      }
+      
+      // Check if slug is already taken by another user
+      if (bookingSlug) {
+        const existingUser = await storage.getUserByBookingSlug(bookingSlug);
+        if (existingUser && existingUser.id !== userId) {
+          return res.status(409).json({ error: "This booking link is already taken" });
+        }
+      }
+      
+      await storage.updateUserBookingSettings(userId, {
+        bookingSlug: bookingSlug?.toLowerCase(),
+        bookingEnabled: bookingEnabled ? 1 : 0,
+        bookingDuration: bookingDuration || 30,
+        bookingTimezone: bookingTimezone || 'America/New_York',
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Update booking settings error:", error);
+      res.status(500).json({ error: "Failed to update booking settings" });
+    }
+  });
+
+  // Get user booking settings (authenticated)
+  app.get("/api/user/booking-settings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      res.json({
+        bookingSlug: user.bookingSlug,
+        bookingEnabled: user.bookingEnabled === 1,
+        bookingDuration: user.bookingDuration || 30,
+        bookingTimezone: user.bookingTimezone || 'America/New_York',
+      });
+    } catch (error: any) {
+      console.error("Get booking settings error:", error);
+      res.status(500).json({ error: "Failed to get booking settings" });
     }
   });
 

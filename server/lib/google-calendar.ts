@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
 
 async function getAccessToken(): Promise<string> {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
@@ -82,4 +83,149 @@ export async function isCalendarConnected(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export interface FreeBusySlot {
+  start: string;
+  end: string;
+}
+
+export interface AvailableSlot {
+  start: string;
+  end: string;
+  formatted: string;
+}
+
+export async function getFreeBusy(
+  startDate: Date,
+  endDate: Date
+): Promise<FreeBusySlot[]> {
+  const calendar = await getUncachableGoogleCalendarClient();
+  
+  const response = await calendar.freebusy.query({
+    requestBody: {
+      timeMin: startDate.toISOString(),
+      timeMax: endDate.toISOString(),
+      items: [{ id: 'primary' }],
+    },
+  });
+
+  const busySlots = response.data.calendars?.primary?.busy || [];
+  return busySlots.map(slot => ({
+    start: slot.start || '',
+    end: slot.end || '',
+  }));
+}
+
+function padZero(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
+export async function getAvailableSlots(
+  dateStr: string,
+  durationMinutes: number = 30,
+  workdayStart: number = 9,
+  workdayEnd: number = 17,
+  timezone: string = 'America/New_York'
+): Promise<AvailableSlot[]> {
+  const startTimeStr = `${dateStr}T${padZero(workdayStart)}:00:00`;
+  const endTimeStr = `${dateStr}T${padZero(workdayEnd)}:00:00`;
+  
+  const startOfDayUtc = fromZonedTime(startTimeStr, timezone);
+  const endOfDayUtc = fromZonedTime(endTimeStr, timezone);
+  
+  const busySlots = await getFreeBusy(startOfDayUtc, endOfDayUtc);
+  
+  const availableSlots: AvailableSlot[] = [];
+  let currentTime = new Date(startOfDayUtc);
+  const now = new Date();
+  
+  while (currentTime < endOfDayUtc) {
+    const slotEnd = new Date(currentTime.getTime() + durationMinutes * 60 * 1000);
+    
+    if (slotEnd > endOfDayUtc) break;
+    
+    const isConflict = busySlots.some(busy => {
+      const busyStart = new Date(busy.start);
+      const busyEnd = new Date(busy.end);
+      return (currentTime < busyEnd && slotEnd > busyStart);
+    });
+    
+    if (!isConflict && currentTime > now) {
+      const formattedTime = formatInTimeZone(
+        currentTime,
+        timezone,
+        'h:mm a'
+      );
+      
+      availableSlots.push({
+        start: currentTime.toISOString(),
+        end: slotEnd.toISOString(),
+        formatted: formattedTime,
+      });
+    }
+    
+    currentTime = new Date(currentTime.getTime() + durationMinutes * 60 * 1000);
+  }
+  
+  return availableSlots;
+}
+
+export interface CreateEventParams {
+  summary: string;
+  description?: string;
+  startTime: string;
+  endTime: string;
+  attendeeEmail?: string;
+  attendeeName?: string;
+  timezone?: string;
+}
+
+export async function createCalendarEvent(params: CreateEventParams): Promise<NormalizedCalendarEvent> {
+  const calendar = await getUncachableGoogleCalendarClient();
+  const eventTimezone = params.timezone || 'America/New_York';
+  
+  const event: any = {
+    summary: params.summary,
+    description: params.description || '',
+    start: {
+      dateTime: params.startTime,
+      timeZone: eventTimezone,
+    },
+    end: {
+      dateTime: params.endTime,
+      timeZone: eventTimezone,
+    },
+    conferenceData: {
+      createRequest: {
+        requestId: `booking-${Date.now()}`,
+        conferenceSolutionKey: { type: 'hangoutsMeet' },
+      },
+    },
+  };
+  
+  if (params.attendeeEmail) {
+    event.attendees = [{
+      email: params.attendeeEmail,
+      displayName: params.attendeeName || params.attendeeEmail,
+    }];
+  }
+  
+  const response = await calendar.events.insert({
+    calendarId: 'primary',
+    requestBody: event,
+    conferenceDataVersion: 1,
+    sendUpdates: 'all',
+  });
+  
+  const created = response.data;
+  return {
+    id: created.id || '',
+    summary: created.summary || 'No title',
+    description: created.description || undefined,
+    start: created.start?.dateTime || created.start?.date || '',
+    end: created.end?.dateTime || created.end?.date || '',
+    isAllDay: !created.start?.dateTime,
+    htmlLink: created.htmlLink || undefined,
+  };
 }
