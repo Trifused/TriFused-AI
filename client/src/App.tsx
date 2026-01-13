@@ -50,6 +50,8 @@ const About = lazy(() => import("@/pages/about"));
 const MCP = lazy(() => import("@/pages/mcp"));
 const MCPToolbox = lazy(() => import("@/pages/mcp-toolbox"));
 const Vibe2A = lazy(() => import("@/pages/vibe2a"));
+const Products = lazy(() => import("@/pages/products"));
+const ProductDetail = lazy(() => import("@/pages/product-detail"));
 
 // Loading fallback for lazy components
 const PageLoader = () => (
@@ -76,6 +78,8 @@ function Router() {
         <Route path="/report/:shareToken" component={Report} />
         <Route path="/store" component={Store} />
         <Route path="/shop">{() => { window.location.replace('/store'); return null; }}</Route>
+        <Route path="/products" component={Products} />
+        <Route path="/products/:id" component={ProductDetail} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/portal" component={PortalLogin} />
         <Route path="/portal/login">{() => { window.location.replace('/portal'); return null; }}</Route>
