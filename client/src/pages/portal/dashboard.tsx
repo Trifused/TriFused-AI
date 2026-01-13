@@ -37,7 +37,8 @@ import {
   Eye,
   Download,
   CreditCard,
-  Coins
+  Coins,
+  Calendar
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
@@ -487,12 +488,14 @@ export default function Dashboard() {
       count: stats?.diagnostics || 0,
       onClick: () => setShowDiagnosticsModal(true)
     },
+    { icon: Calendar, label: "Book a Meeting", description: "Manage your booking link", status: "green", onClick: () => setLocation("/portal/integrations") },
   ] : [
     { icon: Globe, label: "My Websites", description: "View your saved websites", status: "cyan", onClick: () => setLocation("/portal/websites"), featured: true },
     { icon: CreditCard, label: "Billing & Purchases", description: "View orders and subscriptions", status: "emerald", onClick: () => setLocation("/portal/billing") },
     { icon: Coins, label: "Token Wallet", description: "Buy and spend tokens", status: "yellow", onClick: () => setLocation("/portal/tokens") },
     { icon: HardDrive, label: "Media Library", description: "Manage your files", status: "purple", onClick: () => setLocation("/portal/media") },
     { icon: Plug, label: "Integrations", description: "Connect your services", status: "blue", onClick: () => setLocation("/portal/integrations") },
+    { icon: Calendar, label: "Book a Meeting", description: "Manage your booking link", status: "green", onClick: () => setLocation("/portal/integrations") },
   ];
 
   const recentActivity: ActivityItem[] = [];
