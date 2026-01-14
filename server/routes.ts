@@ -5864,6 +5864,127 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  // Trial API key generation - 10 free scans, no auth required
+  const trialKeyLimits = new Map<string, { count: number; resetAt: number }>();
+  const TRIAL_KEY_LIMIT_WINDOW = 24 * 60 * 60 * 1000; // 24 hours
+  const TRIAL_KEYS_PER_EMAIL = 1;
+
+  app.post("/api/keys/trial", generalApiRateLimit, async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      if (!email || typeof email !== 'string') {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return res.status(400).json({ error: "Invalid email format" });
+      }
+
+      const normalizedEmail = email.toLowerCase().trim();
+      const ipAddress = req.ip || req.socket.remoteAddress || 'unknown';
+      const now = Date.now();
+
+      // Rate limit by email
+      const emailKey = `email:${normalizedEmail}`;
+      const emailLimit = trialKeyLimits.get(emailKey);
+      if (emailLimit && emailLimit.resetAt > now) {
+        if (emailLimit.count >= TRIAL_KEYS_PER_EMAIL) {
+          return res.status(429).json({ 
+            error: "Trial key limit reached. You can only generate one trial key per email per day.",
+            retryAfter: Math.ceil((emailLimit.resetAt - now) / 1000)
+          });
+        }
+      }
+
+      // Rate limit by IP (3 per day per IP)
+      const ipKey = `ip:${ipAddress}`;
+      const ipLimit = trialKeyLimits.get(ipKey);
+      if (ipLimit && ipLimit.resetAt > now) {
+        if (ipLimit.count >= 3) {
+          return res.status(429).json({ 
+            error: "Too many trial keys requested from this IP. Try again tomorrow.",
+            retryAfter: Math.ceil((ipLimit.resetAt - now) / 1000)
+          });
+        }
+      }
+
+      // Check if email already has a trial account
+      const existingUser = await storage.getUserByEmail(normalizedEmail);
+      let userId: string;
+
+      if (existingUser) {
+        userId = existingUser.id;
+        // Check if they already have an active trial key
+        const existingKeys = await apiService.getApiKeysByUser(userId);
+        const activeTrialKey = existingKeys.find(k => k.name === 'Trial API Key' && k.isActive === 1);
+        if (activeTrialKey) {
+          return res.status(400).json({ 
+            error: "You already have an active trial API key. Please use that key or login to your portal account."
+          });
+        }
+      } else {
+        // Create a minimal "trial" user account using storage helper
+        const newUser = await storage.upsertUser({
+          email: normalizedEmail,
+          role: 'guest',
+          authProvider: 'trial',
+        });
+        userId = newUser.id;
+      }
+
+      // Create API key with 30-day expiry
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const result = await apiService.createApiKey(userId, 'Trial API Key', expiresAt);
+
+      // Give them 10 free scans by adding to their quota
+      await apiService.addSubscriptionCalls(userId, 10);
+
+      // Update rate limit tracking
+      const resetAt = now + TRIAL_KEY_LIMIT_WINDOW;
+      
+      const currentEmailLimit = trialKeyLimits.get(emailKey);
+      trialKeyLimits.set(emailKey, {
+        count: currentEmailLimit && currentEmailLimit.resetAt > now ? currentEmailLimit.count + 1 : 1,
+        resetAt: currentEmailLimit && currentEmailLimit.resetAt > now ? currentEmailLimit.resetAt : resetAt
+      });
+
+      const currentIpLimit = trialKeyLimits.get(ipKey);
+      trialKeyLimits.set(ipKey, {
+        count: currentIpLimit && currentIpLimit.resetAt > now ? currentIpLimit.count + 1 : 1,
+        resetAt: currentIpLimit && currentIpLimit.resetAt > now ? currentIpLimit.resetAt : resetAt
+      });
+
+      // Clean up old entries periodically
+      if (trialKeyLimits.size > 10000) {
+        const keysToDelete: string[] = [];
+        trialKeyLimits.forEach((value, key) => {
+          if (value.resetAt < now) {
+            keysToDelete.push(key);
+          }
+        });
+        keysToDelete.forEach(key => trialKeyLimits.delete(key));
+      }
+
+      console.log(`Trial API key generated for ${normalizedEmail}, userId: ${userId}`);
+
+      res.json({
+        success: true,
+        apiKey: result.fullKey,
+        quota: {
+          total: 10,
+          remaining: 10
+        },
+        expiresAt: expiresAt.toISOString(),
+        message: "Save this key now - you won't be able to see it again! Your key includes 10 free website scans."
+      });
+    } catch (error) {
+      console.error("Trial key generation error:", error);
+      res.status(500).json({ error: "Failed to generate trial API key" });
+    }
+  });
+
   // Get user's API quota and usage
   app.get("/api/user/api-quota", isAuthenticated, async (req: any, res: Response) => {
     try {
