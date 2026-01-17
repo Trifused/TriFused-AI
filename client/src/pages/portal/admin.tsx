@@ -1573,6 +1573,34 @@ export default function Admin() {
                                   </div>
                                 )}
                               </div>
+                              
+                              {(u as any).lastWebsite && (
+                                <div className="flex items-center gap-2 mt-2 pt-2 border-t border-white/5" data-testid={`user-last-website-${u.id}`}>
+                                  <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                  <a 
+                                    href={(u as any).lastWebsite.url} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="text-xs text-cyan-400 hover:text-cyan-300 truncate max-w-[200px]"
+                                  >
+                                    {(u as any).lastWebsite.url.replace(/^https?:\/\//, '')}
+                                  </a>
+                                  {(u as any).lastWebsite.lastScore !== null && (
+                                    <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
+                                      (u as any).lastWebsite.lastScore >= 80 ? 'bg-green-500/20 text-green-400' :
+                                      (u as any).lastWebsite.lastScore >= 60 ? 'bg-yellow-500/20 text-yellow-400' :
+                                      'bg-red-500/20 text-red-400'
+                                    }`}>
+                                      {(u as any).lastWebsite.lastScore}
+                                    </span>
+                                  )}
+                                  {(u as any).lastWebsite.lastScannedAt && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {format(new Date((u as any).lastWebsite.lastScannedAt), 'MMM d')}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
 
                               <div className="hidden md:flex items-center gap-3 mt-3 pt-3 border-t border-white/5">
                                 <Select

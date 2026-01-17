@@ -359,8 +359,7 @@ class Storage implements IStorage {
     return user;
   }
 
-  async getUsersPaginated(page: number, limit: number, status?: string, search?: string): Promise<{ users: User[]; total: number }> {
-    let query = db.select().from(users);
+  async getUsersPaginated(page: number, limit: number, status?: string, search?: string): Promise<{ users: (User & { lastWebsite?: { url: string; lastScannedAt: Date | null; lastScore: number | null } | null })[]; total: number }> {
     let countQuery = db.select({ count: count() }).from(users);
     
     const conditions: any[] = [];
@@ -375,19 +374,51 @@ class Storage implements IStorage {
       );
     }
 
+    // Build WHERE clause string for raw query
+    let whereClause = '';
     if (conditions.length > 0) {
-      const whereClause = conditions.length === 1 ? conditions[0] : sql`${conditions[0]} AND ${conditions[1]}`;
-      query = query.where(whereClause) as any;
-      countQuery = countQuery.where(whereClause) as any;
+      countQuery = countQuery.where(conditions.length === 1 ? conditions[0] : sql`${conditions[0]} AND ${conditions[1]}`) as any;
     }
 
     const [totalResult] = await countQuery;
-    const userResults = await query
+    
+    // Get users with their most recent website using a subquery
+    const userResults = await db.select().from(users)
+      .where(conditions.length > 0 ? (conditions.length === 1 ? conditions[0] : sql`${conditions[0]} AND ${conditions[1]}`) : undefined)
       .orderBy(desc(users.createdAt))
       .limit(limit)
       .offset((page - 1) * limit);
+    
+    // Fetch last website for each user in a single query
+    const userIds = userResults.map(u => u.id);
+    let lastWebsitesMap: Map<string, { url: string; lastScannedAt: Date | null; lastScore: number | null }> = new Map();
+    
+    if (userIds.length > 0) {
+      // Get the most recently scanned website for each user using inArray
+      const websitesWithRank = await db.execute(sql`
+        SELECT DISTINCT ON (user_id) 
+          user_id, url, last_scanned_at, last_score
+        FROM user_websites
+        WHERE user_id IN (${sql.join(userIds.map(id => sql`${id}`), sql`, `)})
+        ORDER BY user_id, COALESCE(last_scanned_at, created_at) DESC NULLS LAST
+      `);
+      
+      for (const row of websitesWithRank.rows as any[]) {
+        lastWebsitesMap.set(row.user_id, {
+          url: row.url,
+          lastScannedAt: row.last_scanned_at ? new Date(row.last_scanned_at) : null,
+          lastScore: row.last_score
+        });
+      }
+    }
+    
+    // Merge last website info into user results
+    const usersWithWebsites = userResults.map(u => ({
+      ...u,
+      lastWebsite: lastWebsitesMap.get(u.id) || null
+    }));
 
-    return { users: userResults, total: totalResult?.count || 0 };
+    return { users: usersWithWebsites, total: totalResult?.count || 0 };
   }
 
   async updateUserStatus(id: string, status: string, reason?: string): Promise<User | undefined> {
