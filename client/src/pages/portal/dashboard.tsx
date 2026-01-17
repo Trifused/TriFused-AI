@@ -55,6 +55,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Zap, Clock, CheckCircle2, XCircle, TrendingUp, Search, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface AdminStats {
   subscribers: number;
@@ -190,6 +191,9 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
   const isSuperuser = user?.role === 'superuser';
   const [scanningWebsite, setScanningWebsite] = useState(false);
+  const [newScanUrl, setNewScanUrl] = useState('');
+  const [forceNewScan, setForceNewScan] = useState(false);
+  const [scanningNewWebsite, setScanningNewWebsite] = useState(false);
   const [showDiagnosticsModal, setShowDiagnosticsModal] = useState(false);
   const [showLeadsModal, setShowLeadsModal] = useState(false);
   const [showSubscribersModal, setShowSubscribersModal] = useState(false);
@@ -416,6 +420,59 @@ export default function Dashboard() {
     },
     onError: () => {
       setScanningWebsite(false);
+      toast({ title: "Error", description: "Failed to scan website", variant: "destructive" });
+    },
+  });
+
+  const scanNewWebsiteMutation = useMutation({
+    mutationFn: async ({ url, force }: { url: string; force: boolean }) => {
+      setScanningNewWebsite(true);
+      const addRes = await fetch('/api/user/websites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ url }),
+      });
+      if (!addRes.ok) {
+        const existing = await addRes.json();
+        if (existing.error?.includes('already exists') || existing.data?.id) {
+          const websiteId = existing.data?.id;
+          if (websiteId) {
+            const scanRes = await fetch(`/api/user/websites/${websiteId}/scan${force ? '?force=true' : ''}`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            if (!scanRes.ok) throw new Error('Failed to scan website');
+            return scanRes.json();
+          }
+        }
+        throw new Error('Failed to add website');
+      }
+      const addData = await addRes.json();
+      const websiteId = addData.data?.id;
+      if (!websiteId) throw new Error('Failed to get website ID');
+      const scanRes = await fetch(`/api/user/websites/${websiteId}/scan${force ? '?force=true' : ''}`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!scanRes.ok) throw new Error('Failed to scan website');
+      return scanRes.json();
+    },
+    onSuccess: (data) => {
+      setScanningNewWebsite(false);
+      setNewScanUrl('');
+      setForceNewScan(false);
+      queryClient.invalidateQueries({ queryKey: ['/api/user/websites'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/scans'] });
+      const score = data.data?.overallScore;
+      const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
+      toast({ 
+        title: "Scan completed", 
+        description: `Score: ${score}/100 (${grade})` 
+      });
+    },
+    onError: () => {
+      setScanningNewWebsite(false);
       toast({ title: "Error", description: "Failed to scan website", variant: "destructive" });
     },
   });
@@ -1268,6 +1325,75 @@ ${passes.map((f: any) => `- ${f.issue}`).join('\n')}`;
             </div>
           </motion.div>
         )}
+
+        {/* Scan New Website Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6"
+        >
+          <div className="glass-panel rounded-xl p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <Search className="w-5 h-5 text-cyan-400" />
+              <span className="font-medium text-white">Scan New Website</span>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newScanUrl.trim()) return;
+                let url = newScanUrl.trim();
+                if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                  url = 'https://' + url;
+                }
+                scanNewWebsiteMutation.mutate({ url, force: forceNewScan });
+              }}
+              className="flex flex-col sm:flex-row gap-3"
+            >
+              <div className="flex-1">
+                <Input
+                  placeholder="Enter website URL (e.g., example.com)"
+                  value={newScanUrl}
+                  onChange={(e) => setNewScanUrl(e.target.value)}
+                  className="bg-white/5 border-white/10"
+                  disabled={scanningNewWebsite}
+                  data-testid="input-new-scan-url"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="force-scan"
+                    checked={forceNewScan}
+                    onCheckedChange={(checked) => setForceNewScan(checked === true)}
+                    disabled={scanningNewWebsite}
+                    data-testid="checkbox-force-scan"
+                  />
+                  <label htmlFor="force-scan" className="text-sm text-muted-foreground cursor-pointer">
+                    Force
+                  </label>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={!newScanUrl.trim() || scanningNewWebsite}
+                  className="bg-cyan-500 hover:bg-cyan-600 text-black"
+                  data-testid="btn-scan-new-website"
+                >
+                  {scanningNewWebsite ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                      Scanning...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-4 h-4 mr-1" />
+                      Scan
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </motion.div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8 md:mb-12">
           {quickActions.map((action, index) => (
