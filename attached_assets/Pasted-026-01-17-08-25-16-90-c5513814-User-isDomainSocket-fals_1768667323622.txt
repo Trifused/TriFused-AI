@@ -1,0 +1,112 @@
+026-01-17 08:25:16.90
+c5513814
+User
+isDomainSocket: false,
+2026-01-17 08:25:16.90
+c5513814
+User
+constraint: undefined,
+2026-01-17 08:25:16.90
+c5513814
+User
+at kh._handleErrorEvent (/home/runner/workspace/dist/index.cjs:64:8593)
+2026-01-17 08:25:16.90
+c5513814
+User
+_events: [Object: null prototype] { error: [Function (anonymous)] },
+2026-01-17 08:25:16.90
+c5513814
+User
+at addChunk (node:internal/streams/readable:561:12) {
+2026-01-17 08:25:16.90
+c5513814
+User
+SMGR: 210,
+2026-01-17 08:25:16.90
+c5513814
+User
+at addChunk (node:internal/streams/readable:561:12)
+2026-01-17 08:25:16.90
+c5513814
+User
+database: 'neondb',
+2026-01-17 08:25:16.90
+c5513814
+User
+hint: undefined,
+2026-01-17 08:25:16.90
+c5513814
+User
+at TLSSocket.emit (node:events:524:28)
+2026-01-17 08:25:16.90
+c5513814
+User
+at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+2026-01-17 08:25:16.90
+c5513814
+User
+options: undefined,
+2026-01-17 08:25:16.90
+c5513814
+User
+at kh.emit (node:events:524:28)
+2026-01-17 08:25:16.90
+c5513814
+User
+line: '3289',
+2026-01-17 08:25:16.90
+c5513814
+User
+where: undefined,
+2026-01-17 08:25:16.90
+c5513814
+User
+Emitted 'error' event on instance at:
+2026-01-17 08:25:16.90
+c5513814
+User
+port: 5432,
+2026-01-17 08:25:16.90
+c5513814
+User
+at TLSSocket. (/home/runner/workspace/dist/index.cjs:63:48140)
+2026-01-17 08:25:16.90
+c5513814
+User
+client: kh {
+2026-01-17 08:25:16.90
+c5513814
+User
+internalPosition: undefined,
+2026-01-17 08:25:16.90
+c5513814
+User
+code: '57P01',
+2026-01-17 08:25:16.90
+c5513814
+User
+binary: false,
+2026-01-17 08:25:21.57
+c5513814
+User
+npm notice New major version of npm available! 10.8.2 -> 11.7.0
+2026-01-17 08:25:21.57
+c5513814
+User
+npm notice
+2026-01-17 08:25:21.57
+c5513814
+User
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.7.0
+2026-01-17 08:25:21.57
+c5513814
+User
+npm notice
+2026-01-17 08:25:21.57
+c5513814
+User
+npm notice To update run: npm install -g npm@11.7.0
+2026-01-17 08:25:23.37
+c5513814
+System
+command finished with error [npm run start]: exit status 1
