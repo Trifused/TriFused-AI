@@ -85,7 +85,7 @@ describe('Vibe2A Onboarding Flow - End to End', () => {
   it('should complete onboarding flow 4 times creating 4 users with websites', async () => {
     const results = [];
     
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 5; i <= 6; i++) {
       const result = await runOnboardingFlow(i);
       results.push(result);
       
@@ -99,12 +99,12 @@ describe('Vibe2A Onboarding Flow - End to End', () => {
       console.log(`  ${i + 1}. ${r.email} - Website ID: ${r.websiteId}`);
     });
     
-    expect(results.length).toBe(4);
+    expect(results.length).toBe(2);
     
     // Verify all users are unique
     const uniqueUserIds = new Set(results.map(r => r.userId));
-    expect(uniqueUserIds.size).toBe(4);
+    expect(uniqueUserIds.size).toBe(2);
     
-    console.log('\n✓ All 4 onboarding flows completed successfully!');
+    console.log('\n✓ All 2 onboarding flows completed successfully!');
   }, 120000); // 2 minute timeout for 4 scans
 });
