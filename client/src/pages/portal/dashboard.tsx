@@ -340,9 +340,48 @@ export default function Dashboard() {
     enabled: isAuthenticated,
   });
 
+  interface UserScan {
+    id: string;
+    url: string;
+    overallScore: number;
+    shareToken: string | null;
+    createdAt: string;
+  }
+
+  const { data: userScansData } = useQuery<{ data: UserScan[] }>({
+    queryKey: ['/api/user/scans', user?.id],
+    queryFn: async () => {
+      const res = await fetch('/api/user/scans?limit=10', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch scans');
+      return res.json();
+    },
+    enabled: isAuthenticated,
+  });
+
   const lastWebsite = userWebsitesData?.data?.sort((a, b) => 
     new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
   )[0];
+
+  const getWebsiteScans = (websiteUrl: string) => {
+    if (!userScansData?.data) return [];
+    try {
+      const hostname = new URL(websiteUrl).hostname.toLowerCase();
+      return userScansData.data
+        .filter(scan => {
+          try {
+            return new URL(scan.url).hostname.toLowerCase() === hostname;
+          } catch {
+            return false;
+          }
+        })
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 3);
+    } catch {
+      return [];
+    }
+  };
+
+  const lastWebsiteScans = lastWebsite ? getWebsiteScans(lastWebsite.url) : [];
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -1018,50 +1057,28 @@ Small tweaks → big gains.`;
             className="mb-6"
           >
             <div className="glass-panel rounded-xl p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center">
-                    <Globe className="w-5 h-5 text-cyan-400" />
-                  </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground mb-1">Last Website Worked With</div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium text-white">
-                        {lastWebsite.name || new URL(lastWebsite.url).hostname}
-                      </span>
-                      {lastWebsite.lastScore !== null && (
-                        <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                          lastWebsite.lastScore >= 90 ? 'bg-green-500/20 text-green-400' :
-                          lastWebsite.lastScore >= 80 ? 'bg-cyan-500/20 text-cyan-400' :
-                          lastWebsite.lastScore >= 70 ? 'bg-yellow-500/20 text-yellow-400' :
-                          lastWebsite.lastScore >= 60 ? 'bg-orange-500/20 text-orange-400' :
-                          'bg-red-500/20 text-red-400'
-                        }`}>
-                          {lastWebsite.lastScore >= 90 ? 'A' :
-                           lastWebsite.lastScore >= 80 ? 'B' :
-                           lastWebsite.lastScore >= 70 ? 'C' :
-                           lastWebsite.lastScore >= 60 ? 'D' : 'F'} ({lastWebsite.lastScore})
-                        </span>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        {lastWebsite.scanCount} scan{lastWebsite.scanCount !== 1 ? 's' : ''}
-                      </span>
-                    </div>
-                  </div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <Globe className="w-5 h-5 text-cyan-400" />
+                  <span className="font-medium text-white">
+                    {lastWebsite.name || new URL(lastWebsite.url).hostname}
+                  </span>
+                  {lastWebsite.lastScore !== null && (
+                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${
+                      lastWebsite.lastScore >= 90 ? 'bg-green-500/20 text-green-400' :
+                      lastWebsite.lastScore >= 80 ? 'bg-cyan-500/20 text-cyan-400' :
+                      lastWebsite.lastScore >= 70 ? 'bg-yellow-500/20 text-yellow-400' :
+                      lastWebsite.lastScore >= 60 ? 'bg-orange-500/20 text-orange-400' :
+                      'bg-red-500/20 text-red-400'
+                    }`}>
+                      {lastWebsite.lastScore >= 90 ? 'A' :
+                       lastWebsite.lastScore >= 80 ? 'B' :
+                       lastWebsite.lastScore >= 70 ? 'C' :
+                       lastWebsite.lastScore >= 60 ? 'D' : 'F'} ({lastWebsite.lastScore})
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
-                  {lastWebsite.lastShareToken && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setLocation(`/report/${lastWebsite.lastShareToken}`)}
-                      className="text-xs border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
-                      data-testid="btn-view-last-report"
-                    >
-                      <ExternalLink className="w-3 h-3 mr-1" />
-                      View Report
-                    </Button>
-                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -1074,6 +1091,73 @@ Small tweaks → big gains.`;
                   </Button>
                 </div>
               </div>
+              
+              <a 
+                href={lastWebsite.url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-sm text-cyan-400 hover:text-cyan-300 flex items-center gap-1 mb-2"
+              >
+                {lastWebsite.url}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              
+              <div className="flex items-center gap-4 text-xs text-muted-foreground mb-4">
+                <span className="flex items-center gap-1">
+                  <BarChart3 className="w-3 h-3" />
+                  {lastWebsite.scanCount} scan{lastWebsite.scanCount !== 1 ? 's' : ''}
+                </span>
+              </div>
+
+              {lastWebsiteScans.length > 0 && (
+                <div className="border-t border-white/10 pt-4">
+                  <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    Recent Scans
+                  </p>
+                  <div className="space-y-2">
+                    {lastWebsiteScans.map((scan) => (
+                      <div
+                        key={scan.id}
+                        className="flex items-center justify-between p-2 bg-white/5 rounded-lg"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className={`px-2 py-0.5 rounded text-xs font-bold ${
+                            scan.overallScore >= 90 ? 'bg-green-500/20 text-green-400' :
+                            scan.overallScore >= 80 ? 'bg-cyan-500/20 text-cyan-400' :
+                            scan.overallScore >= 70 ? 'bg-yellow-500/20 text-yellow-400' :
+                            scan.overallScore >= 60 ? 'bg-orange-500/20 text-orange-400' :
+                            'bg-red-500/20 text-red-400'
+                          }`}>
+                            {scan.overallScore >= 90 ? 'A' :
+                             scan.overallScore >= 80 ? 'B' :
+                             scan.overallScore >= 70 ? 'C' :
+                             scan.overallScore >= 60 ? 'D' : 'F'}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            Score: {scan.overallScore}/100
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(scan.createdAt), 'MMM d, yyyy h:mm a')}
+                          </span>
+                        </div>
+                        {scan.shareToken && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setLocation(`/report/${scan.shareToken}`)}
+                            className="text-xs h-7 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
+                            data-testid={`btn-view-scan-${scan.id}`}
+                          >
+                            <ExternalLink className="w-3 h-3 mr-1" />
+                            View Report
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         )}
