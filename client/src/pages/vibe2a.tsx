@@ -675,7 +675,45 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
               exit={{ opacity: 0, y: -20 }}
               className="container mx-auto px-4 mb-16"
             >
-              <div className="max-w-4xl mx-auto bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 p-8">
+              <div className="max-w-4xl mx-auto">
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 }}
+                  className="mb-4 p-4 bg-gradient-to-r from-green-500/10 via-cyan-500/10 to-green-500/10 rounded-2xl border border-green-500/20"
+                >
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                        <Sparkles className="w-5 h-5 text-green-400" />
+                      </div>
+                      <div>
+                        <p className="text-white font-medium">Add this website to your account</p>
+                        <p className="text-slate-400 text-sm">Track scores over time, get AI recommendations & more</p>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => {
+                        signupAttemptMutation.mutate({
+                          email: '',
+                          attemptType: 'add_website_cta',
+                          selectedOffer: selectedOffer?.name,
+                          offerId: selectedOffer?.id,
+                          websiteUrl: result?.url,
+                          niche: selectedNiche || undefined,
+                        });
+                        window.location.href = buildLoginUrl();
+                      }}
+                      className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
+                      data-testid="button-add-website-signup"
+                    >
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Sign Up Free
+                    </Button>
+                  </div>
+                </motion.div>
+
+                <div className="bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 p-8">
                 <div className="text-center mb-8">
                   <p className="text-slate-400 text-sm mb-1">{result.url}</p>
                   <p className="text-slate-500 text-xs mb-2">Scanned: {new Date(result.createdAt).toLocaleString()}</p>
@@ -943,6 +981,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                     </p>
                   </div>
                 </div>
+              </div>
               </div>
             </motion.section>
           )}
