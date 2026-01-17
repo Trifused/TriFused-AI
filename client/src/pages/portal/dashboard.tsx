@@ -1200,29 +1200,33 @@ Small tweaks → big gains.`;
                                 if (!res.ok) throw new Error('Failed to fetch report');
                                 const report = await res.json();
                                 const grade = report.overallScore >= 90 ? 'A' : report.overallScore >= 80 ? 'B' : report.overallScore >= 70 ? 'C' : report.overallScore >= 60 ? 'D' : 'F';
-                                const hostname = report.domain || new URL(report.url).hostname;
-                                const text = `Website Analysis Report
-========================
-Website: ${hostname}
-URL: ${report.url}
+                                
+                                const issues = (report.findings || []).filter((f: any) => !f.passed);
+                                const passes = (report.findings || []).filter((f: any) => f.passed);
+                                
+                                const text = `Website Grade Report for ${report.url}
+(Free Tool - For informational purposes only)
+Source: Dashboard
+
 Overall Score: ${report.overallScore}/100 (Grade: ${grade})
-Scanned: ${format(new Date(report.createdAt), 'MMM d, yyyy h:mm a')}
 
 Category Scores:
 - SEO: ${report.seoScore}/100
 - Security: ${report.securityScore}/100
 - Performance: ${report.performanceScore}/100
+- Keywords: ${report.keywordsScore}/100
 - Accessibility: ${report.accessibilityScore}/100
-- Email Security: ${report.emailSecurityScore || 'N/A'}/100
-- Mobile: ${report.mobileScore || 'N/A'}/100
-- AI Readiness: ${report.aiReadinessScore || 'N/A'}/100
+- Email Security: ${report.emailSecurityScore || 0}/100
+- Mobile: ${report.mobileScore || 0}/100${report.aiReadinessScore != null ? `
+- AI Readiness: ${report.aiReadinessScore}/100` : ''}
 
-${report.companyName ? `Company: ${report.companyName}` : ''}
-${report.companyDescription ? `Description: ${report.companyDescription}` : ''}
+${issues.length > 0 ? `Issues Found (${issues.length}):
+${issues.map((f: any) => `- [${f.priority?.toUpperCase() || 'INFO'}] ${f.issue}: ${f.impact}
+  Fix: ${f.howToFix}
+`).join('\n')}` : 'No issues found!'}
 
-Report Link: ${window.location.origin}/report/${scan.shareToken}
-
-Please analyze this website report and provide specific recommendations for improvement in each category.`;
+Passing Checks (${passes.length}):
+${passes.map((f: any) => `- ${f.issue}`).join('\n')}`;
                                 navigator.clipboard.writeText(text);
                                 toast({ title: "Copied!", description: "Full report copied for AI" });
                               } catch (error) {
