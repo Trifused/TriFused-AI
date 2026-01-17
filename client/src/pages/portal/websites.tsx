@@ -129,11 +129,11 @@ export default function WebsitesPortal() {
   const { data: scansData, isLoading: scansLoading } = useQuery({
     queryKey: ["/api/user/scans"],
     queryFn: async () => {
-      const res = await fetch("/api/user/scans", { credentials: "include" });
+      const res = await fetch("/api/user/scans?limit=100", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch scans");
       return res.json();
     },
-    enabled: isAuthenticated && activeTab === "history",
+    enabled: isAuthenticated,
   });
 
   const { data: apiUsageData, isLoading: apiUsageLoading } = useQuery({
@@ -315,6 +315,24 @@ export default function WebsitesPortal() {
       endpoint: log.endpoint,
     })),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  const getWebsiteScans = (websiteUrl: string) => {
+    try {
+      const hostname = new URL(websiteUrl).hostname.toLowerCase();
+      return scans
+        .filter(scan => {
+          try {
+            return new URL(scan.url).hostname.toLowerCase() === hostname;
+          } catch {
+            return false;
+          }
+        })
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 3);
+    } catch {
+      return [];
+    }
+  };
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -604,6 +622,47 @@ export default function WebsitesPortal() {
                           </AlertDialog>
                         </div>
                       </div>
+
+                      {getWebsiteScans(website.url).length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-white/10">
+                          <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                            <History className="w-3 h-3" />
+                            Recent Scans
+                          </p>
+                          <div className="space-y-2">
+                            {getWebsiteScans(website.url).map((scan) => (
+                              <div
+                                key={scan.id}
+                                className="flex items-center justify-between p-2 bg-white/5 rounded-lg"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <span className={`px-2 py-0.5 rounded text-xs font-bold ${getGradeBg(scan.overallScore)} ${getGradeColor(scan.overallScore)}`}>
+                                    {getGradeLetter(scan.overallScore)}
+                                  </span>
+                                  <span className="text-sm text-muted-foreground">
+                                    Score: {scan.overallScore}/100
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {format(new Date(scan.createdAt), 'MMM d, yyyy h:mm a')}
+                                  </span>
+                                </div>
+                                {scan.shareToken && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setLocation(`/report/${scan.shareToken}`)}
+                                    className="text-xs h-7 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
+                                    data-testid={`btn-view-scan-${scan.id}`}
+                                  >
+                                    <ExternalLink className="w-3 h-3 mr-1" />
+                                    View Report
+                                  </Button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </motion.div>
                   ))}
                 </div>
