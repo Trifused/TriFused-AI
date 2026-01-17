@@ -4119,6 +4119,8 @@ function ReportsManagementTab() {
         </div>
       </div>
 
+      <WelcomeEmailSettings />
+
       <div className="p-4 bg-cyan-500/10 border border-cyan-500/30 rounded-lg">
         <p className="text-sm text-cyan-400">
           <Clock className="w-4 h-4 inline mr-2" />
@@ -4127,6 +4129,121 @@ function ReportsManagementTab() {
         </p>
       </div>
     </motion.div>
+  );
+}
+
+function WelcomeEmailSettings() {
+  const { toast } = useToast();
+  const [ccEmail, setCcEmail] = useState('');
+  const [autoSend, setAutoSend] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const { data: settings, isLoading, refetch } = useQuery({
+    queryKey: ['welcome-email-settings'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/welcome-email/settings', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch settings');
+      return res.json();
+    },
+  });
+
+  useEffect(() => {
+    if (settings) {
+      setCcEmail(settings.ccEmail || '');
+      setAutoSend(settings.autoSendOnVerification ?? true);
+    }
+  }, [settings]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/admin/welcome-email/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ ccEmail, autoSendOnVerification: autoSend }),
+      });
+      if (!res.ok) throw new Error('Failed to save settings');
+      toast({ title: 'Settings saved', description: 'Welcome email settings updated successfully' });
+      refetch();
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to save settings', variant: 'destructive' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="glass-panel rounded-2xl p-6">
+        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="glass-panel rounded-2xl overflow-hidden">
+      <div className="p-4 border-b border-white/5 bg-white/5">
+        <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+          <Mail className="w-5 h-5 text-emerald-400" />
+          Welcome Email Settings
+        </h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Configure automated welcome emails for new users
+        </p>
+      </div>
+
+      <div className="p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <Label htmlFor="auto-send">Auto-send on Verification</Label>
+            <p className="text-xs text-muted-foreground">
+              Automatically send welcome email when user verifies their email
+            </p>
+          </div>
+          <Switch
+            id="auto-send"
+            checked={autoSend}
+            onCheckedChange={setAutoSend}
+            data-testid="switch-welcome-auto-send"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="cc-email">CC Email Address</Label>
+          <Input
+            id="cc-email"
+            value={ccEmail}
+            onChange={(e) => setCcEmail(e.target.value)}
+            placeholder="admin@example.com"
+            className="bg-white/5 border-white/10"
+            data-testid="input-welcome-cc-email"
+          />
+          <p className="text-xs text-muted-foreground">
+            Send a copy of each welcome email to this address for tracking
+          </p>
+        </div>
+
+        <Button
+          onClick={handleSave}
+          disabled={isSaving}
+          className="bg-emerald-600 hover:bg-emerald-700"
+          data-testid="btn-save-welcome-settings"
+        >
+          {isSaving ? (
+            <>
+              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4 mr-2" />
+              Save Settings
+            </>
+          )}
+        </Button>
+      </div>
+    </div>
   );
 }
 
