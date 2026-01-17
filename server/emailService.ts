@@ -841,14 +841,14 @@ function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, doc
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0a0a0f; color: #ffffff; margin: 0; padding: 40px 20px;">
       <div style="max-width: 600px; margin: 0 auto; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px; border: 1px solid rgba(34, 211, 238, 0.2); padding: 40px;">
         <div style="text-align: center; margin-bottom: 32px;">
-          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">Welcome to TriFused!</h1>
+          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">Welcome to Vibe2A at TriFused!</h1>
           <p style="color: #94a3b8; margin: 0;">AI-Native Technology Services</p>
         </div>
         
         <h2 style="color: #ffffff; font-size: 24px; margin-bottom: 16px;">Hello, ${name}!</h2>
         
         <p style="color: #cbd5e1; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
-          Thank you for joining TriFused! Your account has been successfully created and verified. You now have access to our full suite of AI-native technology services.
+          Thank you for joining Vibe2A at TriFused! Your account has been successfully created and verified. You now have access to our full suite of AI-native technology services.
         </p>
 
         <div style="background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 12px; padding: 24px; margin-bottom: 24px;">
@@ -945,7 +945,7 @@ export async function sendWelcomeEmail(
     const emailOptions: any = {
       from,
       to: data.email,
-      subject: 'Welcome to TriFused - Your Account is Ready!',
+      subject: 'Welcome to Vibe2A at TriFused - Your Account is Ready!',
       html,
     };
     
@@ -964,7 +964,7 @@ export async function sendWelcomeEmail(
     const emailLog = await storage.createEmailLog({
       to: data.email,
       from,
-      subject: 'Welcome to TriFused - Your Account is Ready!',
+      subject: 'Welcome to Vibe2A at TriFused - Your Account is Ready!',
       emailType: 'welcome',
       status,
       resendId,
