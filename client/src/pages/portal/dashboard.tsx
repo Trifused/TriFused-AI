@@ -329,7 +329,7 @@ export default function Dashboard() {
     lastScore: number | null;
     scanCount: number;
     createdAt: string;
-    updatedAt: string;
+    lastScannedAt: string | null;
   }
 
   const { data: userWebsitesData } = useQuery<{ data: UserWebsite[] }>({
@@ -366,9 +366,11 @@ export default function Dashboard() {
     staleTime: 0,
   });
 
-  const lastWebsite = userWebsitesData?.data?.sort((a, b) => 
-    new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-  )[0];
+  const lastWebsite = userWebsitesData?.data?.sort((a, b) => {
+    const aTime = a.lastScannedAt ? new Date(a.lastScannedAt).getTime() : new Date(a.createdAt).getTime();
+    const bTime = b.lastScannedAt ? new Date(b.lastScannedAt).getTime() : new Date(b.createdAt).getTime();
+    return bTime - aTime;
+  })[0];
 
   const getWebsiteScans = (websiteUrl: string) => {
     if (!userScansData?.data) return [];
