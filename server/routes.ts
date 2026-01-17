@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSubmissionSchema, insertDiagnosticScanSchema, insertEmailSubscriberSchema, insertServiceLeadSchema, userRoles, UserRole, InsertBlogPost, insertFileTransferSchema, insertChatLeadSchema } from "@shared/schema";
+import { insertContactSubmissionSchema, insertDiagnosticScanSchema, insertEmailSubscriberSchema, insertServiceLeadSchema, userRoles, UserRole, InsertBlogPost, insertFileTransferSchema, insertChatLeadSchema, userWebsites, userWebsiteScans } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
@@ -6116,21 +6116,79 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // Add a new website
+  // Add a new website (with optional grade linking)
   app.post("/api/user/websites", isAuthenticated, async (req: any, res: Response) => {
     try {
       const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
-      const { url, name } = req.body;
+      const { url, name, gradeId } = req.body;
       if (!url) return res.status(400).json({ error: "URL is required" });
       
-      const website = await storage.createUserWebsite({
-        userId,
-        url,
-        name: name || null,
-        isActive: 1
-      });
+      // Check if user already has this website
+      const existingWebsites = await storage.getUserWebsites(userId);
+      const normalizedUrl = url.replace(/\/$/, '').toLowerCase();
+      const existingWebsite = existingWebsites.find(w => 
+        w.url.replace(/\/$/, '').toLowerCase() === normalizedUrl
+      );
+      
+      let website;
+      if (existingWebsite) {
+        // Update existing website if we have a new grade
+        if (gradeId) {
+          const grade = await storage.getWebsiteGrade(gradeId);
+          if (grade) {
+            await storage.updateUserWebsite(existingWebsite.id, {
+              lastScore: grade.overallScore,
+              lastScannedAt: new Date(grade.createdAt)
+            });
+            // Link the scan to the website
+            await db.insert(userWebsiteScans).values({
+              id: crypto.randomUUID(),
+              userWebsiteId: existingWebsite.id,
+              gradeId: gradeId,
+              scannedAt: new Date(grade.createdAt)
+            }).onConflictDoNothing();
+            // Increment scan count
+            await db.update(userWebsites)
+              .set({ scanCount: (existingWebsite.scanCount || 0) + 1 })
+              .where(eq(userWebsites.id, existingWebsite.id));
+          }
+        }
+        website = await storage.getUserWebsite(existingWebsite.id);
+      } else {
+        // Create new website
+        website = await storage.createUserWebsite({
+          userId,
+          url,
+          name: name || null,
+          isActive: 1
+        });
+        
+        // Link the grade if provided
+        if (gradeId && website) {
+          const grade = await storage.getWebsiteGrade(gradeId);
+          if (grade) {
+            await storage.updateUserWebsite(website.id, {
+              lastScore: grade.overallScore,
+              lastScannedAt: new Date(grade.createdAt)
+            });
+            await db.insert(userWebsiteScans).values({
+              id: crypto.randomUUID(),
+              userWebsiteId: website.id,
+              gradeId: gradeId,
+              scannedAt: new Date(grade.createdAt)
+            }).onConflictDoNothing();
+            // Update scan count
+            await db.update(userWebsites)
+              .set({ scanCount: 1 })
+              .where(eq(userWebsites.id, website.id));
+            // Refetch to get updated data
+            website = await storage.getUserWebsite(website.id);
+          }
+        }
+      }
+      
       res.json({ data: website });
     } catch (error) {
       console.error("Add user website error:", error);

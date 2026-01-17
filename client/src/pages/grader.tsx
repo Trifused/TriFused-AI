@@ -42,7 +42,8 @@ import {
   Smartphone,
   ShoppingCart,
   Bot,
-  Radar
+  Radar,
+  Plus
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent, trackPageView } from "@/lib/analytics";
@@ -331,11 +332,46 @@ export default function Grader() {
   const [useRecon, setUseRecon] = useState(false);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [websiteAdded, setWebsiteAdded] = useState(false);
   const { toast } = useToast();
   const [location, setLocation] = useLocation();
   const hasAutoScanned = useRef(false);
   const { user } = useAuth();
   const isSuperuser = user?.role === 'superuser';
+  
+  const addWebsiteMutation = useMutation({
+    mutationFn: async ({ url, gradeId }: { url: string; gradeId: string }) => {
+      const response = await fetch("/api/user/websites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ 
+          url,
+          name: new URL(url).hostname,
+          gradeId
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to add website");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      setWebsiteAdded(true);
+      toast({
+        title: "Website Added",
+        description: "This website has been added to your dashboard for tracking.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   useEffect(() => {
     trackPageView('/grader');
@@ -389,6 +425,7 @@ export default function Grader() {
     },
     onSuccess: (data) => {
       setResult(data);
+      setWebsiteAdded(false); // Reset when new scan completes
       trackEvent('grader_complete', 'website_grader', data.url, data.overallScore);
       
       // Save to history with unique key (allows multiple scans of same URL)
@@ -853,6 +890,71 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.5 }}
               >
+                {/* Track This Website Banner */}
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 }}
+                  className="glass-panel rounded-xl p-4 mb-4 bg-gradient-to-r from-slate-900/80 to-slate-800/80 border border-white/10"
+                >
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="text-center sm:text-left">
+                      <div className="flex items-center gap-2 text-primary font-semibold mb-1">
+                        <Plus className="w-4 h-4" />
+                        <span>Track This Website</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Save to your dashboard for ongoing monitoring and scheduled reports
+                      </p>
+                    </div>
+                    {user ? (
+                      websiteAdded ? (
+                        <div className="flex items-center gap-2 text-green-400 px-4 py-2">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span className="font-medium">Website Added</span>
+                        </div>
+                      ) : (
+                        <Button
+                          onClick={() => addWebsiteMutation.mutate({ url: result.url, gradeId: result.id })}
+                          disabled={addWebsiteMutation.isPending}
+                          className="bg-gradient-to-r from-primary to-purple-500 text-black hover:from-primary/90 hover:to-purple-500/90 font-bold whitespace-nowrap"
+                          data-testid="button-add-website"
+                        >
+                          {addWebsiteMutation.isPending ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Adding...
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-4 h-4 mr-2" />
+                              Add to Dashboard
+                            </>
+                          )}
+                        </Button>
+                      )
+                    ) : (
+                      <Button
+                        onClick={() => {
+                          // Build login URL with gradeShareToken for automatic website linking on signup
+                          const params = new URLSearchParams();
+                          params.set('source', 'grader');
+                          if (result.shareToken) {
+                            params.set('gradeShareToken', result.shareToken);
+                          }
+                          params.set('returnTo', '/portal/dashboard');
+                          setLocation(`/portal/signup?${params.toString()}`);
+                        }}
+                        className="bg-gradient-to-r from-primary to-purple-500 text-black hover:from-primary/90 hover:to-purple-500/90 font-bold whitespace-nowrap"
+                        data-testid="button-signin-to-save"
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Sign in to Save
+                      </Button>
+                    )}
+                  </div>
+                </motion.div>
+                
                 <div className={`glass-panel rounded-2xl p-8 mb-8 bg-gradient-to-br ${getGradeBg(result.overallScore)}`}>
                   <div className="flex flex-col lg:flex-row items-center gap-8">
                     <motion.div
