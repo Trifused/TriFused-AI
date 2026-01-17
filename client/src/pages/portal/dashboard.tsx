@@ -1190,18 +1190,42 @@ Small tweaks → big gains.`;
                             {format(new Date(scan.createdAt), 'MMM d, yyyy h:mm a')}
                           </span>
                         </div>
-                        {scan.shareToken && (
+                        <div className="flex items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setLocation(`/report/${scan.shareToken}`)}
-                            className="text-xs h-7 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
-                            data-testid={`btn-view-scan-${scan.id}`}
+                            onClick={() => {
+                              const grade = scan.overallScore >= 90 ? 'A' : scan.overallScore >= 80 ? 'B' : scan.overallScore >= 70 ? 'C' : scan.overallScore >= 60 ? 'D' : 'F';
+                              const hostname = lastWebsite?.name || new URL(lastWebsite?.url || '').hostname;
+                              const text = `Website: ${hostname}
+URL: ${lastWebsite?.url}
+Score: ${scan.overallScore}/100 (Grade: ${grade})
+Scanned: ${format(new Date(scan.createdAt), 'MMM d, yyyy h:mm a')}
+Report: ${window.location.origin}/report/${scan.shareToken}
+
+Please analyze this website score and provide recommendations for improvement.`;
+                              navigator.clipboard.writeText(text);
+                              toast({ title: "Copied!", description: "Scan details copied for AI" });
+                            }}
+                            className="text-xs h-7"
+                            data-testid={`btn-copy-ai-${scan.id}`}
                           >
-                            <ExternalLink className="w-3 h-3 mr-1" />
-                            View Report
+                            <Copy className="w-3 h-3 mr-1" />
+                            Copy for AI
                           </Button>
-                        )}
+                          {scan.shareToken && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setLocation(`/report/${scan.shareToken}`)}
+                              className="text-xs h-7 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
+                              data-testid={`btn-view-scan-${scan.id}`}
+                            >
+                              <ExternalLink className="w-3 h-3 mr-1" />
+                              View Report
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
