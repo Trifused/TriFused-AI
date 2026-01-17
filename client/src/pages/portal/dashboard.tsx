@@ -317,6 +317,33 @@ export default function Dashboard() {
     enabled: isAuthenticated && isSuperuser,
   });
 
+  interface UserWebsite {
+    id: string;
+    userId: string;
+    url: string;
+    name: string | null;
+    lastScanId: string | null;
+    lastShareToken: string | null;
+    lastScore: number | null;
+    scanCount: number;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  const { data: userWebsitesData } = useQuery<{ data: UserWebsite[] }>({
+    queryKey: ['/api/user/websites', user?.id],
+    queryFn: async () => {
+      const res = await fetch('/api/user/websites', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch websites');
+      return res.json();
+    },
+    enabled: isAuthenticated,
+  });
+
+  const lastWebsite = userWebsitesData?.data?.sort((a, b) => 
+    new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+  )[0];
+
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       toast({
@@ -980,6 +1007,73 @@ Small tweaks → big gains.`;
                   </div>
                 </div>
               )}
+            </div>
+          </motion.div>
+        )}
+
+        {lastWebsite && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6"
+          >
+            <div className="glass-panel rounded-xl p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center">
+                    <Globe className="w-5 h-5 text-cyan-400" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground mb-1">Last Website Worked With</div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-medium text-white">
+                        {lastWebsite.name || new URL(lastWebsite.url).hostname}
+                      </span>
+                      {lastWebsite.lastScore !== null && (
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold ${
+                          lastWebsite.lastScore >= 90 ? 'bg-green-500/20 text-green-400' :
+                          lastWebsite.lastScore >= 80 ? 'bg-cyan-500/20 text-cyan-400' :
+                          lastWebsite.lastScore >= 70 ? 'bg-yellow-500/20 text-yellow-400' :
+                          lastWebsite.lastScore >= 60 ? 'bg-orange-500/20 text-orange-400' :
+                          'bg-red-500/20 text-red-400'
+                        }`}>
+                          {lastWebsite.lastScore >= 90 ? 'A' :
+                           lastWebsite.lastScore >= 80 ? 'B' :
+                           lastWebsite.lastScore >= 70 ? 'C' :
+                           lastWebsite.lastScore >= 60 ? 'D' : 'F'} ({lastWebsite.lastScore})
+                        </span>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {lastWebsite.scanCount} scan{lastWebsite.scanCount !== 1 ? 's' : ''}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {lastWebsite.lastShareToken && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setLocation(`/report/${lastWebsite.lastShareToken}`)}
+                      className="text-xs border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
+                      data-testid="btn-view-last-report"
+                    >
+                      <ExternalLink className="w-3 h-3 mr-1" />
+                      View Report
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLocation('/portal/websites')}
+                    className="text-xs"
+                    data-testid="btn-go-to-websites"
+                  >
+                    <Globe className="w-3 h-3 mr-1" />
+                    All Websites
+                  </Button>
+                </div>
+              </div>
             </div>
           </motion.div>
         )}
