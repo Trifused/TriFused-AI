@@ -8,7 +8,7 @@ describe('Vibe2A Onboarding Flow - End to End', () => {
   const testWebsiteUrl = 'https://www.o4x4o.com';
   
   async function runOnboardingFlow(testNumber: number) {
-    const uniqueEmail = `onboard-test-${Date.now()}-${testNumber}@example.com`;
+    const uniqueEmail = `trifused+testvibe${testNumber}@gmail.com`;
     
     console.log(`\n=== Onboarding Test ${testNumber} ===`);
     console.log(`Email: ${uniqueEmail}`);
