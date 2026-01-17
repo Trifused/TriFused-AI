@@ -8,8 +8,8 @@ import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
 import { db } from "../db";
-import { websiteGrades, users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { websiteGrades, users, userWebsites, userWebsiteScans } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 
 const getOidcConfig = memoize(
   async () => {
@@ -238,12 +238,75 @@ export async function setupAuth(app: Express) {
             // Link website grade to user if gradeShareToken was provided
             if (onboardingContext.gradeShareToken) {
               try {
-                const result = await db.update(websiteGrades)
-                  .set({ userId: userId })
-                  .where(eq(websiteGrades.shareToken, onboardingContext.gradeShareToken))
-                  .returning();
-                if (result.length > 0) {
+                // Get the grade details first
+                const [grade] = await db.select()
+                  .from(websiteGrades)
+                  .where(eq(websiteGrades.shareToken, onboardingContext.gradeShareToken));
+                
+                if (grade) {
+                  // Link the grade to the user
+                  await db.update(websiteGrades)
+                    .set({ userId: userId })
+                    .where(eq(websiteGrades.shareToken, onboardingContext.gradeShareToken));
                   console.log(`[Auth] Linked grade ${onboardingContext.gradeShareToken} to user ${userId}`);
+                  
+                  // Check if website already exists for this user
+                  const [existingWebsite] = await db.select()
+                    .from(userWebsites)
+                    .where(and(eq(userWebsites.userId, userId), eq(userWebsites.url, grade.url)));
+                  
+                  let websiteId: string;
+                  
+                  if (!existingWebsite) {
+                    // Add the website to user_websites
+                    const hostname = new URL(grade.url).hostname;
+                    const [newWebsite] = await db.insert(userWebsites).values({
+                      userId: userId,
+                      url: grade.url,
+                      name: hostname,
+                      lastScannedAt: grade.createdAt,
+                      lastGradeId: grade.id,
+                      lastShareToken: grade.shareToken,
+                      lastScore: grade.overallScore,
+                      scanCount: 1,
+                      isActive: 1,
+                    }).returning();
+                    websiteId = newWebsite.id;
+                    console.log(`[Auth] Created user website ${websiteId} for ${grade.url}`);
+                  } else {
+                    // Update existing website with latest scan info
+                    websiteId = existingWebsite.id;
+                    await db.update(userWebsites)
+                      .set({
+                        lastScannedAt: grade.createdAt,
+                        lastGradeId: grade.id,
+                        lastShareToken: grade.shareToken,
+                        lastScore: grade.overallScore,
+                        scanCount: (existingWebsite.scanCount || 0) + 1,
+                        updatedAt: new Date(),
+                      })
+                      .where(eq(userWebsites.id, websiteId));
+                    console.log(`[Auth] Updated existing website ${websiteId} with new scan`);
+                  }
+                  
+                  // Link the scan to user_website_scans
+                  const existingScans = await db.select()
+                    .from(userWebsiteScans)
+                    .where(and(
+                      eq(userWebsiteScans.userWebsiteId, websiteId),
+                      eq(userWebsiteScans.gradeId, grade.id)
+                    ));
+                  
+                  if (existingScans.length === 0) {
+                    await db.insert(userWebsiteScans).values({
+                      userWebsiteId: websiteId,
+                      gradeId: grade.id,
+                      shareToken: grade.shareToken,
+                      overallScore: grade.overallScore,
+                      scannedAt: grade.createdAt,
+                    });
+                    console.log(`[Auth] Linked scan ${grade.id} to website ${websiteId}`);
+                  }
                 } else {
                   console.log(`[Auth] No grade found with shareToken ${onboardingContext.gradeShareToken}`);
                 }
