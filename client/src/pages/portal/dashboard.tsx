@@ -43,7 +43,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -187,7 +187,9 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const isSuperuser = user?.role === 'superuser';
+  const [scanningWebsite, setScanningWebsite] = useState(false);
   const [showDiagnosticsModal, setShowDiagnosticsModal] = useState(false);
   const [showLeadsModal, setShowLeadsModal] = useState(false);
   const [showSubscribersModal, setShowSubscribersModal] = useState(false);
@@ -382,6 +384,33 @@ export default function Dashboard() {
   };
 
   const lastWebsiteScans = lastWebsite ? getWebsiteScans(lastWebsite.url) : [];
+
+  const scanWebsiteMutation = useMutation({
+    mutationFn: async (websiteId: string) => {
+      setScanningWebsite(true);
+      const res = await fetch(`/api/user/websites/${websiteId}/scan`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to scan website");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setScanningWebsite(false);
+      queryClient.invalidateQueries({ queryKey: ['/api/user/websites'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/scans'] });
+      const score = data.data?.overallScore;
+      const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
+      toast({ 
+        title: "Scan completed", 
+        description: `Score: ${score}/100 (${grade})` 
+      });
+    },
+    onError: () => {
+      setScanningWebsite(false);
+      toast({ title: "Error", description: "Failed to scan website", variant: "destructive" });
+    },
+  });
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -1079,6 +1108,26 @@ Small tweaks → big gains.`;
                   )}
                 </div>
                 <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => scanWebsiteMutation.mutate(lastWebsite.id)}
+                    disabled={scanningWebsite}
+                    className="text-xs border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10"
+                    data-testid="btn-rescan-website"
+                  >
+                    {scanningWebsite ? (
+                      <>
+                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                        Scanning...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="w-3 h-3 mr-1" />
+                        Run Scan
+                      </>
+                    )}
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
