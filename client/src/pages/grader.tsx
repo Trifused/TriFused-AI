@@ -388,7 +388,7 @@ export default function Grader() {
     // If share token provided, load that report
     if (shareToken && !hasAutoScanned.current) {
       hasAutoScanned.current = true;
-      fetch(`/api/grade/${shareToken}`)
+      fetch(`/api/report/${shareToken}`)
         .then(res => {
           if (!res.ok) throw new Error('Report not found');
           return res.json();
