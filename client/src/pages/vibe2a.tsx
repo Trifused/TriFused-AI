@@ -1,8 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState, useEffect, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
 import { CookieConsent } from "@/components/ui/cookie-consent";
 import { Fireworks } from "@/components/ui/fireworks";
@@ -262,6 +263,63 @@ export default function Vibe2A() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const [websiteAdded, setWebsiteAdded] = useState(false);
+  const queryClient = useQueryClient();
+  
+  // Fetch user's saved websites to check if current URL is already saved
+  const { data: savedWebsitesData } = useQuery<{ data: Array<{ id: string; url: string }> }>({
+    queryKey: ['user-websites'],
+    queryFn: async () => {
+      const response = await fetch('/api/user/websites', { credentials: 'include' });
+      if (!response.ok) return { data: [] };
+      return response.json();
+    },
+    enabled: !!user,
+  });
+  
+  // Check if current website is already saved
+  const isWebsiteAlreadySaved = useMemo(() => {
+    if (!result || !savedWebsitesData?.data) return false;
+    const normalizedUrl = result.url.replace(/\/$/, '').toLowerCase();
+    return savedWebsitesData.data.some(w => w.url.replace(/\/$/, '').toLowerCase() === normalizedUrl);
+  }, [result, savedWebsitesData]);
+  
+  // Mutation to add website to dashboard (for logged-in users)
+  const addWebsiteMutation = useMutation({
+    mutationFn: async ({ url, gradeId }: { url: string; gradeId: string }) => {
+      const response = await fetch("/api/user/websites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ 
+          url,
+          name: new URL(url).hostname,
+          gradeId
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to add website");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      setWebsiteAdded(true);
+      queryClient.invalidateQueries({ queryKey: ['user-websites'] });
+      toast({
+        title: "Website Added",
+        description: "This website has been added to your dashboard for tracking.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   // Update SEO meta tags for Vibe2A page
   useEffect(() => {
@@ -676,42 +734,73 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
               className="container mx-auto px-4 mb-16"
             >
               <div className="max-w-4xl mx-auto">
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2 }}
-                  className="mb-4 p-4 bg-gradient-to-r from-green-500/10 via-cyan-500/10 to-green-500/10 rounded-2xl border border-green-500/20"
-                >
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-                        <Sparkles className="w-5 h-5 text-green-400" />
+                {/* Add Website Card - Hidden if already saved */}
+                {!isWebsiteAlreadySaved && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                    className="mb-4 p-4 bg-gradient-to-r from-green-500/10 via-cyan-500/10 to-green-500/10 rounded-2xl border border-green-500/20"
+                  >
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                          <Sparkles className="w-5 h-5 text-green-400" />
+                        </div>
+                        <div>
+                          <p className="text-white font-medium">Add this website to your account</p>
+                          <p className="text-slate-400 text-sm">Track scores over time, get AI recommendations & more</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-white font-medium">Add this website to your account</p>
-                        <p className="text-slate-400 text-sm">Track scores over time, get AI recommendations & more</p>
-                      </div>
+                      {user ? (
+                        websiteAdded ? (
+                          <div className="flex items-center gap-2 text-green-400 px-4 py-2">
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span className="font-medium">Website Added</span>
+                          </div>
+                        ) : (
+                          <Button
+                            onClick={() => addWebsiteMutation.mutate({ url: result.url, gradeId: result.id })}
+                            disabled={addWebsiteMutation.isPending}
+                            className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
+                            data-testid="button-add-website-dashboard"
+                          >
+                            {addWebsiteMutation.isPending ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Adding...
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="w-4 h-4 mr-2" />
+                                Add to Dashboard
+                              </>
+                            )}
+                          </Button>
+                        )
+                      ) : (
+                        <Button
+                          onClick={() => {
+                            signupAttemptMutation.mutate({
+                              email: '',
+                              attemptType: 'add_website_cta',
+                              selectedOffer: selectedOffer?.name,
+                              offerId: selectedOffer?.id,
+                              websiteUrl: result?.url,
+                              niche: selectedNiche || undefined,
+                            });
+                            window.location.href = buildLoginUrl();
+                          }}
+                          className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
+                          data-testid="button-add-website-signup"
+                        >
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          Sign Up Free
+                        </Button>
+                      )}
                     </div>
-                    <Button
-                      onClick={() => {
-                        signupAttemptMutation.mutate({
-                          email: '',
-                          attemptType: 'add_website_cta',
-                          selectedOffer: selectedOffer?.name,
-                          offerId: selectedOffer?.id,
-                          websiteUrl: result?.url,
-                          niche: selectedNiche || undefined,
-                        });
-                        window.location.href = buildLoginUrl();
-                      }}
-                      className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
-                      data-testid="button-add-website-signup"
-                    >
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      Sign Up Free
-                    </Button>
-                  </div>
-                </motion.div>
+                  </motion.div>
+                )}
 
                 <div className="bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 p-8">
                 <div className="text-center mb-8">

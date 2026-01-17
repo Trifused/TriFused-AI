@@ -5,9 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useCart } from "@/context/cart-context";
@@ -255,6 +255,25 @@ export default function Report() {
   const { toast } = useToast();
   const { setSubscription } = useCart();
   const [websiteSaved, setWebsiteSaved] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Fetch user's saved websites to check if current URL is already saved
+  const { data: savedWebsitesData } = useQuery<{ data: Array<{ id: string; url: string }> }>({
+    queryKey: ['user-websites'],
+    queryFn: async () => {
+      const response = await fetch('/api/user/websites', { credentials: 'include' });
+      if (!response.ok) return { data: [] };
+      return response.json();
+    },
+    enabled: !!user,
+  });
+  
+  // Check if current website is already saved
+  const isWebsiteAlreadySaved = useMemo(() => {
+    if (!result || !savedWebsitesData?.data) return false;
+    const normalizedUrl = result.url.replace(/\/$/, '').toLowerCase();
+    return savedWebsitesData.data.some(w => w.url.replace(/\/$/, '').toLowerCase() === normalizedUrl);
+  }, [result, savedWebsitesData]);
 
   // Fetch Vibe2A offers
   const { data: offersData, isLoading: offersLoading } = useQuery<{ data: Vibe2AOffer[] }>({
@@ -286,6 +305,7 @@ export default function Report() {
     },
     onSuccess: () => {
       setWebsiteSaved(true);
+      queryClient.invalidateQueries({ queryKey: ['user-websites'] });
       toast({ title: "Website saved!", description: "Added to your dashboard for tracking" });
     },
     onError: (error: Error) => {
@@ -811,46 +831,53 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
             </div>
           )}
 
-          {/* Save to Dashboard Section */}
-          {result && (
-            <div className="bg-gradient-to-br from-cyan-500/10 to-purple-500/10 rounded-2xl p-6 border border-cyan-500/30 mb-8">
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                    <Plus className="w-5 h-5 text-cyan-400" />
-                    Track This Website
-                  </h3>
-                  <p className="text-muted-foreground text-sm mt-1">
-                    Save to your dashboard for ongoing monitoring and scheduled reports
-                  </p>
+          {/* Save to Dashboard Section - Green Gradient Style */}
+          {result && !isWebsiteAlreadySaved && (
+            <div className="p-4 bg-gradient-to-r from-green-500/10 via-cyan-500/10 to-green-500/10 rounded-2xl border border-green-500/20 mb-8">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                    <Sparkles className="w-5 h-5 text-green-400" />
+                  </div>
+                  <div>
+                    <p className="text-white font-medium">Add this website to your account</p>
+                    <p className="text-slate-400 text-sm">Track scores over time, get AI recommendations & more</p>
+                  </div>
                 </div>
                 {user ? (
-                  <Button
-                    onClick={() => saveWebsiteMutation.mutate(result.url)}
-                    disabled={websiteSaved || saveWebsiteMutation.isPending}
-                    className={websiteSaved 
-                      ? "bg-green-500/20 text-green-400 border border-green-500/30" 
-                      : "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-400 hover:to-purple-400 text-slate-900"
-                    }
-                    data-testid="button-save-to-dashboard"
-                  >
-                    {saveWebsiteMutation.isPending ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    ) : websiteSaved ? (
-                      <CheckCircle2 className="w-4 h-4 mr-2" />
-                    ) : (
-                      <Plus className="w-4 h-4 mr-2" />
-                    )}
-                    {websiteSaved ? "Saved to Dashboard" : "Add to My Dashboard"}
-                  </Button>
+                  websiteSaved ? (
+                    <div className="flex items-center gap-2 text-green-400 px-4 py-2">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span className="font-medium">Website Added</span>
+                    </div>
+                  ) : (
+                    <Button
+                      onClick={() => saveWebsiteMutation.mutate(result.url)}
+                      disabled={saveWebsiteMutation.isPending}
+                      className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
+                      data-testid="button-save-to-dashboard"
+                    >
+                      {saveWebsiteMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Adding...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          Add to Dashboard
+                        </>
+                      )}
+                    </Button>
+                  )
                 ) : (
                   <Button
-                    onClick={() => setLocation('/portal/login')}
-                    className="bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-400 hover:to-purple-400 text-slate-900"
+                    onClick={() => setLocation('/portal/signup')}
+                    className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
                     data-testid="button-login-to-save"
                   >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Sign in to Save
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    Sign Up Free
                   </Button>
                 )}
               </div>
