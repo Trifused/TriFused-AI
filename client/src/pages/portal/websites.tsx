@@ -212,6 +212,7 @@ export default function WebsitesPortal() {
     onSuccess: (data) => {
       setScanningId(null);
       refetchWebsites();
+      refetchScans();
       toast({ 
         title: "Scan completed", 
         description: `Score: ${data.data.overallScore}/100 (${getGradeLetter(data.data.overallScore)})` 
