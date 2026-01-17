@@ -813,3 +813,178 @@ export async function sendVibe2ASignupNotification(
     return { success: false, error: error.message };
   }
 }
+
+export interface WelcomeEmailData {
+  userId: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  signupDate: Date;
+  freeTokens?: number;
+}
+
+function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, docsUrl: string): string {
+  const name = data.firstName || data.email.split('@')[0];
+  const formattedDate = data.signupDate.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0a0a0f; color: #ffffff; margin: 0; padding: 40px 20px;">
+      <div style="max-width: 600px; margin: 0 auto; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px; border: 1px solid rgba(34, 211, 238, 0.2); padding: 40px;">
+        <div style="text-align: center; margin-bottom: 32px;">
+          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">Welcome to TriFused!</h1>
+          <p style="color: #94a3b8; margin: 0;">AI-Native Technology Services</p>
+        </div>
+        
+        <h2 style="color: #ffffff; font-size: 24px; margin-bottom: 16px;">Hello, ${name}!</h2>
+        
+        <p style="color: #cbd5e1; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
+          Thank you for joining TriFused! Your account has been successfully created and verified. You now have access to our full suite of AI-native technology services.
+        </p>
+
+        <div style="background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 12px; padding: 24px; margin-bottom: 24px;">
+          <h3 style="color: #22d3ee; margin: 0 0 16px 0; font-size: 16px;">Your Account Details</h3>
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="padding: 8px 0; color: #94a3b8; font-size: 14px;">Email:</td>
+              <td style="padding: 8px 0; color: #ffffff; font-size: 14px; text-align: right;">${data.email}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; color: #94a3b8; font-size: 14px;">Account Created:</td>
+              <td style="padding: 8px 0; color: #ffffff; font-size: 14px; text-align: right;">${formattedDate}</td>
+            </tr>
+            ${data.freeTokens ? `
+            <tr>
+              <td style="padding: 8px 0; color: #94a3b8; font-size: 14px;">Welcome Bonus:</td>
+              <td style="padding: 8px 0; color: #10b981; font-size: 14px; text-align: right; font-weight: 600;">${data.freeTokens} free tokens</td>
+            </tr>
+            ` : ''}
+          </table>
+        </div>
+
+        <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 24px; margin-bottom: 24px;">
+          <h3 style="color: #ffffff; margin: 0 0 16px 0; font-size: 16px;">Getting Started</h3>
+          <div style="display: grid; gap: 16px;">
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+              <span style="background: #22d3ee; color: #0a0a0f; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; flex-shrink: 0;">1</span>
+              <div>
+                <strong style="color: #ffffff;">Website Grader</strong>
+                <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 14px;">Scan your website for SEO, security, performance, and accessibility insights.</p>
+              </div>
+            </div>
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+              <span style="background: #22d3ee; color: #0a0a0f; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; flex-shrink: 0;">2</span>
+              <div>
+                <strong style="color: #ffffff;">API Access</strong>
+                <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 14px;">Generate API keys to integrate website scoring into your workflows.</p>
+              </div>
+            </div>
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+              <span style="background: #22d3ee; color: #0a0a0f; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; flex-shrink: 0;">3</span>
+              <div>
+                <strong style="color: #ffffff;">Scheduled Reports</strong>
+                <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 14px;">Set up automated website monitoring with email report cards.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 32px 0;">
+          <a href="${portalUrl}" style="display: block; background: linear-gradient(135deg, #22d3ee 0%, #0891b2 100%); color: #0a0a0f; font-weight: 600; text-decoration: none; padding: 14px 24px; border-radius: 8px; font-size: 14px; text-align: center;">
+            Go to Dashboard
+          </a>
+          <a href="${docsUrl}" style="display: block; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #ffffff; font-weight: 600; text-decoration: none; padding: 14px 24px; border-radius: 8px; font-size: 14px; text-align: center;">
+            View Documentation
+          </a>
+        </div>
+
+        <p style="color: #94a3b8; font-size: 14px; line-height: 1.6; text-align: center;">
+          Questions? Reply to this email or visit our support documentation.
+        </p>
+        
+        <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 32px 0;">
+        
+        <p style="color: #64748b; font-size: 12px; text-align: center; margin: 0;">
+          You received this email because you created an account at TriFused.<br>
+          &copy; ${new Date().getFullYear()} TriFused. All rights reserved.
+        </p>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+export async function sendWelcomeEmail(
+  data: WelcomeEmailData,
+  ccEmail?: string
+): Promise<{ success: boolean; emailLogId?: string; error?: string }> {
+  const APP_BASE_URL = process.env.REPLIT_DEV_DOMAIN 
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+    : process.env.APP_BASE_URL || 'https://trifused.com';
+  
+  const portalUrl = `${APP_BASE_URL}/portal/dashboard`;
+  const docsUrl = `${APP_BASE_URL}/grader`;
+  
+  const html = generateWelcomeEmailHtml(data, portalUrl, docsUrl);
+  
+  try {
+    const { client, fromEmail } = await getResendClient();
+    const from = (fromEmail && fromEmail.includes('mailout1.trifused.com')) 
+      ? fromEmail 
+      : VERIFIED_FROM_EMAIL;
+    
+    const emailOptions: any = {
+      from,
+      to: data.email,
+      subject: 'Welcome to TriFused - Your Account is Ready!',
+      html,
+    };
+    
+    if (ccEmail && ccEmail.trim()) {
+      emailOptions.cc = ccEmail.split(',').map(e => e.trim()).filter(Boolean);
+    }
+    
+    const result = await withCircuitBreaker('email', async () => {
+      return client.emails.send(emailOptions);
+    });
+
+    const resendId = result.data?.id || undefined;
+    const status = result.error ? 'failed' : 'sent';
+    const errorMessage = result.error?.message || undefined;
+
+    const emailLog = await storage.createEmailLog({
+      to: data.email,
+      from,
+      subject: 'Welcome to TriFused - Your Account is Ready!',
+      emailType: 'welcome',
+      status,
+      resendId,
+      errorMessage,
+      metadata: { 
+        userId: data.userId,
+        firstName: data.firstName,
+        ccEmail: ccEmail || null,
+        freeTokens: data.freeTokens 
+      },
+    });
+
+    if (result.error) {
+      return { success: false, emailLogId: emailLog.id, error: result.error.message };
+    }
+
+    console.log(`[Email] Welcome email sent to ${data.email}${ccEmail ? ` (CC: ${ccEmail})` : ''}`);
+    return { success: true, emailLogId: emailLog.id, resendId };
+  } catch (error: any) {
+    console.error('Failed to send welcome email:', error);
+    return { success: false, error: error.message };
+  }
+}

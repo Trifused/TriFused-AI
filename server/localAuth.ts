@@ -3,8 +3,9 @@ import crypto from 'crypto';
 import { db } from '../db';
 import { users, emailVerificationTokens, passwordResetTokens, magicLinkTokens, websiteGrades, userWebsites, userWebsiteScans } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
-import { sendAndLogEmail } from './emailService';
+import { sendAndLogEmail, sendWelcomeEmail } from './emailService';
 import { tokenService } from './tokenService';
+import { getWelcomeEmailSettings } from './welcomeEmailSettings';
 
 const SALT_ROUNDS = 12;
 const FREE_SIGNUP_TOKENS = 100;
@@ -180,6 +181,27 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
     } catch (tokenError) {
       console.error('[Auth] Failed to grant signup tokens:', tokenError);
       // Don't fail verification if token grant fails
+    }
+
+    // Send welcome email if enabled
+    try {
+      const welcomeSettings = await getWelcomeEmailSettings();
+      if (welcomeSettings.autoSendOnVerification) {
+        const [verifiedUser] = await db.select().from(users).where(eq(users.id, verificationToken.userId));
+        if (verifiedUser && verifiedUser.email) {
+          await sendWelcomeEmail({
+            userId: verifiedUser.id,
+            email: verifiedUser.email,
+            firstName: verifiedUser.firstName,
+            lastName: verifiedUser.lastName,
+            signupDate: verifiedUser.createdAt || new Date(),
+            freeTokens: FREE_SIGNUP_TOKENS,
+          }, welcomeSettings.ccEmail || undefined);
+          console.log(`[Auth] Welcome email sent to ${verifiedUser.email}`);
+        }
+      }
+    } catch (welcomeError) {
+      console.error('[Auth] Failed to send welcome email:', welcomeError);
     }
 
     // Link website grade to user if gradeShareToken was provided during signup
@@ -421,6 +443,24 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
         console.log(`[Auth] Granted ${FREE_SIGNUP_TOKENS} free tokens to new magic link user ${user.id}`);
       } catch (tokenError) {
         console.error('[Auth] Failed to grant signup tokens:', tokenError);
+      }
+
+      // Send welcome email for new magic link users
+      try {
+        const welcomeSettings = await getWelcomeEmailSettings();
+        if (welcomeSettings.autoSendOnVerification && user.email) {
+          await sendWelcomeEmail({
+            userId: user.id,
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            signupDate: user.createdAt || new Date(),
+            freeTokens: FREE_SIGNUP_TOKENS,
+          }, welcomeSettings.ccEmail || undefined);
+          console.log(`[Auth] Welcome email sent to new magic link user ${user.email}`);
+        }
+      } catch (welcomeError) {
+        console.error('[Auth] Failed to send welcome email:', welcomeError);
       }
     }
 

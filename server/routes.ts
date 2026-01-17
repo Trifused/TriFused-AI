@@ -831,8 +831,19 @@ export async function registerRoutes(
         return res.status(400).json({ message: "User has no email address" });
       }
 
-      const { sendMagicLink } = await import('./localAuth');
-      const result = await sendMagicLink(user.email);
+      const { sendWelcomeEmail } = await import('./emailService');
+      const { getWelcomeEmailSettings } = await import('./welcomeEmailSettings');
+      
+      const settings = await getWelcomeEmailSettings();
+      
+      const result = await sendWelcomeEmail({
+        userId: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        signupDate: user.createdAt || new Date(),
+        freeTokens: 5,
+      }, settings.ccEmail || undefined);
       
       if (!result.success) {
         return res.status(500).json({ message: result.error || "Failed to send welcome email" });
@@ -841,7 +852,7 @@ export async function registerRoutes(
       await storage.createUserActivityLog({
         userId: id,
         action: 'welcome_email_sent',
-        details: { email: user.email },
+        details: { email: user.email, ccEmail: settings.ccEmail },
         performedBy: req.user.claims.sub,
         ipAddress: req.ip,
         userAgent: req.headers['user-agent']
@@ -2099,6 +2110,35 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Send lead report error:", error);
       res.status(500).json({ error: "Failed to send lead report" });
+    }
+  });
+
+  // Welcome email settings endpoints
+  app.get("/api/admin/welcome-email/settings", isAuthenticated, isSuperuser, async (req: any, res) => {
+    try {
+      const { getWelcomeEmailSettings } = await import('./welcomeEmailSettings');
+      const settings = await getWelcomeEmailSettings();
+      res.json(settings);
+    } catch (error: any) {
+      console.error("Welcome email settings error:", error);
+      res.status(500).json({ error: "Failed to fetch welcome email settings" });
+    }
+  });
+
+  app.put("/api/admin/welcome-email/settings", isAuthenticated, isSuperuser, async (req: any, res) => {
+    try {
+      const { ccEmail, autoSendOnVerification } = req.body;
+      const { updateWelcomeEmailSettings, getWelcomeEmailSettings } = await import('./welcomeEmailSettings');
+      await updateWelcomeEmailSettings({
+        ccEmail,
+        autoSendOnVerification,
+        updatedBy: req.user?.id,
+      });
+      const settings = await getWelcomeEmailSettings();
+      res.json({ success: true, settings });
+    } catch (error: any) {
+      console.error("Update welcome email settings error:", error);
+      res.status(500).json({ error: "Failed to update welcome email settings" });
     }
   });
 
