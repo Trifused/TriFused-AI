@@ -45,6 +45,8 @@ import {
   Crown
 } from "lucide-react";
 import { trackPageView } from "@/lib/analytics";
+import { SocialPreviewCard } from "@/components/ui/social-preview-card";
+import { Fireworks } from "@/components/ui/fireworks";
 
 interface Finding {
   category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "ai-readiness" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr";
@@ -513,6 +515,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
 
   return (
     <div className="min-h-screen bg-background">
+      {result.overallScore >= 90 && <Fireworks duration={5000} />}
       <Navbar />
       
       <main className="container mx-auto px-4 pt-24 pb-12">
@@ -601,41 +604,15 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
           </div>
 
           {(result.ogImage || result.ogTitle || result.ogDescription) && (
-            <div className="bg-white/5 rounded-xl p-4 border border-white/10 mb-8">
-              <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
-                <ExternalLink className="w-4 h-4 text-cyan-400" />
-                Social Media Preview
-              </h3>
-              <div className="flex flex-col md:flex-row gap-4">
-                {result.ogImage && (
-                  <div className="md:w-1/2 lg:w-2/5">
-                    <div className="rounded-lg overflow-hidden border border-white/10">
-                      <img 
-                        src={result.ogImage} 
-                        alt="Social media preview" 
-                        className="w-full h-auto object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-                <div className={`flex flex-col justify-center ${result.ogImage ? 'md:w-1/2 lg:w-3/5' : 'w-full'}`}>
-                  <div className="bg-white/5 rounded-lg p-4 border border-white/10">
-                    <div className="flex items-center gap-2 text-muted-foreground text-sm mb-2">
-                      <Globe className="w-4 h-4" />
-                      <span className="uppercase">{result.domain}</span>
-                    </div>
-                    {result.ogTitle && (
-                      <h4 className="text-white font-medium mb-1">{result.ogTitle}</h4>
-                    )}
-                    {result.ogDescription && (
-                      <p className="text-muted-foreground text-sm line-clamp-2">{result.ogDescription}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
+            <div className="mb-8">
+              <SocialPreviewCard
+                url={result.url}
+                ogTitle={result.ogTitle}
+                ogDescription={result.ogDescription}
+                ogImage={result.ogImage}
+                ogSiteName={result.ogSiteName}
+                favicon={result.favicon}
+              />
             </div>
           )}
 
