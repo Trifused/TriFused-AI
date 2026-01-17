@@ -6105,7 +6105,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get user's saved websites
   app.get("/api/user/websites", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const websites = await storage.getUserWebsites(userId);
@@ -6119,7 +6119,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Add a new website
   app.post("/api/user/websites", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const { url, name } = req.body;
@@ -6141,7 +6141,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Delete a website
   app.delete("/api/user/websites/:id", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const website = await storage.getUserWebsite(req.params.id);
@@ -6160,7 +6160,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Run a scan on a user's website
   app.post("/api/user/websites/:id/scan", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const website = await storage.getUserWebsite(req.params.id);
@@ -6205,7 +6205,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get scan history for a specific user website (ownership-scoped)
   app.get("/api/user/websites/:id/scans", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) {
         return res.status(401).json({ error: "Unauthorized" });
       }
@@ -6227,7 +6227,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get all user's scans across all tracked websites (ownership-scoped)
   app.get("/api/user/scans", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) {
         return res.status(401).json({ error: "Unauthorized" });
       }
@@ -6246,7 +6246,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get user assets summary (ownership-scoped)
   app.get("/api/user/assets", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) {
         return res.status(401).json({ error: "Unauthorized" });
       }
@@ -6278,7 +6278,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get all report schedules for user
   app.get("/api/user/website-report-schedules", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const schedules = await storage.getUserWebsiteReportSchedules(userId);
@@ -6292,7 +6292,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get schedule for a specific website
   app.get("/api/user/websites/:id/report-schedule", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const website = await storage.getUserWebsite(req.params.id);
@@ -6311,7 +6311,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Create or update report schedule for a website
   app.post("/api/user/websites/:id/report-schedule", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const website = await storage.getUserWebsite(req.params.id);
@@ -6355,7 +6355,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Delete report schedule for a website
   app.delete("/api/user/websites/:id/report-schedule", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const website = await storage.getUserWebsite(req.params.id);
@@ -6377,7 +6377,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Send instant report email for a website
   app.post("/api/user/websites/:id/send-report", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) return res.status(401).json({ error: "Unauthorized" });
       
       const website = await storage.getUserWebsite(req.params.id);
@@ -6404,7 +6404,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get user's report subscriptions
   app.get("/api/user/report-subscriptions", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       if (!userId) {
         return res.status(401).json({ error: "Unauthorized" });
       }
@@ -6419,7 +6419,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Get single report subscription by ID
   app.get("/api/user/report-subscriptions/:id", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       const { id } = req.params;
       if (!userId) {
         return res.status(401).json({ error: "Unauthorized" });
@@ -6438,7 +6438,7 @@ Your primary goal is to help users AND capture their contact information natural
   // Update report subscription settings
   app.patch("/api/user/report-subscriptions/:id", isAuthenticated, async (req: any, res: Response) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = await getEffectiveUserId(req);
       const { id } = req.params;
       if (!userId) {
         return res.status(401).json({ error: "Unauthorized" });
