@@ -1194,18 +1194,40 @@ Small tweaks → big gains.`;
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                              const grade = scan.overallScore >= 90 ? 'A' : scan.overallScore >= 80 ? 'B' : scan.overallScore >= 70 ? 'C' : scan.overallScore >= 60 ? 'D' : 'F';
-                              const hostname = lastWebsite?.name || new URL(lastWebsite?.url || '').hostname;
-                              const text = `Website: ${hostname}
-URL: ${lastWebsite?.url}
-Score: ${scan.overallScore}/100 (Grade: ${grade})
-Scanned: ${format(new Date(scan.createdAt), 'MMM d, yyyy h:mm a')}
-Report: ${window.location.origin}/report/${scan.shareToken}
+                            onClick={async () => {
+                              try {
+                                const res = await fetch(`/api/report/${scan.shareToken}`, { credentials: 'include' });
+                                if (!res.ok) throw new Error('Failed to fetch report');
+                                const report = await res.json();
+                                const grade = report.overallScore >= 90 ? 'A' : report.overallScore >= 80 ? 'B' : report.overallScore >= 70 ? 'C' : report.overallScore >= 60 ? 'D' : 'F';
+                                const hostname = report.domain || new URL(report.url).hostname;
+                                const text = `Website Analysis Report
+========================
+Website: ${hostname}
+URL: ${report.url}
+Overall Score: ${report.overallScore}/100 (Grade: ${grade})
+Scanned: ${format(new Date(report.createdAt), 'MMM d, yyyy h:mm a')}
 
-Please analyze this website score and provide recommendations for improvement.`;
-                              navigator.clipboard.writeText(text);
-                              toast({ title: "Copied!", description: "Scan details copied for AI" });
+Category Scores:
+- SEO: ${report.seoScore}/100
+- Security: ${report.securityScore}/100
+- Performance: ${report.performanceScore}/100
+- Accessibility: ${report.accessibilityScore}/100
+- Email Security: ${report.emailSecurityScore || 'N/A'}/100
+- Mobile: ${report.mobileScore || 'N/A'}/100
+- AI Readiness: ${report.aiReadinessScore || 'N/A'}/100
+
+${report.companyName ? `Company: ${report.companyName}` : ''}
+${report.companyDescription ? `Description: ${report.companyDescription}` : ''}
+
+Report Link: ${window.location.origin}/report/${scan.shareToken}
+
+Please analyze this website report and provide specific recommendations for improvement in each category.`;
+                                navigator.clipboard.writeText(text);
+                                toast({ title: "Copied!", description: "Full report copied for AI" });
+                              } catch (error) {
+                                toast({ title: "Error", description: "Failed to fetch report details", variant: "destructive" });
+                              }
                             }}
                             className="text-xs h-7"
                             data-testid={`btn-copy-ai-${scan.id}`}
