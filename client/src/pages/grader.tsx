@@ -49,6 +49,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent, trackPageView } from "@/lib/analytics";
 import { FEATURE_FLAGS, isFeatureAvailable, type FeatureStatus } from "@shared/feature-flags";
+import { SocialPreviewCard } from "@/components/ui/social-preview-card";
+import { Fireworks } from "@/components/ui/fireworks";
 
 interface Finding {
   category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "ai-readiness" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr";
@@ -145,6 +147,11 @@ interface GradeResult {
   fcaScore: number | null;
   gdprScore: number | null;
   coreWebVitals?: CoreWebVitals | null;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  ogImage?: string | null;
+  ogSiteName?: string | null;
+  favicon?: string | null;
 }
 
 function getGradeLetter(score: number): string {
@@ -609,6 +616,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
 
   return (
     <div className="min-h-[100dvh] md:min-h-screen bg-background text-foreground font-sans selection:bg-primary/30">
+      {result && result.overallScore >= 90 && <Fireworks duration={5000} />}
       <Navbar />
       <main id="main-content" className="pt-24 pb-[calc(env(safe-area-inset-bottom,0px)+8rem)] md:pb-16">
         <div className="container mx-auto px-6">
@@ -1054,6 +1062,19 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                           <ScoreCircle score={result.gdprScore} label="GDPR" icon={Cookie} />
                         )}
                       </div>
+
+                      {(result.ogImage || result.ogTitle || result.ogDescription) && (
+                        <div className="mt-4">
+                          <SocialPreviewCard
+                            url={result.url}
+                            ogTitle={result.ogTitle}
+                            ogDescription={result.ogDescription}
+                            ogImage={result.ogImage}
+                            ogSiteName={result.ogSiteName}
+                            favicon={result.favicon}
+                          />
+                        </div>
+                      )}
 
                       {(result.hostProvider || result.hostCountry) && (
                         <div className="mt-4 p-3 bg-white/5 rounded-lg border border-white/10">
