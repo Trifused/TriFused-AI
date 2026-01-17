@@ -100,7 +100,7 @@ function getGradeBg(score: number): string {
 
 export default function WebsitesPortal() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [newUrl, setNewUrl] = useState("");
@@ -363,7 +363,7 @@ export default function WebsitesPortal() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
       <TermsModal isOpen={needsTermsAcceptance} userTermsVersion={user?.termsVersion} />
-      <header className="border-b border-white/10 bg-slate-900/80 backdrop-blur-sm sticky top-0 z-50">
+      <header className={`border-b border-white/10 bg-slate-900/80 backdrop-blur-sm sticky z-50 ${isImpersonating ? 'top-10' : 'top-0'}`}>
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button

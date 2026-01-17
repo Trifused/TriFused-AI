@@ -34,7 +34,7 @@ interface ReportSubscriptionData {
 
 export default function ReportsPortal() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -110,7 +110,7 @@ export default function ReportsPortal() {
   return (
     <div className="min-h-screen bg-background">
       <TermsModal isOpen={needsTermsAcceptance} userTermsVersion={user?.termsVersion} />
-      <header className="border-b border-border/50 bg-background/80 backdrop-blur-md sticky top-0 z-50">
+      <header className={`border-b border-border/50 bg-background/80 backdrop-blur-md sticky z-50 ${isImpersonating ? 'top-10' : 'top-0'}`}>
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">

@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 
 export function Navbar() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isImpersonating } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { t } = useTranslation();
   
@@ -46,7 +46,7 @@ export function Navbar() {
   };
 
   return (
-    <nav className="fixed top-0 w-full z-50 border-b border-white/5 bg-background/50 backdrop-blur-lg">
+    <nav className={`fixed w-full z-50 border-b border-white/5 bg-background/50 backdrop-blur-lg ${isImpersonating ? 'top-10' : 'top-0'}`}>
       <div className="container mx-auto px-6 h-20 flex items-center justify-between">
         <button 
           onClick={() => isGraderSubdomain ? window.location.href = mainSiteUrl : setLocation("/")}

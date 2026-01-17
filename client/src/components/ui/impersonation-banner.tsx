@@ -8,7 +8,7 @@ export function ImpersonationBanner() {
   if (!isImpersonating) return null;
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-orange-500 text-black px-4 py-2" data-testid="impersonation-banner">
+    <div className="fixed top-0 left-0 right-0 z-[60] bg-orange-500 text-black px-4 py-2" data-testid="impersonation-banner">
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         <div className="flex items-center gap-3">
           <AlertTriangle className="w-5 h-5" />

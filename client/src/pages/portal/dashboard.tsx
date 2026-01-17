@@ -185,7 +185,7 @@ interface UserQuotaInfo {
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
   const isSuperuser = user?.role === 'superuser';
   const [showDiagnosticsModal, setShowDiagnosticsModal] = useState(false);
@@ -556,7 +556,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <TermsModal isOpen={needsTermsAcceptance} userTermsVersion={user?.termsVersion} />
       <WhatsNewModal />
-      <header className="sticky top-0 z-50 backdrop-blur-xl bg-background/80 border-b border-white/5">
+      <header className={`sticky z-50 backdrop-blur-xl bg-background/80 border-b border-white/5 ${isImpersonating ? 'top-10' : 'top-0'}`}>
         <div className="container mx-auto px-3 md:px-6">
           <div className="flex items-center justify-between h-14 md:h-16">
             <div className="flex items-center gap-2 md:gap-4 shrink-0">

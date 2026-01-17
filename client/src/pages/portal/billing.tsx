@@ -66,7 +66,7 @@ interface Subscription {
 
 export default function Billing() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("purchases");
@@ -252,7 +252,7 @@ export default function Billing() {
   return (
     <div className="min-h-screen bg-background">
       <TermsModal isOpen={needsTermsAcceptance} userTermsVersion={user?.termsVersion} />
-      <header className="border-b border-white/10 bg-black/20 backdrop-blur-sm sticky top-0 z-50">
+      <header className={`border-b border-white/10 bg-black/20 backdrop-blur-sm sticky z-50 ${isImpersonating ? 'top-10' : 'top-0'}`}>
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">

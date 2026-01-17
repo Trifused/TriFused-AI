@@ -75,7 +75,7 @@ const TIMEZONES = [
 
 export default function Integrations() {
   const [, setLocation] = useLocation();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -239,7 +239,7 @@ export default function Integrations() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 backdrop-blur-xl bg-background/80 border-b border-white/5">
+      <header className={`sticky z-50 backdrop-blur-xl bg-background/80 border-b border-white/5 ${isImpersonating ? 'top-10' : 'top-0'}`}>
         <div className="container mx-auto px-6">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
