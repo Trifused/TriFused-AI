@@ -257,24 +257,6 @@ export default function Report() {
   const [websiteSaved, setWebsiteSaved] = useState(false);
   const queryClient = useQueryClient();
 
-  // Fetch user's saved websites to check if current URL is already saved
-  const { data: savedWebsitesData } = useQuery<{ data: Array<{ id: string; url: string }> }>({
-    queryKey: ['user-websites'],
-    queryFn: async () => {
-      const response = await fetch('/api/user/websites', { credentials: 'include' });
-      if (!response.ok) return { data: [] };
-      return response.json();
-    },
-    enabled: !!user,
-  });
-  
-  // Check if current website is already saved
-  const isWebsiteAlreadySaved = useMemo(() => {
-    if (!result || !savedWebsitesData?.data) return false;
-    const normalizedUrl = result.url.replace(/\/$/, '').toLowerCase();
-    return savedWebsitesData.data.some(w => w.url.replace(/\/$/, '').toLowerCase() === normalizedUrl);
-  }, [result, savedWebsitesData]);
-
   // Fetch Vibe2A offers
   const { data: offersData, isLoading: offersLoading } = useQuery<{ data: Vibe2AOffer[] }>({
     queryKey: ['vibe2a-offers'],
@@ -377,6 +359,24 @@ export default function Report() {
       return response.json();
     },
   });
+  
+  // Fetch user's saved websites to check if current URL is already saved
+  const { data: savedWebsitesData } = useQuery<{ data: Array<{ id: string; url: string }> }>({
+    queryKey: ['user-websites'],
+    queryFn: async () => {
+      const response = await fetch('/api/user/websites', { credentials: 'include' });
+      if (!response.ok) return { data: [] };
+      return response.json();
+    },
+    enabled: !!user,
+  });
+  
+  // Check if current website is already saved
+  const isWebsiteAlreadySaved = useMemo(() => {
+    if (!result || !savedWebsitesData?.data) return false;
+    const normalizedUrl = result.url.replace(/\/$/, '').toLowerCase();
+    return savedWebsitesData.data.some(w => w.url.replace(/\/$/, '').toLowerCase() === normalizedUrl);
+  }, [result, savedWebsitesData]);
   
   const [copied, setCopied] = useState(false);
   
