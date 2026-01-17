@@ -340,6 +340,9 @@ export default function Dashboard() {
       return res.json();
     },
     enabled: isAuthenticated,
+    refetchOnWindowFocus: true,
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   interface UserScan {
@@ -353,11 +356,14 @@ export default function Dashboard() {
   const { data: userScansData } = useQuery<{ data: UserScan[] }>({
     queryKey: ['/api/user/scans', user?.id],
     queryFn: async () => {
-      const res = await fetch('/api/user/scans?limit=10', { credentials: 'include' });
+      const res = await fetch('/api/user/scans?limit=100', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch scans');
       return res.json();
     },
     enabled: isAuthenticated,
+    refetchOnWindowFocus: true,
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   const lastWebsite = userWebsitesData?.data?.sort((a, b) => 
