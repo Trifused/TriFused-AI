@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { db } from '../db';
-import { users, emailVerificationTokens, passwordResetTokens, magicLinkTokens, websiteGrades } from '@shared/schema';
+import { users, emailVerificationTokens, passwordResetTokens, magicLinkTokens, websiteGrades, userWebsites, userWebsiteScans } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
 import { sendAndLogEmail } from './emailService';
 import { tokenService } from './tokenService';
@@ -185,10 +185,68 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
     // Link website grade to user if gradeShareToken was provided during signup
     if (verificationToken.gradeShareToken) {
       try {
-        await db.update(websiteGrades)
-          .set({ userId: verificationToken.userId })
+        // Get the grade details first
+        const [grade] = await db.select()
+          .from(websiteGrades)
           .where(eq(websiteGrades.shareToken, verificationToken.gradeShareToken));
-        console.log(`[Auth] Linked grade ${verificationToken.gradeShareToken} to user ${verificationToken.userId}`);
+        
+        if (grade) {
+          // Link the grade to the user
+          await db.update(websiteGrades)
+            .set({ userId: verificationToken.userId })
+            .where(eq(websiteGrades.shareToken, verificationToken.gradeShareToken));
+          console.log(`[Auth] Linked grade ${verificationToken.gradeShareToken} to user ${verificationToken.userId}`);
+          
+          // Check if website already exists for this user
+          const [existingWebsite] = await db.select()
+            .from(userWebsites)
+            .where(and(eq(userWebsites.userId, verificationToken.userId), eq(userWebsites.url, grade.url)));
+          
+          let websiteId: string;
+          
+          if (!existingWebsite) {
+            // Add the website to user_websites
+            const hostname = new URL(grade.url).hostname;
+            const [newWebsite] = await db.insert(userWebsites).values({
+              userId: verificationToken.userId,
+              url: grade.url,
+              name: hostname,
+              lastScannedAt: grade.createdAt,
+              lastGradeId: grade.id,
+              lastShareToken: grade.shareToken,
+              lastScore: grade.overallScore,
+              scanCount: 1,
+              isActive: 1,
+            }).returning();
+            websiteId = newWebsite.id;
+            console.log(`[Auth] Created user website ${websiteId} for ${grade.url}`);
+          } else {
+            // Update existing website with latest scan info
+            websiteId = existingWebsite.id;
+            await db.update(userWebsites)
+              .set({
+                lastScannedAt: grade.createdAt,
+                lastGradeId: grade.id,
+                lastShareToken: grade.shareToken,
+                lastScore: grade.overallScore,
+              })
+              .where(eq(userWebsites.id, websiteId));
+            console.log(`[Auth] Updated existing website ${websiteId} for ${grade.url}`);
+          }
+          
+          // Link the scan to the user website (check if already linked)
+          const [existingScan] = await db.select()
+            .from(userWebsiteScans)
+            .where(and(eq(userWebsiteScans.userWebsiteId, websiteId), eq(userWebsiteScans.gradeId, grade.id)));
+          
+          if (!existingScan) {
+            await db.insert(userWebsiteScans).values({
+              userWebsiteId: websiteId,
+              gradeId: grade.id,
+            });
+            console.log(`[Auth] Linked scan ${grade.id} to user website ${websiteId}`);
+          }
+        }
       } catch (gradeError) {
         console.error('[Auth] Failed to link grade to user:', gradeError);
         // Don't fail verification if grade linking fails
@@ -369,10 +427,68 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
     // Link website grade to user if gradeShareToken was provided during signup
     if (magicToken.gradeShareToken) {
       try {
-        await db.update(websiteGrades)
-          .set({ userId: user.id })
+        // Get the grade details first
+        const [grade] = await db.select()
+          .from(websiteGrades)
           .where(eq(websiteGrades.shareToken, magicToken.gradeShareToken));
-        console.log(`[Auth] Linked grade ${magicToken.gradeShareToken} to user ${user.id}`);
+        
+        if (grade) {
+          // Link the grade to the user
+          await db.update(websiteGrades)
+            .set({ userId: user.id })
+            .where(eq(websiteGrades.shareToken, magicToken.gradeShareToken));
+          console.log(`[Auth] Linked grade ${magicToken.gradeShareToken} to user ${user.id}`);
+          
+          // Check if website already exists for this user
+          const [existingWebsite] = await db.select()
+            .from(userWebsites)
+            .where(and(eq(userWebsites.userId, user.id), eq(userWebsites.url, grade.url)));
+          
+          let websiteId: string;
+          
+          if (!existingWebsite) {
+            // Add the website to user_websites
+            const hostname = new URL(grade.url).hostname;
+            const [newWebsite] = await db.insert(userWebsites).values({
+              userId: user.id,
+              url: grade.url,
+              name: hostname,
+              lastScannedAt: grade.createdAt,
+              lastGradeId: grade.id,
+              lastShareToken: grade.shareToken,
+              lastScore: grade.overallScore,
+              scanCount: 1,
+              isActive: 1,
+            }).returning();
+            websiteId = newWebsite.id;
+            console.log(`[Auth] Created user website ${websiteId} for ${grade.url}`);
+          } else {
+            // Update existing website with latest scan info
+            websiteId = existingWebsite.id;
+            await db.update(userWebsites)
+              .set({
+                lastScannedAt: grade.createdAt,
+                lastGradeId: grade.id,
+                lastShareToken: grade.shareToken,
+                lastScore: grade.overallScore,
+              })
+              .where(eq(userWebsites.id, websiteId));
+            console.log(`[Auth] Updated existing website ${websiteId} for ${grade.url}`);
+          }
+          
+          // Link the scan to the user website (check if already linked)
+          const [existingScan] = await db.select()
+            .from(userWebsiteScans)
+            .where(and(eq(userWebsiteScans.userWebsiteId, websiteId), eq(userWebsiteScans.gradeId, grade.id)));
+          
+          if (!existingScan) {
+            await db.insert(userWebsiteScans).values({
+              userWebsiteId: websiteId,
+              gradeId: grade.id,
+            });
+            console.log(`[Auth] Linked scan ${grade.id} to user website ${websiteId}`);
+          }
+        }
       } catch (gradeError) {
         console.error('[Auth] Failed to link grade to user:', gradeError);
       }
