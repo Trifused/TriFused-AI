@@ -677,25 +677,39 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 className="flex-1 h-14 text-lg bg-white/5 border-white/10 focus:border-primary"
                 data-testid="input-website-url"
               />
-              <Button
-                type="submit"
-                size="lg"
-                className="h-14 px-8 bg-primary text-black hover:bg-primary/90 font-bold"
-                disabled={gradeMutation.isPending || !url.trim()}
-                data-testid="button-analyze"
-              >
-                {gradeMutation.isPending ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Search className="w-5 h-5 mr-2" />
-                    Analyze
-                  </>
-                )}
-              </Button>
+              <div className="flex items-center gap-2">
+                <label 
+                  className="flex items-center gap-2 cursor-pointer select-none h-14 px-3 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 transition-colors"
+                  data-testid="checkbox-force-refresh"
+                >
+                  <input
+                    type="checkbox"
+                    checked={forceRefresh}
+                    onChange={(e) => setForceRefresh(e.target.checked)}
+                    className="w-4 h-4 rounded border-white/20 bg-white/5 text-primary focus:ring-primary"
+                  />
+                  <span className="text-sm text-muted-foreground whitespace-nowrap">Force</span>
+                </label>
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="h-14 px-8 bg-primary text-black hover:bg-primary/90 font-bold"
+                  disabled={gradeMutation.isPending || !url.trim()}
+                  data-testid="button-analyze"
+                >
+                  {gradeMutation.isPending ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-5 h-5 mr-2" />
+                      Analyze
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
             <div className="mt-6 p-4 bg-white/5 rounded-lg border border-white/10">
@@ -802,22 +816,6 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 </div>
               </div>
               
-              <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => setForceRefresh(!forceRefresh)}
-                  className={`min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
-                    forceRefresh
-                      ? "bg-orange-500/20 border-orange-500 text-orange-400"
-                      : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/30"
-                  }`}
-                  data-testid="checkbox-force-refresh"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  <span>Force Fresh Scan</span>
-                  <span className="text-xs opacity-70">(bypass 24h cache)</span>
-                </button>
-              </div>
             </div>
 
             {gradeMutation.isError && (
@@ -1487,22 +1485,36 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                       className="flex-1 h-12 bg-white/5 border-white/10 focus:border-primary"
                       data-testid="input-website-url-bottom"
                     />
-                    <Button
-                      type="submit"
-                      size="lg"
-                      className="h-12 px-6 bg-primary text-black hover:bg-primary/90 font-bold"
-                      disabled={gradeMutation.isPending || !url.trim()}
-                      data-testid="button-analyze-bottom"
-                    >
-                      {gradeMutation.isPending ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                      ) : (
-                        <>
-                          <Search className="w-5 h-5 mr-2" />
-                          Analyze
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <label 
+                        className="flex items-center gap-2 cursor-pointer select-none h-12 px-3 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 transition-colors"
+                        data-testid="checkbox-force-refresh-bottom"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={forceRefresh}
+                          onChange={(e) => setForceRefresh(e.target.checked)}
+                          className="w-4 h-4 rounded border-white/20 bg-white/5 text-primary focus:ring-primary"
+                        />
+                        <span className="text-sm text-muted-foreground whitespace-nowrap">Force</span>
+                      </label>
+                      <Button
+                        type="submit"
+                        size="lg"
+                        className="h-12 px-6 bg-primary text-black hover:bg-primary/90 font-bold"
+                        disabled={gradeMutation.isPending || !url.trim()}
+                        data-testid="button-analyze-bottom"
+                      >
+                        {gradeMutation.isPending ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <>
+                            <Search className="w-5 h-5 mr-2" />
+                            Analyze
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="mt-4 p-4 bg-white/5 rounded-lg border border-white/10">
@@ -1569,22 +1581,6 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                       </div>
                     </div>
                     
-                    <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setForceRefresh(!forceRefresh)}
-                        className={`min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
-                          forceRefresh
-                            ? "bg-orange-500/20 border-orange-500 text-orange-400"
-                            : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/30"
-                        }`}
-                        data-testid="checkbox-force-refresh-bottom"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Force Fresh Scan</span>
-                        <span className="text-xs opacity-70">(bypass 24h cache)</span>
-                      </button>
-                    </div>
                   </div>
 
                   {gradeMutation.isError && (
