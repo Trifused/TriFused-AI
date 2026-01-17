@@ -380,10 +380,27 @@ export default function Grader() {
     // Set page title for browser tab (meta tags are handled server-side for crawlers)
     document.title = "Free Website Grader | TriFused";
     
-    // Check for rescan parameter
+    // Check for share or rescan parameter
     const params = new URLSearchParams(window.location.search);
+    const shareToken = params.get('share');
     const rescanUrl = params.get('rescan');
-    if (rescanUrl && !hasAutoScanned.current) {
+    
+    // If share token provided, load that report
+    if (shareToken && !hasAutoScanned.current) {
+      hasAutoScanned.current = true;
+      fetch(`/api/grade/${shareToken}`)
+        .then(res => {
+          if (!res.ok) throw new Error('Report not found');
+          return res.json();
+        })
+        .then(data => {
+          setResult(data);
+          setUrl(data.url);
+        })
+        .catch(err => {
+          console.error('Failed to load shared report:', err);
+        });
+    } else if (rescanUrl && !hasAutoScanned.current) {
       hasAutoScanned.current = true;
       const decodedUrl = decodeURIComponent(rescanUrl);
       setUrl(decodedUrl);
