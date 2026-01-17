@@ -117,7 +117,7 @@ export default function WebsitesPortal() {
   const [testError, setTestError] = useState<string | null>(null);
 
   const { data: websitesData, isLoading: websitesLoading, refetch: refetchWebsites } = useQuery({
-    queryKey: ["/api/user/websites"],
+    queryKey: ["/api/user/websites", user?.id],
     queryFn: async () => {
       const res = await fetch("/api/user/websites", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch websites");
@@ -126,8 +126,8 @@ export default function WebsitesPortal() {
     enabled: isAuthenticated,
   });
 
-  const { data: scansData, isLoading: scansLoading } = useQuery({
-    queryKey: ["/api/user/scans"],
+  const { data: scansData, isLoading: scansLoading, refetch: refetchScans } = useQuery({
+    queryKey: ["/api/user/scans", user?.id],
     queryFn: async () => {
       const res = await fetch("/api/user/scans?limit=100", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch scans");
@@ -137,17 +137,17 @@ export default function WebsitesPortal() {
   });
 
   const { data: apiUsageData, isLoading: apiUsageLoading } = useQuery({
-    queryKey: ["/api/user/api-usage"],
+    queryKey: ["/api/user/api-usage", user?.id],
     queryFn: async () => {
       const res = await fetch("/api/user/api-usage", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch API usage");
       return res.json();
     },
-    enabled: isAuthenticated && activeTab === "history",
+    enabled: isAuthenticated,
   });
 
   const { data: apiKeysData } = useQuery({
-    queryKey: ["/api/user/api-keys"],
+    queryKey: ["/api/user/api-keys", user?.id],
     queryFn: async () => {
       const res = await fetch("/api/user/api-keys", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch API keys");
