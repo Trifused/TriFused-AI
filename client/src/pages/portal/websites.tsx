@@ -651,7 +651,7 @@ export default function WebsitesPortal() {
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    onClick={() => setLocation(`/report/${scan.shareToken}`)}
+                                    onClick={() => setLocation(`/grader?share=${scan.shareToken}`)}
                                     className="text-xs h-7 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
                                     data-testid={`btn-view-scan-${scan.id}`}
                                   >
@@ -734,7 +734,7 @@ export default function WebsitesPortal() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setLocation(`/report/${item.shareToken}`)}
+                          onClick={() => setLocation(`/grader?share=${item.shareToken}`)}
                           className="border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10"
                         >
                           <ExternalLink className="w-4 h-4 mr-2" />
