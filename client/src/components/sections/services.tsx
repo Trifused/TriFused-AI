@@ -89,7 +89,7 @@ const services = [
   {
     id: "coding",
     title: "AI-Native Development",
-    description: "Building next-gen applications with LLM integration. From chatbots to autonomous agents, we code the future.",
+    description: "Building LLM-friendly websites with semantic search optimization. From chatbots to AI agents, we build for AI discoverability.",
     icon: Code,
     image: aiCodingImg,
     color: "text-emerald-400"
@@ -97,7 +97,7 @@ const services = [
   {
     id: "growth",
     title: "Generative Growth Engines",
-    description: "Marketing strategies supercharged by AI. Hyper-personalized customer journeys created in real-time.",
+    description: "AI SEO readiness optimization with website scoring. Hyper-personalized customer journeys with AI indexing readiness.",
     icon: BrainCircuit,
     image: aiMarketingImg,
     color: "text-rose-400"
@@ -116,11 +116,11 @@ export function Services() {
           <h2 className="text-3xl md:text-5xl font-bold font-heading mb-6">
             Services <span className="text-muted-foreground">/</span> <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-white/50">
-              Operational Capabilities
+              AI-Ready Operational Capabilities
             </span>
           </h2>
           <p className="text-muted-foreground text-lg">
-            Deploying military-grade security and next-gen infrastructure for the modern enterprise.
+            Deploying enterprise-grade security, AI SEO optimization, and LLM-ready infrastructure for modern businesses.
           </p>
         </div>
 

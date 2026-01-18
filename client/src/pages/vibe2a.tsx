@@ -337,8 +337,8 @@ export default function Vibe2A() {
     const baseUrl = window.location.origin;
     const vibe2aOgImage = `${baseUrl}/vibe2a-og-image.jpg`;
 
-    // Update title - include AI-Native keyword for SEO
-    document.title = 'Vibe2A | AI-Native Website Grader for SEO, Security & Performance';
+    // Update title - include AI-era SEO keywords for better search visibility
+    document.title = 'Vibe2A | Website SEO Grader & AI Readiness Report Card - Free Score';
 
     // Update meta tags
     const updateMeta = (selector: string, attribute: string, value: string) => {
@@ -348,13 +348,13 @@ export default function Vibe2A() {
       }
     };
 
-    // Meta description optimized to 153 characters (within 150-160 range)
-    const metaDescription = 'Vibe2A: Free AI-native Website Grader & SEO Checker. Analyze your site for SEO, security, performance & AI readiness. Get actionable fixes in 30 seconds.';
+    // Meta description optimized with high-impact SEO keywords (within 150-160 range)
+    const metaDescription = 'Free website SEO grading report card with AI discoverability score. Get your site health score, performance grade & actionable fixes in 30 seconds.';
 
     updateMeta('meta[property="og:image"]', 'content', vibe2aOgImage);
     updateMeta('meta[name="twitter:image"]', 'content', vibe2aOgImage);
-    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | AI-Native Website Grader for SEO, Security & Performance');
-    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | AI-Native Website Grader for SEO, Security & Performance');
+    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | Website SEO Grader & AI Readiness Report Card');
+    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | Website SEO Grader & AI Readiness Report Card');
     updateMeta('meta[property="og:description"]', 'content', metaDescription);
     updateMeta('meta[name="twitter:description"]', 'content', metaDescription);
     updateMeta('meta[name="description"]', 'content', metaDescription);
