@@ -12,7 +12,7 @@ export const routeMetaTags: Record<string, { title: string; description: string;
   },
   '/vibe2a': {
     title: 'Vibe2A | Free Website Grader for SEO, Security & Performance',
-    description: 'Vibe2A grades your website for SEO, security, performance, and AI readiness. One scan, eight checks, actionable fixes in under 30 seconds. Run it before you ship.',
+    description: 'Free website SEO grader with AI readiness score. Get your site health, performance grade, security audit & actionable improvement fixes in 30 seconds.',
     image: '/vibe2a-og-image.jpg',
   },
 };

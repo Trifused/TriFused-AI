@@ -349,7 +349,7 @@ export default function Vibe2A() {
     };
 
     // Meta description optimized with high-impact SEO keywords (within 150-160 range)
-    const metaDescription = 'Free website SEO grading report card with AI discoverability score. Get your site health score, performance grade & actionable fixes in 30 seconds.';
+    const metaDescription = 'Free website SEO grader with AI readiness score. Get your site health, performance grade, security audit & actionable improvement fixes in 30 seconds.';
 
     updateMeta('meta[property="og:image"]', 'content', vibe2aOgImage);
     updateMeta('meta[name="twitter:image"]', 'content', vibe2aOgImage);
@@ -1484,7 +1484,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
 
       <footer className="border-t border-white/5 py-8">
         <div className="container mx-auto px-4 text-center text-slate-500 text-sm">
-          <p>&copy; {new Date().getFullYear()} Vibe2A. Powered by <a href="https://trifused.com" className="hover:text-white transition-colors underline">TriFused Technology</a>.</p>
+          <p>&copy; {new Date().getFullYear()} Vibe2A. Powered by <a href="https://trifused.com" className="hover:text-white transition-colors underline">TriFused</a>.</p>
           <div className="mt-4 flex justify-center gap-6">
             <a 
               href="/terms" 
