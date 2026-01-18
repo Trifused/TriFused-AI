@@ -1,0 +1,71 @@
+# Website Grade Report for https://taxhelp.vegas
+**Scanned:** 1/17/2026, 6:53:24 PM
+*(Free Tool - For informational purposes only)*
+
+## Overall Score: 92/100 (Grade: A)
+
+### Category Scores:
+- SEO: 100/100
+- Security: 100/100
+- Performance: 75/100
+- Keywords: 90/100
+- Accessibility: 95/100
+- Email Security: 35/100
+- Mobile: 90/100
+
+## Issues Found (7):
+
+### [ACCESSIBILITY] No skip navigation link found (optional)
+**Impact:** Keyboard users must tab through all navigation on every page
+**Fix:** Add a 'Skip to main content' link at the top of your page
+
+### [KEYWORDS] Keyword "vegas" density is 20.0% (may be too high) (important)
+**Impact:** Keyword stuffing can hurt SEO rankings
+**Fix:** Reduce repetition of this keyword. Aim for 1-2% density
+
+### [MOBILE] JavaScript files may not be minified (optional)
+**Impact:** Unminified JS can slow down mobile page loads on cellular networks
+**Fix:** Minify your JavaScript files to reduce file size and improve load times
+
+### [MOBILE] CSS files may not be minified (optional)
+**Impact:** Unminified CSS can slow down mobile page loads on cellular networks
+**Fix:** Minify your CSS files to reduce file size and improve load times
+
+### [EMAIL] No MX records found (important)
+**Impact:** Email cannot be received at this domain
+**Fix:** Add MX records to your DNS configuration to receive emails
+
+### [EMAIL] Missing SPF record (critical)
+**Impact:** Emails may be marked as spam or spoofed
+**Fix:** Add an SPF TXT record like: v=spf1 include:_spf.google.com ~all
+
+### [EMAIL] No DKIM signature detected (important)
+**Impact:** Emails cannot be verified as authentic
+**Fix:** Configure DKIM with your email provider and add the public key to DNS
+
+
+## Passed Checks (21):
+- HTTP compression not detected (GZip/Brotli)
+- Page title is present and well-optimized
+- Meta description is present and well-optimized
+- Single H1 heading present
+- Open Graph meta tags present
+- robots.txt file present
+- sitemap.xml file present
+- Site uses HTTPS
+- Content-Security-Policy header present
+- X-Frame-Options header present
+- X-Content-Type-Options header present
+- HSTS header present
+- Proper heading hierarchy
+- Language attribute present
+- Top keyword "vegas" found in title/H1
+- Performance estimated (Lighthouse analysis not enabled)
+- Responsive viewport configured
+- No extremely small inline font sizes detected
+- No redirects detected
+- DMARC policy configured
+- Domain IP not on any checked blacklists
+
+---
+*Analyzed on 1/17/2026, 6:53:24 PM by TriFused Website Grader*

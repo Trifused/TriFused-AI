@@ -10,6 +10,7 @@ import de from './locales/de.json';
 import fr from './locales/fr.json';
 import el from './locales/el.json';
 import ru from './locales/ru.json';
+import zh from './locales/zh.json';
 
 i18n
   .use(LanguageDetector)
@@ -24,6 +25,7 @@ i18n
       fr: { translation: fr },
       el: { translation: el },
       ru: { translation: ru },
+      zh: { translation: zh },
     },
     fallbackLng: 'en',
     interpolation: {
@@ -39,6 +41,7 @@ export default i18n;
 
 export const languages = [
   { code: 'en', name: 'English', dir: 'ltr' },
+  { code: 'zh', name: '简体中文', dir: 'ltr' },
   { code: 'nl', name: 'Nederlands', dir: 'ltr' },
   { code: 'de', name: 'Deutsch', dir: 'ltr' },
   { code: 'fr', name: 'Français', dir: 'ltr' },
