@@ -6185,10 +6185,8 @@ Your primary goal is to help users AND capture their contact information natural
             });
             // Link the scan to the website
             await db.insert(userWebsiteScans).values({
-              id: crypto.randomUUID(),
               userWebsiteId: existingWebsite.id,
               gradeId: gradeId,
-              scannedAt: new Date(grade.createdAt)
             }).onConflictDoNothing();
             // Increment scan count
             await db.update(userWebsites)
@@ -6215,10 +6213,8 @@ Your primary goal is to help users AND capture their contact information natural
               lastScannedAt: new Date(grade.createdAt)
             });
             await db.insert(userWebsiteScans).values({
-              id: crypto.randomUUID(),
               userWebsiteId: website.id,
               gradeId: gradeId,
-              scannedAt: new Date(grade.createdAt)
             }).onConflictDoNothing();
             // Update scan count
             await db.update(userWebsites)

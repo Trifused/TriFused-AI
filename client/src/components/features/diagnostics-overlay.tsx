@@ -133,6 +133,19 @@ export function DiagnosticsOverlay({ open, onOpenChange }: { open: boolean; onOp
     scrollToBottom();
   }, [logs, flowState]);
 
+  useEffect(() => {
+    return () => {
+      if (progressIntervalRef.current) {
+        clearInterval(progressIntervalRef.current);
+        progressIntervalRef.current = null;
+      }
+      if (logTimerRef.current) {
+        clearTimeout(logTimerRef.current);
+        logTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const showConsentPrompt = () => {
     setStatus('scanning');
     setLogs([]);
