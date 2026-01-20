@@ -6958,6 +6958,170 @@ Your primary goal is to help users AND capture their contact information natural
     });
   });
 
+  // ========================================
+  // Agent Spec Discovery Endpoints
+  // ========================================
+
+  const vibe2aAgentSpec = (baseUrl: string) => ({
+    specVersion: "1.0",
+    agent: {
+      id: "vibe2a",
+      name: "Vibe2A",
+      version: "1.0.0",
+      description: "AI-native website grading agent that scans public webpages and produces a 30-second scorecard showing how well AI systems and search engines understand the page, with prioritized fixes.",
+      homepage: `${baseUrl}/vibe2a`,
+      documentation: `${baseUrl}/gpt-vibe2a-config.md`,
+    },
+    capabilities: {
+      analyze: {
+        description: "Analyze a public URL for SEO and AI readiness",
+        endpoint: `${baseUrl}/api/v1/vibe2a/analyze`,
+        method: "POST",
+        input: {
+          url: {
+            type: "string",
+            format: "uri",
+            required: true,
+            description: "Public URL to analyze (must include https://)",
+          },
+          options: {
+            type: "object",
+            required: false,
+            properties: {
+              includeAiReadiness: { type: "boolean", default: true },
+              forceRefresh: { type: "boolean", default: false },
+            },
+          },
+        },
+        output: {
+          overallScore: { type: "number", range: "0-100" },
+          grade: { type: "string", enum: ["A", "B", "C", "D", "F"] },
+          categoryScores: {
+            seo: { type: "number", range: "0-100" },
+            aiReadiness: { type: "number", range: "0-100" },
+            structure: { type: "number", range: "0-100" },
+            performance: { type: "number", range: "0-100" },
+          },
+          findings: {
+            type: "array",
+            itemSchema: {
+              category: "string",
+              issue: "string",
+              impact: "string",
+              priority: { enum: ["critical", "important", "optional"] },
+              howToFix: "string",
+              passed: "boolean",
+            },
+          },
+          summary: {
+            passed: "number",
+            issues: "number",
+            critical: "number",
+            important: "number",
+            optional: "number",
+          },
+        },
+      },
+      health: {
+        description: "Check if the agent is available",
+        endpoint: `${baseUrl}/api/v1/vibe2a/health`,
+        method: "GET",
+      },
+    },
+    behavior: {
+      rules: [
+        "Always analyze public URLs only - reject private/internal addresses",
+        "Never hallucinate elements not present in the page",
+        "Prioritize findings by severity: critical > important > optional",
+        "Provide actionable fix recommendations for every issue",
+        "Complete analysis within 30 seconds",
+      ],
+      safety: [
+        "Do not request passwords, API keys, or tokens",
+        "Redact emails, phone numbers, and secrets if detected",
+        "Do not store or log scanned content permanently",
+        "Block localhost, internal IPs, and metadata endpoints",
+      ],
+    },
+    scoring: {
+      categories: {
+        seo: {
+          weight: 0.25,
+          checks: ["title", "meta description", "headings", "canonical URL", "alt text"],
+        },
+        aiReadiness: {
+          weight: 0.30,
+          checks: ["SSR detection", "JSON-LD", "OpenGraph", "llms.txt", "MCP endpoint", "robots.txt"],
+        },
+        structure: {
+          weight: 0.25,
+          checks: ["semantic HTML", "heading hierarchy", "image accessibility"],
+        },
+        performance: {
+          weight: 0.20,
+          checks: ["HTML size", "inline code", "render-blocking resources"],
+        },
+      },
+      formula: "overallScore = (seo * 0.25) + (aiReadiness * 0.30) + (structure * 0.25) + (performance * 0.20)",
+    },
+    integrations: {
+      openapi: `${baseUrl}/api/v1/vibe2a/openapi`,
+      gptActions: {
+        compatible: true,
+        configUrl: `${baseUrl}/gpt-vibe2a-config.md`,
+      },
+      mcp: {
+        discoveryEndpoint: `${baseUrl}/.well-known/mcp`,
+        compatible: true,
+      },
+    },
+    contact: {
+      support: `${baseUrl}/contact`,
+      issues: `${baseUrl}/contact`,
+    },
+  });
+
+  // GET /spec/agents - Discovery endpoint listing available agents
+  app.get("/spec/agents", (req: Request, res: Response) => {
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    res.json({
+      specVersion: "1.0",
+      agents: [
+        {
+          id: "vibe2a",
+          name: "Vibe2A",
+          version: "1.0.0",
+          description: "Website SEO & AI Readiness Grader",
+          specUrl: `${baseUrl}/spec/agents/vibe2a/v1`,
+          latestUrl: `${baseUrl}/spec/agents/vibe2a/latest`,
+        },
+      ],
+      discovery: {
+        timestamp: new Date().toISOString(),
+        totalAgents: 1,
+      },
+    });
+  });
+
+  // GET /spec/agents/vibe2a/v1 - Formal agent specification v1
+  app.get("/spec/agents/vibe2a/v1", (req: Request, res: Response) => {
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    res.json(vibe2aAgentSpec(baseUrl));
+  });
+
+  // GET /spec/agents/vibe2a/latest - Redirect to latest version
+  app.get("/spec/agents/vibe2a/latest", (req: Request, res: Response) => {
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    res.json({
+      ...vibe2aAgentSpec(baseUrl),
+      _meta: {
+        latestVersion: "1.0.0",
+        resolvedFrom: "/spec/agents/vibe2a/latest",
+        canonicalUrl: `${baseUrl}/spec/agents/vibe2a/v1`,
+      },
+    });
+  });
+
   // Create checkout session
   app.post("/api/stripe/checkout", isAuthenticated, async (req: any, res: Response) => {
     try {
