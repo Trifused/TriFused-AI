@@ -6739,6 +6739,225 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  // ========================================
+  // Vibe2A External API v1 - For GPT Actions & External Integrations
+  // ========================================
+  
+  const { vibe2aService } = await import('./vibe2aService');
+  const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
+
+  // POST /api/v1/vibe2a/analyze - Main analysis endpoint for external tools
+  app.post("/api/v1/vibe2a/analyze", generalApiRateLimit, async (req: Request, res: Response) => {
+    try {
+      const parseResult = Vibe2AAnalyzeRequestSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: "Invalid request",
+          code: "INVALID_URL",
+          message: parseResult.error.errors.map(e => e.message).join(", "),
+        });
+      }
+
+      const { url, options } = parseResult.data;
+      
+      console.log(`[Vibe2A API v1] Analyzing: ${url}`);
+      
+      const result = await vibe2aService.analyzeUrl(url, {
+        includeAiReadiness: options?.includeAiReadiness ?? true,
+        includeLighthouse: options?.includeLighthouse ?? false,
+        includeSecurityScan: options?.includeSecurityScan ?? false,
+        forceRefresh: options?.forceRefresh ?? false,
+      });
+
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+
+      res.json(result);
+    } catch (error: any) {
+      console.error("[Vibe2A API v1] Error:", error);
+      res.status(500).json({
+        success: false,
+        error: "Internal server error",
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred",
+      });
+    }
+  });
+
+  // GET /api/v1/vibe2a/health - Health check endpoint
+  app.get("/api/v1/vibe2a/health", (req: Request, res: Response) => {
+    res.json({
+      status: "ok",
+      service: "vibe2a",
+      version: "1.0.0",
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // GET /api/v1/vibe2a/openapi - Returns OpenAPI spec for GPT Actions
+  app.get("/api/v1/vibe2a/openapi", (req: Request, res: Response) => {
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    res.json({
+      openapi: "3.1.0",
+      info: {
+        title: "Vibe2A - Website SEO & AI Readiness Grader",
+        description: "Analyze websites for SEO quality, AI crawler readability, structure, and discoverability. Designed for AI-native development workflows.",
+        version: "1.0.0",
+        contact: {
+          name: "Vibe2A Support",
+          url: `${baseUrl}/vibe2a`,
+        },
+      },
+      servers: [{ url: baseUrl, description: "Production" }],
+      paths: {
+        "/api/v1/vibe2a/analyze": {
+          post: {
+            operationId: "analyzeWebsite",
+            summary: "Analyze a website for SEO and AI readiness",
+            description: "Evaluates a website's SEO fundamentals, AI/LLM comprehension signals, structural clarity, metadata quality, and crawlability. Returns a detailed scorecard with prioritized fixes.",
+            requestBody: {
+              required: true,
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["url"],
+                    properties: {
+                      url: {
+                        type: "string",
+                        format: "uri",
+                        description: "The full URL of the website to analyze (must include https://)",
+                        example: "https://example.com",
+                      },
+                      options: {
+                        type: "object",
+                        properties: {
+                          includeAiReadiness: {
+                            type: "boolean",
+                            default: true,
+                            description: "Include AI readiness analysis (SSR detection, JSON-LD, llms.txt, MCP)",
+                          },
+                          forceRefresh: {
+                            type: "boolean",
+                            default: false,
+                            description: "Force a fresh scan instead of using cached results",
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            responses: {
+              "200": {
+                description: "Successful analysis",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        success: { type: "boolean", example: true },
+                        overallScore: { type: "number", minimum: 0, maximum: 100, example: 78 },
+                        grade: { type: "string", enum: ["A", "B", "C", "D", "F"], example: "C" },
+                        categoryScores: {
+                          type: "object",
+                          properties: {
+                            seo: { type: "number", example: 85 },
+                            aiReadiness: { type: "number", example: 72 },
+                            structure: { type: "number", example: 80 },
+                            performance: { type: "number", example: 75 },
+                          },
+                        },
+                        summary: {
+                          type: "object",
+                          properties: {
+                            passed: { type: "number", example: 12 },
+                            issues: { type: "number", example: 5 },
+                            critical: { type: "number", example: 1 },
+                            important: { type: "number", example: 3 },
+                            optional: { type: "number", example: 1 },
+                          },
+                        },
+                        findings: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              category: { type: "string", example: "seo" },
+                              issue: { type: "string", example: "Missing meta description" },
+                              impact: { type: "string", example: "Reduces click-through rates" },
+                              priority: { type: "string", enum: ["critical", "important", "optional"] },
+                              howToFix: { type: "string", example: "Add a meta description tag" },
+                              passed: { type: "boolean" },
+                            },
+                          },
+                        },
+                        metadata: {
+                          type: "object",
+                          properties: {
+                            url: { type: "string" },
+                            scannedAt: { type: "string", format: "date-time" },
+                            isSSR: { type: "boolean" },
+                            hasLlmsTxt: { type: "boolean" },
+                            hasMcpEndpoint: { type: "boolean" },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              "400": {
+                description: "Invalid URL or request",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        success: { type: "boolean", example: false },
+                        error: { type: "string" },
+                        code: { type: "string", enum: ["INVALID_URL", "URL_UNREACHABLE", "TIMEOUT", "BLOCKED_URL", "RATE_LIMITED", "INTERNAL_ERROR"] },
+                        message: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "/api/v1/vibe2a/health": {
+          get: {
+            operationId: "healthCheck",
+            summary: "Check API health status",
+            responses: {
+              "200": {
+                description: "API is healthy",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        status: { type: "string", example: "ok" },
+                        service: { type: "string", example: "vibe2a" },
+                        version: { type: "string", example: "1.0.0" },
+                        timestamp: { type: "string", format: "date-time" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
   // Create checkout session
   app.post("/api/stripe/checkout", isAuthenticated, async (req: any, res: Response) => {
     try {
