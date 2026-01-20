@@ -19,8 +19,8 @@ export function Navbar() {
   const navLinks = [
     { label: t('nav.services'), href: "/#services" },
     { label: t('nav.ventures'), href: "/#ventures" },
+    { label: t('nav.ai'), href: "/ai" },
     { label: t('nav.grader'), href: "/grader", highlight: true },
-    { label: "Backup Calculator", href: "/backup-calculator" },
     { label: t('nav.blog'), href: "/blog" },
     { label: "About", href: "/#about" },
   ];

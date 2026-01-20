@@ -9,7 +9,8 @@
     "login": "Anmelden",
     "portal": "Kundenportal",
     "dashboard": "Dashboard",
-    "initialize_ai": "KI Initialisieren"
+    "initialize_ai": "KI Initialisieren",
+    "ai": "KI"
   },
   "hero": {
     "system_online": "System Online v4.0",

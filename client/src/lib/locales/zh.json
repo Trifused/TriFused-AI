@@ -9,7 +9,8 @@
     "login": "登录",
     "portal": "客户门户",
     "dashboard": "控制面板",
-    "initialize_ai": "初始化AI"
+    "initialize_ai": "初始化AI",
+    "ai": "AI"
   },
   "hero": {
     "system_online": "系统在线 v4.0",

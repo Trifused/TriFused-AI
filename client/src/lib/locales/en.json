@@ -9,7 +9,8 @@
     "login": "Login",
     "portal": "Client Portal",
     "dashboard": "Dashboard",
-    "initialize_ai": "Initialize AI"
+    "initialize_ai": "Initialize AI",
+    "ai": "AI"
   },
   "hero": {
     "system_online": "System Online v4.0",

@@ -9,7 +9,8 @@
     "login": "لاگ ان",
     "portal": "کلائنٹ پورٹل",
     "dashboard": "ڈیش بورڈ",
-    "initialize_ai": "AI شروع کریں"
+    "initialize_ai": "AI شروع کریں",
+    "ai": "AI"
   },
   "hero": {
     "system_online": "سسٹم آن لائن v4.0",

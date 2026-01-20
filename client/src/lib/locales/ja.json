@@ -9,7 +9,8 @@
     "login": "ログイン",
     "portal": "クライアントポータル",
     "dashboard": "ダッシュボード",
-    "initialize_ai": "AI初期化"
+    "initialize_ai": "AI初期化",
+    "ai": "AI"
   },
   "hero": {
     "system_online": "システムオンライン v4.0",

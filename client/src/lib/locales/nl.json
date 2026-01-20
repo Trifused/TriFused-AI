@@ -9,7 +9,8 @@
     "login": "Inloggen",
     "portal": "Klantenportaal",
     "dashboard": "Dashboard",
-    "initialize_ai": "AI Initialiseren"
+    "initialize_ai": "AI Initialiseren",
+    "ai": "AI"
   },
   "hero": {
     "system_online": "Systeem Online v4.0",

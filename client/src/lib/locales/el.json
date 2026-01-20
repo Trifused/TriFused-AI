@@ -9,7 +9,8 @@
     "login": "Σύνδεση",
     "portal": "Πύλη Πελατών",
     "dashboard": "Πίνακας Ελέγχου",
-    "initialize_ai": "Εκκίνηση AI"
+    "initialize_ai": "Εκκίνηση AI",
+    "ai": "AI"
   },
   "hero": {
     "system_online": "Σύστημα Online v4.0",

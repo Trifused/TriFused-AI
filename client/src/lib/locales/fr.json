@@ -9,7 +9,8 @@
     "login": "Connexion",
     "portal": "Portail Client",
     "dashboard": "Tableau de Bord",
-    "initialize_ai": "Initialiser l'IA"
+    "initialize_ai": "Initialiser l'IA",
+    "ai": "IA"
   },
   "hero": {
     "system_online": "Système En Ligne v4.0",
