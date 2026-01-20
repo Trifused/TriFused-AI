@@ -21,6 +21,10 @@ import {
   ArrowLeft,
   Loader2,
   X,
+  BookOpen,
+  FileText,
+  Download,
+  ExternalLink,
 } from "lucide-react";
 import {
   Sheet,
@@ -56,6 +60,24 @@ function formatPrice(amount: number, currency: string = "usd"): string {
     style: "currency",
     currency: currency.toUpperCase(),
   }).format(amount / 100);
+}
+
+interface DigitalProduct {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  shortDescription: string | null;
+  productType: string;
+  coverImageUrl: string | null;
+  priceUsd: number;
+  status: string;
+  isFeatured: number;
+  latestVersion: {
+    id: string;
+    versionNumber: string;
+    releaseNotes: string | null;
+  } | null;
 }
 
 function ProductCard({ product, onAddToCart, onSelectSubscription, selectedSubscriptionId }: {
@@ -180,6 +202,117 @@ function ProductCard({ product, onAddToCart, onSelectSubscription, selectedSubsc
               </>
             )}
           </Button>
+        </CardFooter>
+      </Card>
+    </motion.div>
+  );
+}
+
+function DigitalProductCard({ product, onPurchase, isPurchasing, isOwned }: {
+  product: DigitalProduct;
+  onPurchase: (productId: string) => void;
+  isPurchasing: boolean;
+  isOwned: boolean;
+}) {
+  const [, navigate] = useLocation();
+
+  const getIcon = () => {
+    switch (product.productType) {
+      case "guide":
+        return <BookOpen className="w-6 h-6 text-cyan-400" />;
+      case "manual":
+        return <FileText className="w-6 h-6 text-purple-400" />;
+      case "ebook":
+        return <BookOpen className="w-6 h-6 text-green-400" />;
+      case "template":
+        return <Sparkles className="w-6 h-6 text-yellow-400" />;
+      default:
+        return <FileText className="w-6 h-6 text-cyan-400" />;
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <Card
+        className="glass-panel border-white/10 hover:border-primary/50 transition-all duration-300"
+        data-testid={`digital-product-${product.id}`}
+      >
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="p-2 rounded-lg bg-white/5">
+              {getIcon()}
+            </div>
+            <div className="flex items-center gap-2">
+              {product.isFeatured === 1 && (
+                <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0">
+                  Featured
+                </Badge>
+              )}
+              {product.latestVersion && (
+                <Badge variant="outline" className="text-gray-400 border-gray-600">
+                  v{product.latestVersion.versionNumber}
+                </Badge>
+              )}
+            </div>
+          </div>
+          <CardTitle className="text-white mt-3">{product.name}</CardTitle>
+          <CardDescription className="text-gray-400">
+            {product.shortDescription || product.description?.substring(0, 120) || ""}
+            {(product.description?.length || 0) > 120 && !product.shortDescription ? "..." : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-baseline gap-1">
+            <span className="text-2xl font-bold text-white">
+              {formatPrice(product.priceUsd)}
+            </span>
+            <span className="text-sm text-gray-500">one-time</span>
+          </div>
+          <ul className="mt-4 space-y-2 text-sm text-gray-400">
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-green-400" />
+              Lifetime access with updates
+            </li>
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-green-400" />
+              Fingerprinted PDF download
+            </li>
+            <li className="flex items-center gap-2">
+              <Check className="w-4 h-4 text-green-400" />
+              Access via portal anytime
+            </li>
+          </ul>
+        </CardContent>
+        <CardFooter>
+          {isOwned ? (
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => navigate("/portal/library")}
+              data-testid={`btn-view-library-${product.id}`}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              View in Library
+            </Button>
+          ) : (
+            <Button
+              className="w-full bg-primary hover:bg-primary/80"
+              onClick={() => onPurchase(product.id)}
+              disabled={isPurchasing}
+              data-testid={`btn-buy-${product.id}`}
+            >
+              {isPurchasing ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <CreditCard className="w-4 h-4 mr-2" />
+              )}
+              Buy Now
+            </Button>
+          )}
         </CardFooter>
       </Card>
     </motion.div>
@@ -381,6 +514,9 @@ function CartSheet() {
 export default function StorePage() {
   const { addItem, setSubscription, selectedSubscription } = useCart();
   const { toast } = useToast();
+  const { user, isAuthenticated } = useAuth();
+  const [, navigate] = useLocation();
+  const [purchasingProductId, setPurchasingProductId] = useState<string | null>(null);
 
   const { data: productsData, isLoading, error } = useQuery({
     queryKey: ["stripe-products"],
@@ -391,7 +527,68 @@ export default function StorePage() {
     },
   });
 
+  const { data: digitalProductsData, isLoading: digitalLoading } = useQuery({
+    queryKey: ["digital-products"],
+    queryFn: async () => {
+      const response = await fetch("/api/library/products");
+      if (!response.ok) throw new Error("Failed to fetch digital products");
+      return response.json();
+    },
+  });
+
+  const { data: ownedProducts } = useQuery({
+    queryKey: ["owned-products", user?.id],
+    queryFn: async () => {
+      const response = await fetch("/api/library/my-products", { credentials: "include" });
+      if (!response.ok) return [];
+      const data = await response.json();
+      return data.map((p: any) => p.product?.id).filter(Boolean);
+    },
+    enabled: isAuthenticated,
+  });
+
+  const purchaseMutation = useMutation({
+    mutationFn: async (productId: string) => {
+      setPurchasingProductId(productId);
+      const response = await fetch(`/api/library/products/${productId}/checkout`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Checkout failed");
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Checkout Error",
+        description: error.message,
+        variant: "destructive",
+      });
+      setPurchasingProductId(null);
+    },
+  });
+
+  const handlePurchaseDigital = (productId: string) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to purchase digital products",
+      });
+      navigate("/portal");
+      return;
+    }
+    purchaseMutation.mutate(productId);
+  };
+
   const products: StripeProduct[] = productsData?.data || [];
+  const digitalProducts: DigitalProduct[] = digitalProductsData || [];
   const oneTimeProducts = products.filter(p => p.prices[0] && !p.prices[0].recurring);
   const subscriptionProducts = products.filter(p => p.prices[0]?.recurring);
 
@@ -480,6 +677,35 @@ export default function StorePage() {
               ))}
             </div>
           </section>
+        )}
+
+        {digitalProducts.length > 0 && (
+          <section className="mt-12">
+            <h2 className="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-cyan-400" />
+              Digital Library
+            </h2>
+            <p className="text-gray-400 mb-6">
+              AI guides, training manuals, and resources with lifetime access and automatic updates.
+            </p>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {digitalProducts.map((product) => (
+                <DigitalProductCard
+                  key={product.id}
+                  product={product}
+                  onPurchase={handlePurchaseDigital}
+                  isPurchasing={purchasingProductId === product.id}
+                  isOwned={(ownedProducts || []).includes(product.id)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {digitalLoading && digitalProducts.length === 0 && (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          </div>
         )}
       </div>
     </div>

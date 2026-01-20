@@ -1384,6 +1384,10 @@ export default function Admin() {
                 <Zap className="w-4 h-4 md:mr-2" />
                 <span className="hidden md:inline">Rate Limits</span>
               </TabsTrigger>
+              <TabsTrigger value="library" className="data-[state=active]:bg-primary text-xs md:text-sm" data-testid="tab-library">
+                <Download className="w-4 h-4 md:mr-2" />
+                <span className="hidden md:inline">Library</span>
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -3919,6 +3923,10 @@ export default function Admin() {
           <TabsContent value="ratelimits">
             <RateLimitsTab />
           </TabsContent>
+
+          <TabsContent value="library">
+            <LibraryManagementTab />
+          </TabsContent>
         </Tabs>
       </main>
     </div>
@@ -5795,6 +5803,432 @@ function BacklinksTab() {
           The verify button checks if the page contains a link to TriFused. Broken links indicate the backlink may have been removed.
         </p>
       </div>
+    </motion.div>
+  );
+}
+
+function LibraryManagementTab() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [showAddVersion, setShowAddVersion] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [newProduct, setNewProduct] = useState({
+    name: '',
+    slug: '',
+    description: '',
+    shortDescription: '',
+    productType: 'guide',
+    priceUsd: 2999,
+    isFeatured: 0,
+  });
+  const [newVersion, setNewVersion] = useState({
+    versionNumber: '1.0',
+    releaseNotes: '',
+    pdfStorageKey: '',
+  });
+
+  const { data: products, isLoading } = useQuery({
+    queryKey: ['admin-library-products'],
+    queryFn: async () => {
+      const res = await fetch('/api/library/products', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch products');
+      return res.json();
+    },
+  });
+
+  const { data: allPurchases } = useQuery({
+    queryKey: ['admin-library-purchases'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/library/purchases', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const createProductMutation = useMutation({
+    mutationFn: async (product: typeof newProduct) => {
+      const res = await fetch('/api/admin/library/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(product),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to create product');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Product created successfully' });
+      queryClient.invalidateQueries({ queryKey: ['admin-library-products'] });
+      setShowAddProduct(false);
+      setNewProduct({
+        name: '',
+        slug: '',
+        description: '',
+        shortDescription: '',
+        productType: 'guide',
+        priceUsd: 2999,
+        isFeatured: 0,
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    },
+  });
+
+  const createVersionMutation = useMutation({
+    mutationFn: async ({ productId, version }: { productId: string; version: typeof newVersion }) => {
+      const res = await fetch(`/api/admin/library/products/${productId}/versions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(version),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to create version');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Version added successfully' });
+      queryClient.invalidateQueries({ queryKey: ['admin-library-products'] });
+      setShowAddVersion(false);
+      setSelectedProductId(null);
+      setNewVersion({ versionNumber: '1.0', releaseNotes: '', pdfStorageKey: '' });
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    },
+  });
+
+  const generateSlug = (name: string) => {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.1 }}
+      className="space-y-6"
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-white flex items-center gap-2">
+            <Download className="w-5 h-5 text-cyan-400" />
+            Digital Products Library
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage digital products, versions, and view purchase history
+          </p>
+        </div>
+        <Button
+          onClick={() => setShowAddProduct(true)}
+          className="bg-primary hover:bg-primary/80"
+          data-testid="btn-add-product"
+        >
+          <Plus className="w-4 h-4 mr-2" />
+          Add Product
+        </Button>
+      </div>
+
+      <div className="grid gap-4">
+        {isLoading ? (
+          <div className="glass-panel border-white/10 p-8 flex items-center justify-center">
+            <RefreshCw className="w-6 h-6 animate-spin text-primary" />
+          </div>
+        ) : products?.length === 0 ? (
+          <div className="glass-panel border-white/10 p-8 text-center">
+            <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground">No digital products yet</p>
+            <Button
+              onClick={() => setShowAddProduct(true)}
+              variant="outline"
+              className="mt-4"
+            >
+              Create your first product
+            </Button>
+          </div>
+        ) : (
+          products?.map((product: any) => (
+            <div
+              key={product.id}
+              className="glass-panel border-white/10 p-4"
+              data-testid={`admin-product-${product.id}`}
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-semibold text-white">{product.name}</h3>
+                    <Badge variant="outline" className="text-xs">
+                      {product.productType}
+                    </Badge>
+                    {product.isFeatured === 1 && (
+                      <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30">
+                        Featured
+                      </Badge>
+                    )}
+                    <Badge
+                      className={
+                        product.status === 'published'
+                          ? 'bg-green-500/20 text-green-400 border-green-500/30'
+                          : 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30'
+                      }
+                    >
+                      {product.status}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    {product.shortDescription || product.description?.slice(0, 100)}
+                  </p>
+                  <div className="flex items-center gap-4 text-sm">
+                    <span className="text-cyan-400 font-medium">
+                      ${(product.priceUsd / 100).toFixed(2)}
+                    </span>
+                    {product.latestVersion && (
+                      <span className="text-muted-foreground">
+                        v{product.latestVersion.versionNumber}
+                      </span>
+                    )}
+                    <span className="text-muted-foreground">
+                      Slug: {product.slug}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedProductId(product.id);
+                      setShowAddVersion(true);
+                    }}
+                    data-testid={`btn-add-version-${product.id}`}
+                  >
+                    <Plus className="w-4 h-4 mr-1" />
+                    Version
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {(allPurchases?.length || 0) > 0 && (
+        <div className="glass-panel border-white/10 p-4">
+          <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-green-400" />
+            Recent Purchases ({allPurchases?.length || 0})
+          </h3>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {allPurchases?.slice(0, 20).map((purchase: any) => (
+              <div
+                key={purchase.id}
+                className="flex items-center justify-between p-2 bg-white/5 rounded text-sm"
+              >
+                <div>
+                  <span className="text-white">{purchase.product?.name || 'Unknown'}</span>
+                  <span className="text-muted-foreground ml-2">
+                    by {purchase.user?.email || 'Unknown'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-green-400">
+                    ${(purchase.pricePaid / 100).toFixed(2)}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    {format(new Date(purchase.purchasedAt), 'MMM d, yyyy')}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <Dialog open={showAddProduct} onOpenChange={setShowAddProduct}>
+        <DialogContent className="bg-background border-white/10">
+          <DialogHeader>
+            <DialogTitle>Add New Digital Product</DialogTitle>
+            <DialogDescription>
+              Create a new digital product for the library
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Product Name</Label>
+              <Input
+                value={newProduct.name}
+                onChange={(e) => {
+                  setNewProduct({
+                    ...newProduct,
+                    name: e.target.value,
+                    slug: generateSlug(e.target.value),
+                  });
+                }}
+                placeholder="AI Implementation Guide"
+                className="bg-white/5 border-white/10"
+                data-testid="input-product-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Slug</Label>
+              <Input
+                value={newProduct.slug}
+                onChange={(e) => setNewProduct({ ...newProduct, slug: e.target.value })}
+                placeholder="ai-implementation-guide"
+                className="bg-white/5 border-white/10"
+                data-testid="input-product-slug"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Short Description</Label>
+              <Input
+                value={newProduct.shortDescription}
+                onChange={(e) => setNewProduct({ ...newProduct, shortDescription: e.target.value })}
+                placeholder="Brief description for cards"
+                className="bg-white/5 border-white/10"
+                data-testid="input-short-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Full Description</Label>
+              <Textarea
+                value={newProduct.description}
+                onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                placeholder="Detailed product description"
+                className="bg-white/5 border-white/10"
+                data-testid="input-description"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Type</Label>
+                <Select
+                  value={newProduct.productType}
+                  onValueChange={(v) => setNewProduct({ ...newProduct, productType: v })}
+                >
+                  <SelectTrigger className="bg-white/5 border-white/10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="guide">Guide</SelectItem>
+                    <SelectItem value="manual">Manual</SelectItem>
+                    <SelectItem value="ebook">eBook</SelectItem>
+                    <SelectItem value="template">Template</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Price (cents)</Label>
+                <Input
+                  type="number"
+                  value={newProduct.priceUsd}
+                  onChange={(e) => setNewProduct({ ...newProduct, priceUsd: parseInt(e.target.value) || 0 })}
+                  className="bg-white/5 border-white/10"
+                  data-testid="input-price"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={newProduct.isFeatured === 1}
+                onCheckedChange={(v) => setNewProduct({ ...newProduct, isFeatured: v ? 1 : 0 })}
+              />
+              <Label>Featured Product</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddProduct(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => createProductMutation.mutate(newProduct)}
+              disabled={createProductMutation.isPending || !newProduct.name || !newProduct.slug}
+              data-testid="btn-create-product"
+            >
+              {createProductMutation.isPending ? (
+                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4 mr-2" />
+              )}
+              Create Product
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showAddVersion} onOpenChange={setShowAddVersion}>
+        <DialogContent className="bg-background border-white/10">
+          <DialogHeader>
+            <DialogTitle>Add New Version</DialogTitle>
+            <DialogDescription>
+              Add a new version to this product
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Version Number</Label>
+              <Input
+                value={newVersion.versionNumber}
+                onChange={(e) => setNewVersion({ ...newVersion, versionNumber: e.target.value })}
+                placeholder="1.0"
+                className="bg-white/5 border-white/10"
+                data-testid="input-version-number"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Release Notes</Label>
+              <Textarea
+                value={newVersion.releaseNotes}
+                onChange={(e) => setNewVersion({ ...newVersion, releaseNotes: e.target.value })}
+                placeholder="What's new in this version"
+                className="bg-white/5 border-white/10"
+                data-testid="input-release-notes"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>PDF Storage Key</Label>
+              <Input
+                value={newVersion.pdfStorageKey}
+                onChange={(e) => setNewVersion({ ...newVersion, pdfStorageKey: e.target.value })}
+                placeholder="products/ai-guide-v1.0.pdf"
+                className="bg-white/5 border-white/10"
+                data-testid="input-storage-key"
+              />
+              <p className="text-xs text-muted-foreground">
+                Upload the PDF to object storage first, then enter the storage key here
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddVersion(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedProductId) {
+                  createVersionMutation.mutate({ productId: selectedProductId, version: newVersion });
+                }
+              }}
+              disabled={createVersionMutation.isPending || !newVersion.versionNumber || !newVersion.pdfStorageKey}
+              data-testid="btn-create-version"
+            >
+              {createVersionMutation.isPending ? (
+                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4 mr-2" />
+              )}
+              Add Version
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 }

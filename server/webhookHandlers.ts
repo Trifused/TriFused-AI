@@ -197,6 +197,32 @@ export class WebhookHandlers {
       }
     }
 
+    // Handle digital product purchases (from session metadata)
+    if (session.metadata?.type === 'digital_product') {
+      const productId = session.metadata.productId;
+      const userId = session.metadata.userId;
+      
+      if (productId && userId) {
+        // Check if already purchased to avoid duplicates
+        const alreadyPurchased = await storage.hasUserPurchasedProduct(userId, productId);
+        
+        if (!alreadyPurchased) {
+          await storage.createProductPurchase({
+            userId,
+            productId,
+            stripeSessionId: session.id,
+            stripePaymentIntentId: session.payment_intent as string || null,
+            pricePaidUsd: session.amount_total || 0,
+            status: 'completed',
+          });
+          
+          console.log(`Digital product ${productId} purchased by user ${userId} (session: ${session.id})`);
+        } else {
+          console.log(`Duplicate purchase attempt for product ${productId} by user ${userId}`);
+        }
+      }
+    }
+
     // Sync to QuickBooks if connected
     try {
       const { syncStripePaymentToQuickBooks, getActiveConnection } = await import('./quickbooksService');

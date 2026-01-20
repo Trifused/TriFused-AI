@@ -32,6 +32,7 @@ const Tokens = lazy(() => import("@/pages/portal/tokens"));
 const ApiPortal = lazy(() => import("@/pages/portal/api"));
 const ReportsPortal = lazy(() => import("@/pages/portal/reports"));
 const WebsitesPortal = lazy(() => import("@/pages/portal/websites"));
+const LibraryPortal = lazy(() => import("@/pages/portal/library"));
 const GradeEmbed = lazy(() => import("@/pages/grade-embed"));
 const PublicMedia = lazy(() => import("@/pages/public-media"));
 const Privacy = lazy(() => import("@/pages/legal/privacy"));
@@ -98,6 +99,7 @@ function Router() {
         <Route path="/portal/api" component={ApiPortal} />
         <Route path="/portal/reports" component={ReportsPortal} />
         <Route path="/portal/websites" component={WebsitesPortal} />
+        <Route path="/portal/library" component={LibraryPortal} />
         <Route path="/grade/:slug" component={GradeEmbed} />
         <Route path="/media" component={PublicMedia} />
         <Route path="/privacy" component={Privacy} />

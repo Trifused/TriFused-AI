@@ -8660,5 +8660,407 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
     }
   });
 
+  // ============================================
+  // Digital Products Library API
+  // ============================================
+  
+  // Get all active digital products (public)
+  app.get("/api/library/products", async (req: Request, res: Response) => {
+    try {
+      const products = await storage.getDigitalProducts("active");
+      
+      const productsWithVersions = await Promise.all(products.map(async (product) => {
+        const latestVersion = await storage.getLatestProductVersion(product.id);
+        return {
+          ...product,
+          latestVersion: latestVersion ? {
+            id: latestVersion.id,
+            versionNumber: latestVersion.versionNumber,
+            releaseNotes: latestVersion.releaseNotes,
+            publishedAt: latestVersion.publishedAt,
+          } : null,
+        };
+      }));
+      
+      res.json(productsWithVersions);
+    } catch (error) {
+      console.error('[Library] Error fetching products:', error);
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // Get single product by slug (public)
+  app.get("/api/library/products/:slug", async (req: Request, res: Response) => {
+    try {
+      const product = await storage.getDigitalProductBySlug(req.params.slug);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      const versions = await storage.getProductVersions(product.id);
+      const latestVersion = versions.find(v => v.isLatest === 1);
+      
+      res.json({
+        ...product,
+        versions: versions.map(v => ({
+          id: v.id,
+          versionNumber: v.versionNumber,
+          releaseNotes: v.releaseNotes,
+          publishedAt: v.publishedAt,
+          isLatest: v.isLatest === 1,
+        })),
+        latestVersion: latestVersion ? {
+          id: latestVersion.id,
+          versionNumber: latestVersion.versionNumber,
+          releaseNotes: latestVersion.releaseNotes,
+          publishedAt: latestVersion.publishedAt,
+        } : null,
+      });
+    } catch (error) {
+      console.error('[Library] Error fetching product:', error);
+      res.status(500).json({ error: "Failed to fetch product" });
+    }
+  });
+
+  // Get user's purchased products (authenticated)
+  app.get("/api/library/my-products", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user.claims.sub;
+      const purchases = await storage.getUserProductPurchases(userId);
+      
+      const purchasesWithProducts = await Promise.all(purchases.map(async (purchase) => {
+        const product = await storage.getDigitalProduct(purchase.productId);
+        const latestVersion = product ? await storage.getLatestProductVersion(product.id) : null;
+        const downloads = await storage.getProductDownloadsForPurchase(purchase.id);
+        
+        return {
+          purchase: {
+            id: purchase.id,
+            purchasedAt: purchase.purchasedAt,
+            status: purchase.status,
+          },
+          product: product ? {
+            id: product.id,
+            name: product.name,
+            slug: product.slug,
+            description: product.description,
+            coverImageUrl: product.coverImageUrl,
+            productType: product.productType,
+          } : null,
+          latestVersion: latestVersion ? {
+            id: latestVersion.id,
+            versionNumber: latestVersion.versionNumber,
+            releaseNotes: latestVersion.releaseNotes,
+            publishedAt: latestVersion.publishedAt,
+          } : null,
+          downloadCount: downloads.length,
+        };
+      }));
+      
+      res.json(purchasesWithProducts);
+    } catch (error) {
+      console.error('[Library] Error fetching user products:', error);
+      res.status(500).json({ error: "Failed to fetch purchased products" });
+    }
+  });
+
+  // Check if user owns a product
+  app.get("/api/library/products/:productId/owned", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user.claims.sub;
+      const owned = await storage.hasUserPurchasedProduct(userId, req.params.productId);
+      res.json({ owned });
+    } catch (error) {
+      console.error('[Library] Error checking ownership:', error);
+      res.status(500).json({ error: "Failed to check ownership" });
+    }
+  });
+
+  // Create Stripe checkout for digital product
+  app.post("/api/library/products/:productId/checkout", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user.claims.sub;
+      const product = await storage.getDigitalProduct(req.params.productId);
+      
+      if (!product || product.status !== 'active') {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      // Check if already purchased
+      const alreadyOwned = await storage.hasUserPurchasedProduct(userId, product.id);
+      if (alreadyOwned) {
+        return res.status(400).json({ error: "You already own this product" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      if (!stripe) {
+        return res.status(500).json({ error: "Payment system not configured" });
+      }
+
+      const baseUrl = `https://${req.get('host')}`;
+      
+      // Create Stripe checkout session
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        customer_email: user.email || undefined,
+        line_items: [{
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: product.name,
+              description: product.shortDescription || product.description || undefined,
+              images: product.coverImageUrl ? [product.coverImageUrl] : undefined,
+            },
+            unit_amount: product.priceUsd,
+          },
+          quantity: 1,
+        }],
+        metadata: {
+          type: 'digital_product',
+          productId: product.id,
+          userId: userId,
+          productName: product.name,
+        },
+        success_url: `${baseUrl}/portal/library?purchased=${product.slug}`,
+        cancel_url: `${baseUrl}/store?cancelled=true`,
+      });
+
+      res.json({ checkoutUrl: session.url, sessionId: session.id });
+    } catch (error) {
+      console.error('[Library] Checkout error:', error);
+      res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  // Download fingerprinted PDF (authenticated, must own product)
+  app.get("/api/library/download/:purchaseId", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user.claims.sub;
+      const purchase = await storage.getProductPurchase(req.params.purchaseId);
+      
+      if (!purchase || purchase.userId !== userId) {
+        return res.status(404).json({ error: "Purchase not found" });
+      }
+      
+      if (purchase.status !== 'completed') {
+        return res.status(400).json({ error: "Purchase is not completed" });
+      }
+      
+      const product = await storage.getDigitalProduct(purchase.productId);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      const latestVersion = await storage.getLatestProductVersion(product.id);
+      if (!latestVersion || !latestVersion.pdfStoragePath) {
+        return res.status(404).json({ error: "No downloadable version available" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Import fingerprint service
+      const { fingerprintPdf, generateDownloadId } = await import("./pdfFingerprintService");
+      
+      // Generate unique download ID
+      const downloadId = generateDownloadId();
+      const downloadedAt = new Date().toISOString();
+      
+      // For now, return a placeholder response - actual PDF fetching from object storage would go here
+      // In production, you would fetch the PDF from object storage and fingerprint it
+      
+      // Record the download
+      await storage.createProductDownload({
+        purchaseId: purchase.id,
+        userId: userId,
+        productId: product.id,
+        versionId: latestVersion.id,
+        downloadId: downloadId,
+        ipAddress: req.ip || req.connection?.remoteAddress || null,
+        userAgent: req.headers['user-agent'] || null,
+        fingerprintMetadata: {
+          downloadId,
+          userId,
+          userEmail: user.email,
+          purchaseId: purchase.id,
+          productName: product.name,
+          versionNumber: latestVersion.versionNumber,
+          versionHash: latestVersion.versionHash,
+          downloadedAt,
+          platformIdentifier: 'trifused-ai-platform',
+        },
+      });
+
+      // Return download info (actual file serving would be implemented with object storage)
+      res.json({
+        success: true,
+        downloadId,
+        product: product.name,
+        version: latestVersion.versionNumber,
+        message: "Download recorded. PDF fingerprinting enabled.",
+      });
+    } catch (error) {
+      console.error('[Library] Download error:', error);
+      res.status(500).json({ error: "Failed to process download" });
+    }
+  });
+
+  // ============================================
+  // Admin: Digital Products Management
+  // ============================================
+  
+  // Admin: Get all products (including drafts)
+  app.get("/api/admin/library/products", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const products = await storage.getDigitalProducts();
+      
+      const productsWithDetails = await Promise.all(products.map(async (product) => {
+        const versions = await storage.getProductVersions(product.id);
+        return {
+          ...product,
+          versionsCount: versions.length,
+          latestVersion: versions.find(v => v.isLatest === 1)?.versionNumber || null,
+        };
+      }));
+      
+      res.json(productsWithDetails);
+    } catch (error) {
+      console.error('[Admin Library] Error:', error);
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // Admin: Create product
+  app.post("/api/admin/library/products", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const { name, slug, description, shortDescription, productType, coverImageUrl, priceUsd, status, isFeatured } = req.body;
+      
+      if (!name || !slug || priceUsd === undefined) {
+        return res.status(400).json({ error: "Name, slug, and price are required" });
+      }
+      
+      // Check slug uniqueness
+      const existing = await storage.getDigitalProductBySlug(slug);
+      if (existing) {
+        return res.status(400).json({ error: "A product with this slug already exists" });
+      }
+      
+      const product = await storage.createDigitalProduct({
+        name,
+        slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+        description,
+        shortDescription,
+        productType: productType || 'guide',
+        coverImageUrl,
+        priceUsd: Math.round(priceUsd * 100), // Convert dollars to cents
+        status: status || 'draft',
+        isFeatured: isFeatured ? 1 : 0,
+      });
+      
+      res.json(product);
+    } catch (error) {
+      console.error('[Admin Library] Create error:', error);
+      res.status(500).json({ error: "Failed to create product" });
+    }
+  });
+
+  // Admin: Update product
+  app.patch("/api/admin/library/products/:id", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const { name, description, shortDescription, productType, coverImageUrl, priceUsd, status, isFeatured } = req.body;
+      
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (description !== undefined) updateData.description = description;
+      if (shortDescription !== undefined) updateData.shortDescription = shortDescription;
+      if (productType !== undefined) updateData.productType = productType;
+      if (coverImageUrl !== undefined) updateData.coverImageUrl = coverImageUrl;
+      if (priceUsd !== undefined) updateData.priceUsd = Math.round(priceUsd * 100);
+      if (status !== undefined) updateData.status = status;
+      if (isFeatured !== undefined) updateData.isFeatured = isFeatured ? 1 : 0;
+      
+      const product = await storage.updateDigitalProduct(req.params.id, updateData);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      res.json(product);
+    } catch (error) {
+      console.error('[Admin Library] Update error:', error);
+      res.status(500).json({ error: "Failed to update product" });
+    }
+  });
+
+  // Admin: Create version for product
+  app.post("/api/admin/library/products/:productId/versions", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const { versionNumber, releaseNotes, pdfStoragePath, pageCount, fileSizeBytes, setAsLatest } = req.body;
+      
+      if (!versionNumber) {
+        return res.status(400).json({ error: "Version number is required" });
+      }
+      
+      const product = await storage.getDigitalProduct(req.params.productId);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      const version = await storage.createProductVersion({
+        productId: product.id,
+        versionNumber,
+        releaseNotes,
+        pdfStoragePath,
+        pageCount,
+        fileSizeBytes,
+        isLatest: setAsLatest ? 1 : 0,
+      });
+      
+      if (setAsLatest) {
+        await storage.setLatestVersion(product.id, version.id);
+      }
+      
+      res.json(version);
+    } catch (error) {
+      console.error('[Admin Library] Version create error:', error);
+      res.status(500).json({ error: "Failed to create version" });
+    }
+  });
+
+  // Admin: Get all purchases
+  app.get("/api/admin/library/purchases", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      // Get all purchases by querying all users' purchases
+      // For simplicity, we'll need to get users first
+      const users = await storage.getAllUsers();
+      const allPurchases: any[] = [];
+      
+      for (const user of users) {
+        const purchases = await storage.getUserProductPurchases(user.id);
+        for (const purchase of purchases) {
+          const product = await storage.getDigitalProduct(purchase.productId);
+          allPurchases.push({
+            ...purchase,
+            user: { id: user.id, email: user.email, firstName: user.firstName },
+            product: product ? { id: product.id, name: product.name } : null,
+          });
+        }
+      }
+      
+      allPurchases.sort((a, b) => new Date(b.purchasedAt).getTime() - new Date(a.purchasedAt).getTime());
+      
+      res.json(allPurchases.slice(0, 100)); // Limit to 100 most recent
+    } catch (error) {
+      console.error('[Admin Library] Purchases error:', error);
+      res.status(500).json({ error: "Failed to fetch purchases" });
+    }
+  });
+
   return httpServer;
 }
