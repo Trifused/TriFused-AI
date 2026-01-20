@@ -72,7 +72,19 @@ import {
   InsertWebsiteReportSchedule,
   mcpInteractions,
   McpInteraction,
-  InsertMcpInteraction
+  InsertMcpInteraction,
+  digitalProducts,
+  DigitalProduct,
+  InsertDigitalProduct,
+  productVersions,
+  ProductVersion,
+  InsertProductVersion,
+  productPurchases,
+  ProductPurchase,
+  InsertProductPurchase,
+  productDownloads,
+  ProductDownload,
+  InsertProductDownload,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -227,6 +239,34 @@ export interface IStorage {
   // Booking methods
   getUserByBookingSlug(slug: string): Promise<User | undefined>;
   updateUserBookingSettings(userId: string, data: { bookingSlug?: string; bookingEnabled?: number; bookingDuration?: number; bookingTimezone?: string }): Promise<User | undefined>;
+  
+  // Digital Products methods
+  createDigitalProduct(data: InsertDigitalProduct): Promise<DigitalProduct>;
+  getDigitalProduct(id: string): Promise<DigitalProduct | undefined>;
+  getDigitalProductBySlug(slug: string): Promise<DigitalProduct | undefined>;
+  getDigitalProducts(status?: string): Promise<DigitalProduct[]>;
+  updateDigitalProduct(id: string, data: Partial<InsertDigitalProduct>): Promise<DigitalProduct | undefined>;
+  deleteDigitalProduct(id: string): Promise<void>;
+  
+  // Product versions methods
+  createProductVersion(data: InsertProductVersion): Promise<ProductVersion>;
+  getProductVersion(id: string): Promise<ProductVersion | undefined>;
+  getProductVersions(productId: string): Promise<ProductVersion[]>;
+  getLatestProductVersion(productId: string): Promise<ProductVersion | undefined>;
+  setLatestVersion(productId: string, versionId: string): Promise<void>;
+  
+  // Product purchases methods
+  createProductPurchase(data: InsertProductPurchase): Promise<ProductPurchase>;
+  getProductPurchase(id: string): Promise<ProductPurchase | undefined>;
+  getUserProductPurchases(userId: string): Promise<ProductPurchase[]>;
+  hasUserPurchasedProduct(userId: string, productId: string): Promise<boolean>;
+  getProductPurchaseByStripeSession(sessionId: string): Promise<ProductPurchase | undefined>;
+  
+  // Product downloads methods
+  createProductDownload(data: InsertProductDownload): Promise<ProductDownload>;
+  getProductDownload(downloadId: string): Promise<ProductDownload | undefined>;
+  getUserProductDownloads(userId: string): Promise<ProductDownload[]>;
+  getProductDownloadsForPurchase(purchaseId: string): Promise<ProductDownload[]>;
 }
 
 class Storage implements IStorage {
@@ -1223,6 +1263,107 @@ class Storage implements IStorage {
       .where(eq(users.id, userId))
       .returning();
     return updated;
+  }
+
+  // Digital Products methods
+  async createDigitalProduct(data: InsertDigitalProduct): Promise<DigitalProduct> {
+    const [product] = await db.insert(digitalProducts).values(data).returning();
+    return product;
+  }
+
+  async getDigitalProduct(id: string): Promise<DigitalProduct | undefined> {
+    const [product] = await db.select().from(digitalProducts).where(eq(digitalProducts.id, id));
+    return product;
+  }
+
+  async getDigitalProductBySlug(slug: string): Promise<DigitalProduct | undefined> {
+    const [product] = await db.select().from(digitalProducts).where(eq(digitalProducts.slug, slug));
+    return product;
+  }
+
+  async getDigitalProducts(status?: string): Promise<DigitalProduct[]> {
+    if (status) {
+      return await db.select().from(digitalProducts).where(eq(digitalProducts.status, status)).orderBy(digitalProducts.sortOrder);
+    }
+    return await db.select().from(digitalProducts).orderBy(digitalProducts.sortOrder);
+  }
+
+  async updateDigitalProduct(id: string, data: Partial<InsertDigitalProduct>): Promise<DigitalProduct | undefined> {
+    const [product] = await db.update(digitalProducts).set({ ...data, updatedAt: new Date() }).where(eq(digitalProducts.id, id)).returning();
+    return product;
+  }
+
+  async deleteDigitalProduct(id: string): Promise<void> {
+    await db.delete(digitalProducts).where(eq(digitalProducts.id, id));
+  }
+
+  // Product versions methods
+  async createProductVersion(data: InsertProductVersion): Promise<ProductVersion> {
+    const [version] = await db.insert(productVersions).values(data).returning();
+    return version;
+  }
+
+  async getProductVersion(id: string): Promise<ProductVersion | undefined> {
+    const [version] = await db.select().from(productVersions).where(eq(productVersions.id, id));
+    return version;
+  }
+
+  async getProductVersions(productId: string): Promise<ProductVersion[]> {
+    return await db.select().from(productVersions).where(eq(productVersions.productId, productId)).orderBy(desc(productVersions.createdAt));
+  }
+
+  async getLatestProductVersion(productId: string): Promise<ProductVersion | undefined> {
+    const [version] = await db.select().from(productVersions).where(and(eq(productVersions.productId, productId), eq(productVersions.isLatest, 1)));
+    return version;
+  }
+
+  async setLatestVersion(productId: string, versionId: string): Promise<void> {
+    await db.update(productVersions).set({ isLatest: 0 }).where(eq(productVersions.productId, productId));
+    await db.update(productVersions).set({ isLatest: 1, publishedAt: new Date() }).where(eq(productVersions.id, versionId));
+  }
+
+  // Product purchases methods
+  async createProductPurchase(data: InsertProductPurchase): Promise<ProductPurchase> {
+    const [purchase] = await db.insert(productPurchases).values(data).returning();
+    return purchase;
+  }
+
+  async getProductPurchase(id: string): Promise<ProductPurchase | undefined> {
+    const [purchase] = await db.select().from(productPurchases).where(eq(productPurchases.id, id));
+    return purchase;
+  }
+
+  async getUserProductPurchases(userId: string): Promise<ProductPurchase[]> {
+    return await db.select().from(productPurchases).where(eq(productPurchases.userId, userId)).orderBy(desc(productPurchases.purchasedAt));
+  }
+
+  async hasUserPurchasedProduct(userId: string, productId: string): Promise<boolean> {
+    const [purchase] = await db.select().from(productPurchases).where(and(eq(productPurchases.userId, userId), eq(productPurchases.productId, productId), eq(productPurchases.status, 'completed')));
+    return !!purchase;
+  }
+
+  async getProductPurchaseByStripeSession(sessionId: string): Promise<ProductPurchase | undefined> {
+    const [purchase] = await db.select().from(productPurchases).where(eq(productPurchases.stripeSessionId, sessionId));
+    return purchase;
+  }
+
+  // Product downloads methods
+  async createProductDownload(data: InsertProductDownload): Promise<ProductDownload> {
+    const [download] = await db.insert(productDownloads).values(data).returning();
+    return download;
+  }
+
+  async getProductDownload(downloadId: string): Promise<ProductDownload | undefined> {
+    const [download] = await db.select().from(productDownloads).where(eq(productDownloads.downloadId, downloadId));
+    return download;
+  }
+
+  async getUserProductDownloads(userId: string): Promise<ProductDownload[]> {
+    return await db.select().from(productDownloads).where(eq(productDownloads.userId, userId)).orderBy(desc(productDownloads.downloadedAt));
+  }
+
+  async getProductDownloadsForPurchase(purchaseId: string): Promise<ProductDownload[]> {
+    return await db.select().from(productDownloads).where(eq(productDownloads.purchaseId, purchaseId)).orderBy(desc(productDownloads.downloadedAt));
   }
 }
 
