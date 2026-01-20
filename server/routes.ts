@@ -38,6 +38,7 @@ import { validateAIReadiness, type AIReadinessResult } from "./aiReadinessServic
 import { validateSEOCard, type SEOCardResult } from "./seoCardService";
 import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSignupNotification } from "./emailService";
 import { runReconnaissance, type ReconResult } from "./reconService";
+import { fetchAINews, formatNewsForAI } from "./aiNewsService";
 
 // AI Vision helper for FDIC badge detection
 async function detectFdicWithVision(url: string): Promise<{ found: boolean; confidence: string; location: string | null }> {
@@ -8566,6 +8567,29 @@ Your primary goal is to help users AND capture their contact information natural
         }
       }
 
+      // Detect if user is asking for news
+      const newsKeywords = ['news', 'latest', 'recent', 'today', 'headlines', 'updates', 'what\'s new', 'whats new', 'happening'];
+      const messageLower = message.toLowerCase();
+      const isNewsRequest = newsKeywords.some(keyword => messageLower.includes(keyword)) && 
+                           (messageLower.includes('ai') || messageLower.includes('artificial intelligence') || 
+                            messageLower.includes('tech') || messageLower.includes('llm') || 
+                            messageLower.includes('gpt') || messageLower.includes('claude'));
+
+      // Fetch news if requested
+      let newsContext = '';
+      if (isNewsRequest) {
+        try {
+          console.log('[AI Chat] News request detected, fetching AI news...');
+          const articles = await fetchAINews(8);
+          if (articles.length > 0) {
+            newsContext = `\n\nREAL-TIME AI NEWS (just fetched):\n${formatNewsForAI(articles)}\n\nIMPORTANT: Present these news articles to the user with their actual links. Format each article nicely with the title, source, date, and clickable URL.`;
+          }
+        } catch (newsError) {
+          console.error('[AI Chat] News fetch error:', newsError);
+          newsContext = '\n\n(Note: Unable to fetch live news at this moment. Provide general AI insights instead.)';
+        }
+      }
+
       const openai = new OpenAI({
         apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
         baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
@@ -8591,6 +8615,7 @@ YOUR CAPABILITIES:
 - Discuss AI readiness and MCP compliance for websites
 - Help navigate Trifused services
 - Answer questions about AI training resources and learning paths
+- FETCH REAL-TIME AI NEWS when users ask about latest news, updates, or what's happening in AI
 ${userContext.isAdmin ? `
 ADMIN CAPABILITIES (because you're talking to an admin):
 - You can discuss internal metrics and analytics
@@ -8602,8 +8627,9 @@ PERSONALITY:
 - Concise but thorough
 - Use examples when helpful
 - Acknowledge the user by name when appropriate
+- When sharing news, include clickable links
 
-Always respond helpfully and stay focused on AI, technology, and Trifused's services.`;
+Always respond helpfully and stay focused on AI, technology, and Trifused's services.${newsContext}`;
 
       const messages: any[] = [
         { role: 'system', content: systemPrompt },
