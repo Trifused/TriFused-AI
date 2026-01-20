@@ -8518,5 +8518,121 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  // ============================================
+  // AI Chat Endpoint (Ellen - AI Page Agent)
+  // ============================================
+  
+  const aiChatSchema = z.object({
+    message: z.string().min(1).max(2000),
+    conversationHistory: z.array(z.object({
+      role: z.enum(['user', 'assistant']),
+      content: z.string(),
+    })).optional().default([]),
+  });
+
+  app.post("/api/ai/chat", async (req: any, res: Response) => {
+    try {
+      const validation = aiChatSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request", details: validation.error.errors });
+      }
+
+      const { message, conversationHistory } = validation.data;
+      
+      // Default guest context - no sensitive data exposed
+      let userContext = {
+        isAuthenticated: false,
+        isAdmin: false,
+        name: 'Guest',
+        role: 'guest' as string,
+      };
+
+      // Only populate user context if there's a valid authenticated session
+      // This check ensures we don't expose user data without proper auth
+      if (req.isAuthenticated && req.isAuthenticated() && req.user?.claims?.sub) {
+        try {
+          const user = await storage.getUser(req.user.claims.sub);
+          if (user && user.status === 'active') {
+            userContext = {
+              isAuthenticated: true,
+              isAdmin: user.role === 'superuser',
+              name: user.firstName || 'User',
+              role: user.role || 'guest',
+            };
+          }
+        } catch (authError) {
+          console.error('[AI Chat] Auth check error:', authError);
+          // Fall back to guest context on auth errors
+        }
+      }
+
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const systemPrompt = `You are Ellen, the AI assistant for Trifused's AI resource page. You help users understand AI systems, vibe coding practices, training resources, and how to make their websites AI-ready.
+
+CURRENT USER CONTEXT:
+- Authenticated: ${userContext.isAuthenticated ? 'Yes' : 'No'}
+- Name: ${userContext.name}
+- Role: ${userContext.role}
+- Admin Access: ${userContext.isAdmin ? 'Yes' : 'No'}
+
+ABOUT TRIFUSED:
+- Trifused is an AI-native technology services company
+- We offer website grading, SEO analysis, security scanning, and AI readiness assessments
+- Vibe2A (vibe2a.com) provides free website report cards with AI readiness scoring
+- We help businesses prepare their websites for AI agents and LLM interactions
+
+YOUR CAPABILITIES:
+- Explain AI concepts (LLMs, GPT, Claude, Gemini, etc.)
+- Guide users on vibe coding principles and practices
+- Discuss AI readiness and MCP compliance for websites
+- Help navigate Trifused services
+- Answer questions about AI training resources and learning paths
+${userContext.isAdmin ? `
+ADMIN CAPABILITIES (because you're talking to an admin):
+- You can discuss internal metrics and analytics
+- You can provide more detailed technical information
+- You can help with administrative tasks and configurations` : ''}
+
+PERSONALITY:
+- Friendly, knowledgeable, and helpful
+- Concise but thorough
+- Use examples when helpful
+- Acknowledge the user by name when appropriate
+
+Always respond helpfully and stay focused on AI, technology, and Trifused's services.`;
+
+      const messages: any[] = [
+        { role: 'system', content: systemPrompt },
+        ...conversationHistory.slice(-10),
+        { role: 'user', content: message },
+      ];
+
+      const response = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages,
+        max_tokens: 1000,
+        temperature: 0.7,
+      });
+
+      const assistantMessage = response.choices[0]?.message?.content || "I'm sorry, I couldn't generate a response. Please try again.";
+
+      res.json({
+        message: assistantMessage,
+        userContext: {
+          name: userContext.name,
+          isAuthenticated: userContext.isAuthenticated,
+          isAdmin: userContext.isAdmin,
+        },
+      });
+    } catch (error: any) {
+      console.error('[AI Chat] Error:', error);
+      res.status(500).json({ error: "Failed to process chat message" });
+    }
+  });
+
   return httpServer;
 }

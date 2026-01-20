@@ -1,4 +1,5 @@
 import { DocsLayout, DocsSection } from "@/components/layout/docs-layout";
+import AIChatWidget from "@/components/AIChatWidget";
 import { 
   Brain, 
   Code, 
@@ -19,7 +20,8 @@ import {
   Building2,
   TrendingUp,
   Server,
-  Cpu
+  Cpu,
+  MessageCircle
 } from "lucide-react";
 
 interface AISystem {
@@ -320,6 +322,18 @@ export default function AI() {
             If you want AI explained like an adult conversation—this is for you.
           </p>
         </div>
+      </DocsSection>
+
+      <DocsSection title="Ask Ellen">
+        <div className="mb-4">
+          <div className="flex items-center gap-2 mb-2">
+            <MessageCircle className="w-5 h-5 text-primary" />
+            <p className="text-muted-foreground">
+              Have questions about AI, vibe coding, or our services? Ellen is here to help.
+            </p>
+          </div>
+        </div>
+        <AIChatWidget />
       </DocsSection>
 
       <DocsSection title="What's Coming">
