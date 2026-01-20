@@ -1028,3 +1028,127 @@ export const insertMcpInteractionSchema = createInsertSchema(mcpInteractions).om
 
 export type InsertMcpInteraction = z.infer<typeof insertMcpInteractionSchema>;
 export type McpInteraction = typeof mcpInteractions.$inferSelect;
+
+// ============================================
+// Digital Products Library
+// ============================================
+
+// Digital products - the product catalog (AI guides, training manuals, PDFs)
+export const digitalProductStatuses = ["active", "draft", "archived"] as const;
+export type DigitalProductStatus = typeof digitalProductStatuses[number];
+
+export const digitalProductTypes = ["guide", "manual", "ebook", "template", "bundle"] as const;
+export type DigitalProductType = typeof digitalProductTypes[number];
+
+export const digitalProducts = pgTable("digital_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  slug: varchar("slug").notNull().unique(),
+  description: text("description"),
+  shortDescription: varchar("short_description"),
+  productType: varchar("product_type").default("guide").notNull(),
+  coverImageUrl: varchar("cover_image_url"),
+  priceUsd: integer("price_usd").notNull(), // Price in cents
+  stripePriceId: varchar("stripe_price_id"),
+  stripeProductId: varchar("stripe_product_id"),
+  status: varchar("status").default("draft").notNull(),
+  isFeatured: integer("is_featured").default(0).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_digital_products_slug").on(table.slug),
+  index("idx_digital_products_status").on(table.status),
+]);
+
+export const insertDigitalProductSchema = createInsertSchema(digitalProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDigitalProduct = z.infer<typeof insertDigitalProductSchema>;
+export type DigitalProduct = typeof digitalProducts.$inferSelect;
+
+// Product versions - version history with semantic versioning
+export const productVersions = pgTable("product_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull(),
+  versionNumber: varchar("version_number").notNull(), // e.g., "1.0", "1.1", "2.0"
+  versionHash: varchar("version_hash"), // SHA256 of content for integrity
+  releaseNotes: text("release_notes"),
+  pdfStoragePath: varchar("pdf_storage_path"), // Path in object storage
+  pageCount: integer("page_count"),
+  fileSizeBytes: integer("file_size_bytes"),
+  isLatest: integer("is_latest").default(0).notNull(),
+  publishedAt: timestamp("published_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_product_versions_product").on(table.productId),
+  index("idx_product_versions_latest").on(table.productId, table.isLatest),
+]);
+
+export const insertProductVersionSchema = createInsertSchema(productVersions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertProductVersion = z.infer<typeof insertProductVersionSchema>;
+export type ProductVersion = typeof productVersions.$inferSelect;
+
+// Product purchases - links users to purchased products (lifetime access)
+export const productPurchaseStatuses = ["completed", "refunded", "disputed"] as const;
+export type ProductPurchaseStatus = typeof productPurchaseStatuses[number];
+
+export const productPurchases = pgTable("product_purchases", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  productId: varchar("product_id").notNull(),
+  stripeSessionId: varchar("stripe_session_id"),
+  stripePaymentIntentId: varchar("stripe_payment_intent_id"),
+  pricePaidUsd: integer("price_paid_usd").notNull(), // Price in cents at time of purchase
+  status: varchar("status").default("completed").notNull(),
+  purchasedAt: timestamp("purchased_at").defaultNow().notNull(),
+  refundedAt: timestamp("refunded_at"),
+  metadata: jsonb("metadata"),
+}, (table) => [
+  index("idx_product_purchases_user").on(table.userId),
+  index("idx_product_purchases_product").on(table.productId),
+  index("idx_product_purchases_user_product").on(table.userId, table.productId),
+]);
+
+export const insertProductPurchaseSchema = createInsertSchema(productPurchases).omit({
+  id: true,
+  purchasedAt: true,
+  refundedAt: true,
+});
+
+export type InsertProductPurchase = z.infer<typeof insertProductPurchaseSchema>;
+export type ProductPurchase = typeof productPurchases.$inferSelect;
+
+// Product downloads - tracks every download with fingerprint metadata
+export const productDownloads = pgTable("product_downloads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  purchaseId: varchar("purchase_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  productId: varchar("product_id").notNull(),
+  versionId: varchar("version_id").notNull(),
+  downloadId: varchar("download_id").notNull().unique(), // UUID embedded in PDF
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  fingerprintMetadata: jsonb("fingerprint_metadata"), // All embedded metadata
+  downloadedAt: timestamp("downloaded_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_product_downloads_user").on(table.userId),
+  index("idx_product_downloads_purchase").on(table.purchaseId),
+  index("idx_product_downloads_download_id").on(table.downloadId),
+]);
+
+export const insertProductDownloadSchema = createInsertSchema(productDownloads).omit({
+  id: true,
+  downloadedAt: true,
+});
+
+export type InsertProductDownload = z.infer<typeof insertProductDownloadSchema>;
+export type ProductDownload = typeof productDownloads.$inferSelect;
