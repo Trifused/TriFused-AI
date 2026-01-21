@@ -98,35 +98,36 @@ export function WhatsNewModal({ forceShow = false, onClose }: WhatsNewModalProps
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleClose(); }}>
-      <DialogContent className="max-w-lg bg-slate-900/95 backdrop-blur-xl border-primary/20 p-0 overflow-hidden">
-        <div className="relative">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-purple-500/10" />
+      <DialogContent className="max-w-lg w-[95vw] sm:w-full bg-slate-900/95 backdrop-blur-xl border-primary/20 p-0 overflow-hidden max-h-[85vh] sm:max-h-[90vh]">
+        <div className="relative flex flex-col max-h-[85vh] sm:max-h-[90vh]">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-purple-500/10 pointer-events-none" />
           
-          <DialogHeader className="relative p-6 pb-4">
-            <div className="flex items-center gap-3">
+          <DialogHeader className="relative p-4 sm:p-6 pb-3 sm:pb-4 shrink-0">
+            <div className="flex items-center gap-3 pr-12">
               <motion.div 
                 initial={{ scale: 0, rotate: -180 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: "spring", duration: 0.6 }}
-                className="p-3 rounded-xl bg-primary/20 border border-primary/30"
+                className="p-2 sm:p-3 rounded-xl bg-primary/20 border border-primary/30"
               >
-                <Sparkles className="w-6 h-6 text-primary" />
+                <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
               </motion.div>
               <div>
-                <DialogTitle className="text-2xl font-bold text-white">What's New</DialogTitle>
-                <DialogDescription className="text-sm text-muted-foreground mt-1">Recent updates to TriFused</DialogDescription>
+                <DialogTitle className="text-xl sm:text-2xl font-bold text-white">What's New</DialogTitle>
+                <DialogDescription className="text-xs sm:text-sm text-muted-foreground mt-1">Recent updates to TriFused</DialogDescription>
               </div>
             </div>
             <button
               onClick={handleClose}
-              className="absolute right-4 top-4 p-2 rounded-lg hover:bg-white/10 transition-colors"
+              className="absolute right-3 top-3 sm:right-4 sm:top-4 p-3 rounded-lg hover:bg-white/10 transition-colors touch-manipulation"
               data-testid="btn-close-whats-new"
+              aria-label="Close"
             >
-              <X className="w-5 h-5 text-muted-foreground" />
+              <X className="w-6 h-6 text-muted-foreground" />
             </button>
           </DialogHeader>
 
-          <ScrollArea className="max-h-[400px] px-6">
+          <ScrollArea className="flex-1 min-h-0 max-h-[50vh] sm:max-h-[400px] px-4 sm:px-6">
             <div className="space-y-4 pb-4">
               {recentChanges.map((entry, index) => {
                 const config = typeConfig[entry.type];
@@ -172,11 +173,11 @@ export function WhatsNewModal({ forceShow = false, onClose }: WhatsNewModalProps
             </div>
           </ScrollArea>
 
-          <div className="relative p-6 pt-4 border-t border-white/5 flex items-center justify-between gap-4">
+          <div className="relative p-4 sm:p-6 pt-3 sm:pt-4 border-t border-white/5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 shrink-0">
             <Button
               variant="ghost"
               onClick={handleViewChangelog}
-              className="text-muted-foreground hover:text-white"
+              className="text-muted-foreground hover:text-white text-sm"
               data-testid="btn-view-changelog"
             >
               <ExternalLink className="w-4 h-4 mr-2" />
@@ -184,7 +185,7 @@ export function WhatsNewModal({ forceShow = false, onClose }: WhatsNewModalProps
             </Button>
             <Button
               onClick={handleClose}
-              className="bg-primary hover:bg-primary/90"
+              className="bg-primary hover:bg-primary/90 py-3 sm:py-2 text-base sm:text-sm touch-manipulation"
               data-testid="btn-got-it"
             >
               Got it!
