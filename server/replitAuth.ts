@@ -283,7 +283,6 @@ export async function setupAuth(app: Express) {
                         lastShareToken: grade.shareToken,
                         lastScore: grade.overallScore,
                         scanCount: (existingWebsite.scanCount || 0) + 1,
-                        updatedAt: new Date(),
                       })
                       .where(eq(userWebsites.id, websiteId));
                     console.log(`[Auth] Updated existing website ${websiteId} with new scan`);
@@ -301,9 +300,6 @@ export async function setupAuth(app: Express) {
                     await db.insert(userWebsiteScans).values({
                       userWebsiteId: websiteId,
                       gradeId: grade.id,
-                      shareToken: grade.shareToken,
-                      overallScore: grade.overallScore,
-                      scannedAt: grade.createdAt,
                     });
                     console.log(`[Auth] Linked scan ${grade.id} to website ${websiteId}`);
                   }
