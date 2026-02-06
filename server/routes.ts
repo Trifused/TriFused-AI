@@ -1,5 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import path from "path";
 import { storage } from "./storage";
 import { insertContactSubmissionSchema, insertDiagnosticScanSchema, insertEmailSubscriberSchema, insertServiceLeadSchema, userRoles, UserRole, InsertBlogPost, insertFileTransferSchema, insertChatLeadSchema, userWebsites, userWebsiteScans } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth";
@@ -9439,6 +9440,25 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
       console.error('[Admin Library] Purchases error:', error);
       res.status(500).json({ error: "Failed to fetch purchases" });
     }
+  });
+
+  app.get('/testseo-f', (_req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public/testseo/f.html'));
+  });
+  app.get('/testseo-e', (_req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public/testseo/e.html'));
+  });
+  app.get('/testseo-d', (_req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public/testseo/d.html'));
+  });
+  app.get('/testseo-c', (_req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public/testseo/c.html'));
+  });
+  app.get('/testseo-b', (_req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public/testseo/b.html'));
+  });
+  app.get('/testseo-a', (_req, res) => {
+    res.sendFile(path.join(process.cwd(), 'public/testseo/a.html'));
   });
 
   return httpServer;
