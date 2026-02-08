@@ -236,6 +236,16 @@ export class ObjectStorageService {
     await file.delete();
   }
 
+  async saveBuffer(objectPath: string, buffer: Buffer, contentType: string = 'application/octet-stream'): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const fullPath = `${privateObjectDir}/${objectPath}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    await file.save(buffer, { contentType });
+    return fullPath;
+  }
+
   async getDownloadURL(objectPath: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     const fullPath = `${privateObjectDir}/${objectPath}`;

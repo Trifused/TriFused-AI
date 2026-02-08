@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
   workers: 1,
@@ -11,6 +11,7 @@ export default defineConfig({
     baseURL: "http://localhost:5000",
     trace: "on-first-retry",
     headless: true,
+    screenshot: "on",
   },
   projects: [
     {

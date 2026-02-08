@@ -9525,5 +9525,57 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
     res.sendFile(path.join(process.cwd(), 'public/testseo/a.html'));
   });
 
+  app.post('/api/test-results/upload', generalApiRateLimit, async (req: Request, res: Response) => {
+    try {
+      const uploadToken = req.headers['x-test-upload-token'] as string;
+      const expectedToken = process.env.TEST_UPLOAD_TOKEN;
+      if (!expectedToken || uploadToken !== expectedToken) {
+        return res.status(401).json({ error: 'Unauthorized: invalid or missing upload token' });
+      }
+
+      const { filename, data, contentType } = req.body;
+      if (!filename || !data) {
+        return res.status(400).json({ error: 'Missing filename or data' });
+      }
+
+      const sanitizedFilename = String(filename)
+        .replace(/\.\./g, '')
+        .replace(/[\/\\]/g, '')
+        .replace(/[^a-zA-Z0-9._-]/g, '_')
+        .slice(0, 200);
+      if (!sanitizedFilename) {
+        return res.status(400).json({ error: 'Invalid filename' });
+      }
+
+      const allowedTypes = ['application/json', 'image/png', 'image/jpeg', 'text/plain', 'application/octet-stream'];
+      const safeContentType = allowedTypes.includes(contentType) ? contentType : 'application/octet-stream';
+
+      const MAX_SIZE = 5 * 1024 * 1024;
+      const buffer = Buffer.from(data, 'base64');
+      if (buffer.length > MAX_SIZE) {
+        return res.status(413).json({ error: 'File too large (max 5MB)' });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      const objectPath = `test-results/${sanitizedFilename}`;
+      const fullPath = await objectStorageService.saveBuffer(objectPath, buffer, safeContentType);
+      res.json({ success: true, path: fullPath, objectPath });
+    } catch (error) {
+      console.error('Test results upload error:', error);
+      res.status(500).json({ error: 'Failed to upload test results' });
+    }
+  });
+
+  app.get('/api/test-results', isAuthenticated, isSuperuser, async (_req: Request, res: Response) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const files = await objectStorageService.listObjects('test-results/');
+      res.json({ files });
+    } catch (error) {
+      console.error('List test results error:', error);
+      res.status(500).json({ error: 'Failed to list test results' });
+    }
+  });
+
   return httpServer;
 }

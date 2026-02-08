@@ -1,13 +1,146 @@
 import { test, expect } from "@playwright/test";
+import * as fs from "fs";
+import * as path from "path";
 
 const BASE_URL = process.env.REPLIT_DEV_DOMAIN
   ? `https://${process.env.REPLIT_DEV_DOMAIN}`
   : "http://localhost:5000";
 
+const TEST_EMAIL = `playwright-${Date.now()}@test.trifused.com`;
+let trialApiKey = "";
+const testResults: Array<{ name: string; status: string; duration: number; score?: number; grade?: string }> = [];
+
+async function uploadToObjectStorage(request: any, filename: string, data: Buffer, contentType: string) {
+  try {
+    const uploadToken = process.env.TEST_UPLOAD_TOKEN || '';
+    const res = await request.post("/api/test-results/upload", {
+      headers: {
+        'x-test-upload-token': uploadToken,
+      },
+      data: {
+        filename,
+        data: data.toString("base64"),
+        contentType,
+      },
+    });
+    return res.status() === 200;
+  } catch {
+    return false;
+  }
+}
+
+test.describe.serial("Authenticated API Tests", () => {
+  test("creates a trial API key for test user", async ({ request }) => {
+    const startTime = Date.now();
+    const response = await request.post("/api/keys/trial", {
+      data: { email: TEST_EMAIL },
+    });
+
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body.success).toBe(true);
+    expect(body.apiKey).toBeTruthy();
+    trialApiKey = body.apiKey;
+
+    testResults.push({
+      name: "create_trial_key",
+      status: "passed",
+      duration: Date.now() - startTime,
+    });
+  });
+
+  test("authenticated: scores example.com with API key", async ({ request }) => {
+    const startTime = Date.now();
+    expect(trialApiKey).toBeTruthy();
+
+    const response = await request.get(`/api/v1/score?url=https://example.com`, {
+      headers: { "x-api-key": trialApiKey },
+    });
+
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body.overallScore).toBeDefined();
+    expect(typeof body.overallScore).toBe("number");
+    expect(body.grade).toBeTruthy();
+
+    testResults.push({
+      name: "score_example_com",
+      status: "passed",
+      duration: Date.now() - startTime,
+      score: body.overallScore,
+      grade: body.grade,
+    });
+  });
+
+  test("authenticated: grades test SEO pages with API key", async ({ request }) => {
+    const startTime = Date.now();
+    expect(trialApiKey).toBeTruthy();
+
+    const pages = ["testseo-f", "testseo-e", "testseo-d", "testseo-c", "testseo-b", "testseo-a"];
+    const scores: number[] = [];
+
+    for (const pagePath of pages) {
+      const fullUrl = `${BASE_URL}/${pagePath}`;
+      const response = await request.post("/api/grade", {
+        data: { url: fullUrl },
+        headers: { "x-api-key": trialApiKey },
+      });
+
+      expect([200, 429]).toContain(response.status());
+      if (response.status() === 200) {
+        const body = await response.json();
+        expect(body.overallScore).toBeDefined();
+        scores.push(body.overallScore);
+
+        testResults.push({
+          name: `grade_${pagePath}`,
+          status: "passed",
+          duration: 0,
+          score: body.overallScore,
+          grade: body.seoScore >= 90 ? "A" : body.seoScore >= 80 ? "B" : body.seoScore >= 70 ? "C" : body.seoScore >= 60 ? "D" : "F",
+        });
+      }
+    }
+
+    expect(scores.length).toBeGreaterThan(0);
+    testResults.push({
+      name: "grade_seo_pages_all",
+      status: "passed",
+      duration: Date.now() - startTime,
+    });
+  });
+
+  test("authenticated: multiple rapid calls tracked", async ({ request }) => {
+    const startTime = Date.now();
+    expect(trialApiKey).toBeTruthy();
+
+    const promises = Array.from({ length: 3 }, () =>
+      request.get(`/api/v1/score?url=https://example.com`, {
+        headers: { "x-api-key": trialApiKey },
+      })
+    );
+    const responses = await Promise.all(promises);
+    for (const response of responses) {
+      expect([200, 429]).toContain(response.status());
+    }
+
+    testResults.push({
+      name: "rapid_authenticated_calls",
+      status: "passed",
+      duration: Date.now() - startTime,
+    });
+  });
+});
+
 test.describe("API Portal Page (unauthenticated)", () => {
-  test("redirects unauthenticated users away from API portal", async ({ page }) => {
+  test("redirects unauthenticated users away from API portal", async ({ page, request }) => {
+    const startTime = Date.now();
     await page.goto("/portal/api");
     await page.waitForTimeout(3000);
+
+    const screenshot = await page.screenshot();
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    await uploadToObjectStorage(request, `portal-redirect-${timestamp}.png`, screenshot, "image/png");
 
     const url = page.url();
     const isRedirected = url.includes("/portal") && !url.includes("/api");
@@ -15,10 +148,16 @@ test.describe("API Portal Page (unauthenticated)", () => {
     const staysOnApiPage = url.includes("/portal/api");
 
     expect(isRedirected || isOnAuthPage || staysOnApiPage).toBe(true);
+
+    testResults.push({
+      name: "portal_redirect",
+      status: "passed",
+      duration: Date.now() - startTime,
+    });
   });
 });
 
-test.describe("API v1 Score Endpoint", () => {
+test.describe("API v1 Score Endpoint (anonymous)", () => {
   test("returns error when no URL parameter is provided", async ({ request }) => {
     const response = await request.get("/api/v1/score");
     expect(response.status()).toBe(400);
@@ -36,7 +175,7 @@ test.describe("API v1 Score Endpoint", () => {
   });
 });
 
-test.describe("Grade Test SEO Pages via API", () => {
+test.describe("Grade Test SEO Pages via API (anonymous)", () => {
   const testPages = [
     { grade: "F", path: "/testseo-f", minScore: 0, maxScore: 100 },
     { grade: "E", path: "/testseo-e", minScore: 0, maxScore: 100 },
@@ -108,7 +247,7 @@ test.describe("API Grade Endpoint", () => {
 test.describe("API Key Trial Endpoint", () => {
   test("trial key endpoint exists and responds", async ({ request }) => {
     const response = await request.post("/api/keys/trial", {
-      data: { email: "playwright-test@example.com" },
+      data: { email: "playwright-existing@example.com" },
     });
     expect([200, 201, 400, 409, 429]).toContain(response.status());
   });
@@ -143,5 +282,27 @@ test.describe("Dashboard API Navigation", () => {
   test("API portal route exists and responds", async ({ request }) => {
     const response = await request.get("/portal/api");
     expect([200, 301, 302, 304]).toContain(response.status());
+  });
+});
+
+test.describe("Upload Test Summary", () => {
+  test("uploads test results summary to object storage", async ({ request }) => {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const summary = {
+      runAt: new Date().toISOString(),
+      testEmail: TEST_EMAIL,
+      totalTests: testResults.length,
+      results: testResults,
+    };
+
+    const summaryBuffer = Buffer.from(JSON.stringify(summary, null, 2));
+    const uploaded = await uploadToObjectStorage(
+      request,
+      `summary-${timestamp}.json`,
+      summaryBuffer,
+      "application/json"
+    );
+
+    expect(uploaded).toBe(true);
   });
 });
