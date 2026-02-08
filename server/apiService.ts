@@ -297,13 +297,38 @@ class ApiService {
       FROM api_usage_logs
       WHERE called_at >= ${startDate}
       GROUP BY DATE(called_at)
-      ORDER BY date DESC
+      ORDER BY date ASC
+    `);
+
+    const byUser = await db.execute(sql`
+      SELECT 
+        COALESCE(u.username, u.email, 'user-' || LEFT(l.user_id::text, 8)) as label,
+        l.user_id,
+        COUNT(*) as calls
+      FROM api_usage_logs l
+      LEFT JOIN users u ON u.id::text = l.user_id
+      WHERE l.called_at >= ${startDate} AND l.user_id IS NOT NULL
+      GROUP BY l.user_id, u.username, u.email
+      ORDER BY calls DESC
+      LIMIT 10
+    `);
+
+    const byHour = await db.execute(sql`
+      SELECT 
+        EXTRACT(HOUR FROM called_at) as hour,
+        COUNT(*) as calls
+      FROM api_usage_logs
+      WHERE called_at >= ${startDate}
+      GROUP BY EXTRACT(HOUR FROM called_at)
+      ORDER BY hour ASC
     `);
 
     return {
       summary: summary.rows[0] || {},
       byEndpoint: byEndpoint.rows,
       byDay: byDay.rows,
+      byUser: byUser.rows,
+      byHour: byHour.rows,
     };
   }
 

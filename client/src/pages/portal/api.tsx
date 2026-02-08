@@ -52,6 +52,21 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
 
 interface ApiKey {
   id: string;
@@ -1048,6 +1063,22 @@ function AdminKeysTab() {
   );
 }
 
+const PIE_COLORS = ['#06b6d4', '#22c55e', '#f97316', '#a855f7', '#ef4444', '#eab308', '#ec4899', '#14b8a6', '#6366f1', '#64748b'];
+
+const ChartTooltipContent = ({ active, payload, label }: any) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-card border rounded-lg p-2 shadow-lg text-xs">
+      <p className="font-semibold mb-1">{label}</p>
+      {payload.map((p: any, i: number) => (
+        <p key={i} style={{ color: p.color }}>
+          {p.name}: {parseInt(p.value).toLocaleString()}
+        </p>
+      ))}
+    </div>
+  );
+};
+
 function AdminUsageTab() {
   const queryClient = useQueryClient();
 
@@ -1064,6 +1095,24 @@ function AdminUsageTab() {
   const stats = usageData?.stats || {};
   const summary = stats.summary || {};
   const byEndpoint = stats.byEndpoint || [];
+  const byDay = (stats.byDay || []).map((d: any) => ({
+    date: d.date ? format(new Date(d.date), "MMM d") : '',
+    total: parseInt(d.calls || '0'),
+    authenticated: parseInt(d.authenticated || '0'),
+    anonymous: parseInt(d.anonymous || '0'),
+  }));
+  const byUser = (stats.byUser || []).map((u: any) => ({
+    name: u.label || 'Unknown',
+    value: parseInt(u.calls || '0'),
+  }));
+  const anonymousCount = parseInt(summary.anonymous_calls || '0');
+  const pieData = anonymousCount > 0
+    ? [...byUser, { name: 'Anonymous', value: anonymousCount }]
+    : byUser;
+  const byHour = (stats.byHour || []).map((h: any) => ({
+    hour: `${String(parseInt(h.hour)).padStart(2, '0')}:00`,
+    calls: parseInt(h.calls || '0'),
+  }));
 
   return (
     <TabsContent value="admin-usage" className="space-y-4" data-testid="tab-admin-usage">
@@ -1122,6 +1171,80 @@ function AdminUsageTab() {
         </div>
       </div>
 
+      {byDay.length > 0 && (
+        <div className="bg-card border rounded-lg p-4" data-testid="chart-calls-over-time">
+          <h3 className="text-sm font-semibold mb-3">API Calls Over Time</h3>
+          <ResponsiveContainer width="100%" height={250}>
+            <AreaChart data={byDay} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+              <defs>
+                <linearGradient id="gradAuth" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#22c55e" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="gradAnon" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
+              <XAxis dataKey="date" stroke="#888" fontSize={11} />
+              <YAxis stroke="#888" fontSize={11} allowDecimals={false} />
+              <Tooltip content={<ChartTooltipContent />} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Area type="monotone" dataKey="authenticated" name="Authenticated" stroke="#22c55e" fill="url(#gradAuth)" strokeWidth={2} />
+              <Area type="monotone" dataKey="anonymous" name="Anonymous" stroke="#f97316" fill="url(#gradAnon)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {pieData.length > 0 && (
+          <div className="bg-card border rounded-lg p-4" data-testid="chart-calls-by-user">
+            <h3 className="text-sm font-semibold mb-3">Calls by User</h3>
+            <ResponsiveContainer width="100%" height={250}>
+              <PieChart>
+                <Pie
+                  data={pieData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={50}
+                  outerRadius={90}
+                  paddingAngle={2}
+                  dataKey="value"
+                  nameKey="name"
+                  label={({ name, percent }: any) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                  labelLine={false}
+                >
+                  {pieData.map((_: any, i: number) => (
+                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }}
+                  formatter={(value: any) => [parseInt(value).toLocaleString() + ' calls', '']}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {byHour.length > 0 && (
+          <div className="bg-card border rounded-lg p-4" data-testid="chart-hourly-activity">
+            <h3 className="text-sm font-semibold mb-3">Hourly Activity (UTC)</h3>
+            <ResponsiveContainer width="100%" height={250}>
+              <BarChart data={byHour} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
+                <XAxis dataKey="hour" stroke="#888" fontSize={10} interval={2} />
+                <YAxis stroke="#888" fontSize={11} allowDecimals={false} />
+                <Tooltip content={<ChartTooltipContent />} />
+                <Bar dataKey="calls" name="Calls" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
       {byEndpoint.length > 0 && (
         <div className="bg-card border rounded-lg p-4">
           <h3 className="text-sm font-semibold mb-3">Calls by Endpoint</h3>
@@ -1162,7 +1285,7 @@ function AdminUsageTab() {
       ) : (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold">Recent Calls</h3>
-          <div className="bg-card border rounded-lg divide-y divide-border">
+          <div className="bg-card border rounded-lg divide-y divide-border max-h-[400px] overflow-y-auto">
             {logs.map((log: any) => (
               <div key={log.id} className="p-3 flex items-center justify-between" data-testid={`row-usage-${log.id}`}>
                 <div className="flex items-center gap-3">
