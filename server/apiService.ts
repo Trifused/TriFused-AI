@@ -302,13 +302,13 @@ class ApiService {
 
     const byUser = await db.execute(sql`
       SELECT 
-        COALESCE(u.username, u.email, 'user-' || LEFT(l.user_id::text, 8)) as label,
+        COALESCE(u.first_name || ' ' || u.last_name, u.email, 'user-' || LEFT(l.user_id::text, 8)) as label,
         l.user_id,
         COUNT(*) as calls
       FROM api_usage_logs l
       LEFT JOIN users u ON u.id::text = l.user_id
       WHERE l.called_at >= ${startDate} AND l.user_id IS NOT NULL
-      GROUP BY l.user_id, u.username, u.email
+      GROUP BY l.user_id, u.first_name, u.last_name, u.email
       ORDER BY calls DESC
       LIMIT 10
     `);
