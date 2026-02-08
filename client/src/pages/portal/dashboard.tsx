@@ -1571,7 +1571,7 @@ ${passes.map((f: any) => `- ${f.issue}`).join('\n')}`;
                     <ResponsiveContainer width="100%" height={200}>
                       <BarChart
                         data={productionAnalytics.durationDistribution.map(item => ({
-                          bucket: item.bucket.replace('< ', '<'),
+                          bucket: (item.bucket || item.duration_bucket || '').replace('< ', '<'),
                           count: parseInt(item.count)
                         }))}
                         margin={{ top: 5, right: 10, left: 0, bottom: 5 }}

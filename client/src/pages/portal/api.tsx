@@ -95,7 +95,7 @@ export default function ApiPortal() {
   const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("keys");
+  const [activeTab, setActiveTab] = useState("usage");
   const [newKeyName, setNewKeyName] = useState("");
   const [showNewKey, setShowNewKey] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -425,10 +425,16 @@ export default function ApiPortal() {
                 Test API
               </TabsTrigger>
               {user?.role === "superuser" && (
-                <TabsTrigger value="admin" className="data-[state=active]:bg-background">
-                  <Shield className="w-4 h-4 mr-2" />
-                  All Keys
-                </TabsTrigger>
+                <>
+                  <TabsTrigger value="admin" className="data-[state=active]:bg-background">
+                    <Shield className="w-4 h-4 mr-2" />
+                    All Keys
+                  </TabsTrigger>
+                  <TabsTrigger value="admin-usage" className="data-[state=active]:bg-background">
+                    <BarChart3 className="w-4 h-4 mr-2" />
+                    All API Calls
+                  </TabsTrigger>
+                </>
               )}
             </TabsList>
 
@@ -924,7 +930,10 @@ export default function ApiPortal() {
 
             {/* Admin Tab - All Keys (Superuser Only) */}
             {user?.role === "superuser" && (
-              <AdminKeysTab />
+              <>
+                <AdminKeysTab />
+                <AdminUsageTab />
+              </>
             )}
           </Tabs>
         </motion.div>
@@ -1033,6 +1042,160 @@ function AdminKeysTab() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+    </TabsContent>
+  );
+}
+
+function AdminUsageTab() {
+  const queryClient = useQueryClient();
+
+  const { data: usageData, isLoading } = useQuery({
+    queryKey: ["/api/admin/api-usage"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/api-usage?limit=100", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch admin usage");
+      return res.json();
+    },
+  });
+
+  const logs = usageData?.logs || [];
+  const stats = usageData?.stats || {};
+  const summary = stats.summary || {};
+  const byEndpoint = stats.byEndpoint || [];
+
+  return (
+    <TabsContent value="admin-usage" className="space-y-4" data-testid="tab-admin-usage">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-lg font-semibold">All API Calls</h2>
+          <p className="text-sm text-muted-foreground">System-wide API usage (last 30 days)</p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/api-usage"] })}
+          data-testid="button-refresh-admin-usage"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Refresh
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-card border rounded-lg p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <BarChart3 className="w-4 h-4 text-cyan-400" />
+            <span className="text-sm text-muted-foreground">Total Calls</span>
+          </div>
+          <p className="text-2xl font-bold" data-testid="text-admin-total-calls">
+            {parseInt(summary.total_calls || '0').toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-card border rounded-lg p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Key className="w-4 h-4 text-green-400" />
+            <span className="text-sm text-muted-foreground">Authenticated</span>
+          </div>
+          <p className="text-2xl font-bold text-green-400" data-testid="text-admin-auth-calls">
+            {parseInt(summary.authenticated_calls || '0').toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-card border rounded-lg p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Globe className="w-4 h-4 text-orange-400" />
+            <span className="text-sm text-muted-foreground">Anonymous</span>
+          </div>
+          <p className="text-2xl font-bold text-orange-400" data-testid="text-admin-anon-calls">
+            {parseInt(summary.anonymous_calls || '0').toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-card border rounded-lg p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Clock className="w-4 h-4 text-purple-400" />
+            <span className="text-sm text-muted-foreground">Avg Response</span>
+          </div>
+          <p className="text-2xl font-bold" data-testid="text-admin-avg-response">
+            {Math.round(parseFloat(summary.avg_response_time || '0'))}ms
+          </p>
+        </div>
+      </div>
+
+      {byEndpoint.length > 0 && (
+        <div className="bg-card border rounded-lg p-4">
+          <h3 className="text-sm font-semibold mb-3">Calls by Endpoint</h3>
+          <div className="space-y-2">
+            {byEndpoint.map((ep: any, i: number) => (
+              <div key={i} className="flex items-center justify-between text-sm" data-testid={`row-endpoint-${i}`}>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 bg-cyan-500/20 text-cyan-400 text-xs rounded font-mono">
+                    {ep.method}
+                  </span>
+                  <span className="font-mono text-muted-foreground">{ep.endpoint}</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span>{parseInt(ep.calls).toLocaleString()} calls</span>
+                  <span className="text-muted-foreground">{Math.round(parseFloat(ep.avg_response_time || '0'))}ms avg</span>
+                  {parseInt(ep.errors) > 0 && (
+                    <span className="text-red-400">{ep.errors} errors</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-cyan-400" />
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="bg-muted/30 rounded-lg p-8 text-center">
+          <BarChart3 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-muted-foreground">No API calls logged yet</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            API calls will appear here as they are made
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Recent Calls</h3>
+          <div className="bg-card border rounded-lg divide-y divide-border">
+            {logs.map((log: any) => (
+              <div key={log.id} className="p-3 flex items-center justify-between" data-testid={`row-usage-${log.id}`}>
+                <div className="flex items-center gap-3">
+                  <span className={`px-2 py-0.5 text-xs rounded font-mono ${
+                    log.statusCode >= 200 && log.statusCode < 300 ? 'bg-green-500/20 text-green-400' :
+                    log.statusCode >= 400 ? 'bg-red-500/20 text-red-400' :
+                    'bg-yellow-500/20 text-yellow-400'
+                  }`}>
+                    {log.statusCode}
+                  </span>
+                  <span className="px-2 py-0.5 bg-cyan-500/20 text-cyan-400 text-xs rounded font-mono">
+                    {log.method}
+                  </span>
+                  <span className="font-mono text-sm text-muted-foreground">{log.endpoint}</span>
+                  {log.userId ? (
+                    <span className="px-2 py-0.5 bg-green-500/10 text-green-400 text-xs rounded">
+                      User: {log.userId.substring(0, 8)}...
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 bg-orange-500/10 text-orange-400 text-xs rounded">
+                      Anonymous
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                  {log.responseTimeMs && (
+                    <span>{log.responseTimeMs}ms</span>
+                  )}
+                  <span>{format(new Date(log.calledAt), "MMM d, HH:mm:ss")}</span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </TabsContent>

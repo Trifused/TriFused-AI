@@ -224,6 +224,89 @@ class ApiService {
     return { success: true, remaining: remaining - 1 };
   }
 
+  async logApiCall(
+    endpoint: string,
+    method: string,
+    statusCode: number,
+    responseTimeMs: number,
+    userId?: string | null,
+    apiKeyId?: string | null,
+    ipAddress?: string,
+    userAgent?: string,
+    metadata?: Record<string, any> | null
+  ) {
+    try {
+      await db.insert(apiUsageLogs).values({
+        userId: userId || null,
+        apiKeyId: apiKeyId || null,
+        endpoint,
+        method,
+        statusCode,
+        responseTimeMs,
+        ipAddress,
+        userAgent,
+        metadata: metadata || null,
+      });
+    } catch (err) {
+      console.error("Failed to log API call:", err);
+    }
+  }
+
+  async getAllUsageLogs(limit: number = 100, offset: number = 0) {
+    return await db.select().from(apiUsageLogs)
+      .orderBy(desc(apiUsageLogs.calledAt))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  async getAllUsageStats(days: number = 30) {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    const summary = await db.execute(sql`
+      SELECT 
+        COUNT(*) as total_calls,
+        COUNT(CASE WHEN user_id IS NOT NULL THEN 1 END) as authenticated_calls,
+        COUNT(CASE WHEN user_id IS NULL THEN 1 END) as anonymous_calls,
+        COUNT(CASE WHEN status_code >= 200 AND status_code < 300 THEN 1 END) as success_calls,
+        COUNT(CASE WHEN status_code >= 400 THEN 1 END) as error_calls,
+        AVG(response_time_ms) as avg_response_time
+      FROM api_usage_logs
+      WHERE called_at >= ${startDate}
+    `);
+
+    const byEndpoint = await db.execute(sql`
+      SELECT 
+        endpoint,
+        method,
+        COUNT(*) as calls,
+        AVG(response_time_ms) as avg_response_time,
+        COUNT(CASE WHEN status_code >= 400 THEN 1 END) as errors
+      FROM api_usage_logs
+      WHERE called_at >= ${startDate}
+      GROUP BY endpoint, method
+      ORDER BY calls DESC
+    `);
+
+    const byDay = await db.execute(sql`
+      SELECT 
+        DATE(called_at) as date,
+        COUNT(*) as calls,
+        COUNT(CASE WHEN user_id IS NOT NULL THEN 1 END) as authenticated,
+        COUNT(CASE WHEN user_id IS NULL THEN 1 END) as anonymous
+      FROM api_usage_logs
+      WHERE called_at >= ${startDate}
+      GROUP BY DATE(called_at)
+      ORDER BY date DESC
+    `);
+
+    return {
+      summary: summary.rows[0] || {},
+      byEndpoint: byEndpoint.rows,
+      byDay: byDay.rows,
+    };
+  }
+
   async getUsageStats(userId: string, days: number = 30) {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);

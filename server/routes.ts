@@ -3300,13 +3300,23 @@ Your primary goal is to help users AND capture their contact information natural
         // Skip cache if performanceScore is 0 (likely from failed Lighthouse scan)
         // Skip cache if favicon is null (cached before OG extraction feature was added)
         if (cached && cached.performanceScore > 0 && cached.favicon !== null) {
-          // Override AI readiness score based on current request setting
-          // If useAiReadiness is false, don't show AI readiness data from cached result
           const result = {
             ...cached,
             aiReadinessScore: useAiReadiness ? cached.aiReadinessScore : null,
             aiReadinessBreakdown: useAiReadiness ? cached.aiReadinessBreakdown : null,
           };
+          const cacheResponseTime = Date.now() - graderStart;
+          apiService.logApiCall(
+            "/api/grade",
+            "POST",
+            200,
+            cacheResponseTime,
+            (req as any).session?.userId || null,
+            null,
+            req.ip || undefined,
+            req.headers["user-agent"] as string | undefined,
+            { url, score: cached.overallScore, cached: true }
+          );
           return res.json(result);
         }
       }
@@ -5113,7 +5123,7 @@ Your primary goal is to help users AND capture their contact information natural
       const shareAssets = await generateShareAssets(grade.id, baseUrl);
       await storage.updateWebsiteGradeShareInfo(grade.id, shareAssets.shareToken, shareAssets.qrCodeData);
 
-      res.json({ 
+      const gradeResult = { 
         ...grade, 
         shareToken: shareAssets.shareToken, 
         qrCodeData: shareAssets.qrCodeData, 
@@ -5126,9 +5136,37 @@ Your primary goal is to help users AND capture their contact information natural
         techStack: reconResult?.techStack || null,
         breachData: reconResult?.breachData || null,
         whoisData: reconResult?.whoisData || null,
-      });
+      };
+
+      const gradeResponseTime = Date.now() - graderStart;
+      const sessionUserId = (req as any).session?.userId || null;
+      apiService.logApiCall(
+        "/api/grade",
+        "POST",
+        200,
+        gradeResponseTime,
+        sessionUserId,
+        null,
+        req.ip || undefined,
+        req.headers["user-agent"] as string | undefined,
+        { url, score: grade.overallScore, gradeId: grade.id, shareToken: shareAssets.shareToken }
+      );
+
+      res.json(gradeResult);
     } catch (error: any) {
       console.error("Website grader error:", error);
+      const gradeResponseTime = Date.now() - graderStart;
+      apiService.logApiCall(
+        "/api/grade",
+        "POST",
+        error instanceof z.ZodError ? 400 : 500,
+        gradeResponseTime,
+        (req as any).session?.userId || null,
+        null,
+        req.ip || undefined,
+        req.headers["user-agent"] as string | undefined,
+        { url: req.body?.url, error: error.message }
+      );
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: "Invalid URL provided" });
       }
@@ -5296,9 +5334,9 @@ Your primary goal is to help users AND capture their contact information natural
       // Set appropriate status code for CI/CD
       const statusCode = grade.overallScore >= passThreshold ? 200 : 422;
       
-      // Log API usage if authenticated with API key
+      const responseTime = Date.now() - startTime;
+
       if (apiKeyUserId && apiKeyId) {
-        const responseTime = Date.now() - startTime;
         await apiService.consumeApiCall(
           apiKeyUserId,
           apiKeyId,
@@ -5314,6 +5352,18 @@ Your primary goal is to help users AND capture their contact information natural
             url: normalizedUrl,
             score: grade.overallScore,
           }
+        );
+      } else {
+        apiService.logApiCall(
+          "/api/v1/score",
+          "GET",
+          statusCode,
+          responseTime,
+          null,
+          null,
+          req.ip || undefined,
+          req.headers["user-agent"] as string | undefined,
+          { url: normalizedUrl, score: grade.overallScore }
         );
       }
       
@@ -5845,6 +5895,20 @@ Your primary goal is to help users AND capture their contact information natural
     } catch (error) {
       console.error("Admin get all API keys error:", error);
       res.status(500).json({ error: "Failed to get API keys" });
+    }
+  });
+
+  // Admin: Get all API usage logs (superuser only)
+  app.get("/api/admin/api-usage", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const logs = await apiService.getAllUsageLogs(limit, offset);
+      const stats = await apiService.getAllUsageStats(30);
+      res.json({ logs, stats });
+    } catch (error) {
+      console.error("Admin get all API usage error:", error);
+      res.status(500).json({ error: "Failed to get API usage" });
     }
   });
 

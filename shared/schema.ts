@@ -546,8 +546,8 @@ export type ApiQuota = typeof apiQuotas.$inferSelect;
 // API Usage logs - detailed call history
 export const apiUsageLogs = pgTable("api_usage_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
-  apiKeyId: varchar("api_key_id").notNull(),
+  userId: varchar("user_id"),
+  apiKeyId: varchar("api_key_id"),
   endpoint: text("endpoint").notNull(),
   method: text("method").notNull(),
   statusCode: integer("status_code"),
