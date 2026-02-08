@@ -38,7 +38,8 @@ import {
   Download,
   CreditCard,
   Coins,
-  Calendar
+  Calendar,
+  Key
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
@@ -648,6 +649,7 @@ export default function Dashboard() {
       count: stats?.diagnostics || 0,
       onClick: () => setShowDiagnosticsModal(true)
     },
+    { icon: Key, label: "API Keys", description: "Manage your API access", status: "orange", onClick: () => setLocation("/portal/api") },
     { icon: Calendar, label: "Book a Meeting", description: "Manage your booking link", status: "green", onClick: () => setLocation("/portal/integrations") },
   ] : [
     { icon: Globe, label: "My Websites", description: "View your saved websites", status: "cyan", onClick: () => setLocation("/portal/websites"), featured: true },
@@ -655,6 +657,7 @@ export default function Dashboard() {
     { icon: Coins, label: "Token Wallet", description: "Buy and spend tokens", status: "yellow", onClick: () => setLocation("/portal/tokens") },
     { icon: HardDrive, label: "Media Library", description: "Manage your files", status: "purple", onClick: () => setLocation("/portal/media") },
     { icon: Plug, label: "Integrations", description: "Connect your services", status: "blue", onClick: () => setLocation("/portal/integrations") },
+    { icon: Key, label: "API Keys", description: "Manage your API access", status: "orange", onClick: () => setLocation("/portal/api") },
     { icon: Calendar, label: "Book a Meeting", description: "Manage your booking link", status: "green", onClick: () => setLocation("/portal/integrations") },
   ];
 
@@ -775,6 +778,16 @@ export default function Dashboard() {
                 >
                   <Plug className="w-4 h-4 md:mr-2" />
                   <span className="hidden md:inline">Integrations</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setLocation("/portal/api")}
+                  className="border-orange-500/30 text-orange-500 hover:bg-orange-500/10 shrink-0"
+                  data-testid="button-api"
+                >
+                  <Key className="w-4 h-4 md:mr-2" />
+                  <span className="hidden md:inline">API</span>
                 </Button>
                 {user?.role === 'superuser' && (
                   <Button 
