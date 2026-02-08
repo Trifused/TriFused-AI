@@ -1,0 +1,127 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - link "Skip to main content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - heading "TriFused - AI-Native Technology Services & Free Website SEO Grader with AI Readiness Report Card" [level=1] [ref=e3]
+  - generic [ref=e4]:
+    - region "Notifications (F8)":
+      - list
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - generic [ref=e9]:
+          - img [ref=e10]
+          - text: Get Started
+        - heading "Join the Protocol" [level=1] [ref=e15]
+        - paragraph [ref=e16]: Create your account to access the TriFused client portal and unlock AI-native solutions for your enterprise.
+      - generic [ref=e17]:
+        - generic [ref=e18]:
+          - generic [ref=e19]:
+            - generic [ref=e20]:
+              - img [ref=e22]
+              - generic [ref=e24]: Vibe Code to A faster with Vibe2A
+            - generic [ref=e25]:
+              - img [ref=e27]
+              - generic [ref=e29]: Access to AI-powered security dashboards
+            - generic [ref=e30]:
+              - img [ref=e32]
+              - generic [ref=e34]: Website & API health checks (automated)
+            - generic [ref=e35]:
+              - img [ref=e37]
+              - generic [ref=e39]: Real-time monitoring, alerts, and status signals
+            - generic [ref=e40]:
+              - img [ref=e42]
+              - generic [ref=e44]: API access for grading, AI readiness & MCP toolbox
+            - generic [ref=e45]:
+              - img [ref=e47]
+              - generic [ref=e49]: Dedicated project & domain management portal
+            - generic [ref=e50]:
+              - img [ref=e52]
+              - generic [ref=e54]: Priority support and consultation booking
+            - generic [ref=e55]:
+              - img [ref=e57]
+              - generic [ref=e59]: Exclusive insights, reports, and AI readiness updates
+          - generic [ref=e60]:
+            - button "Create Your Account" [ref=e61]:
+              - text: Create Your Account
+              - img
+            - paragraph [ref=e62]: Sign up with Google, GitHub, or your email address
+          - generic [ref=e67]: Already have an account?
+          - button "Sign In" [ref=e68]:
+            - img
+            - text: Sign In
+        - generic [ref=e70]:
+          - img [ref=e73]
+          - generic [ref=e76]:
+            - heading "Get In Touch" [level=3] [ref=e77]
+            - paragraph [ref=e78]: Not ready to sign up? Tell us what you need and we'll reach out.
+            - generic [ref=e79]:
+              - generic [ref=e80]:
+                - text: What services interest you?
+                - generic [ref=e81]:
+                  - button "Secure Workstations" [ref=e82]:
+                    - img [ref=e83]
+                    - text: Secure Workstations
+                  - button "Your Data Your Services" [ref=e85]:
+                    - img [ref=e86]
+                    - text: Your Data Your Services
+                  - button "Accounts & Security" [ref=e88]:
+                    - img [ref=e89]
+                    - text: Accounts & Security
+                  - button "Cloud Systems" [ref=e92]:
+                    - img [ref=e93]
+                    - text: Cloud Systems
+                  - button "Advanced Security" [ref=e95]:
+                    - img [ref=e96]
+                    - text: Advanced Security
+                  - button "Advanced Pen-Testing" [ref=e98]:
+                    - img [ref=e99]
+                    - text: Advanced Pen-Testing
+                  - button "MDR & Threat Hunting" [ref=e102]:
+                    - img [ref=e103]
+                    - text: MDR & Threat Hunting
+                  - button "Mobile Device Mgmt" [ref=e105]:
+                    - img [ref=e106]
+                    - text: Mobile Device Mgmt
+                  - button "Cloud & Database" [ref=e108]:
+                    - img [ref=e109]
+                    - text: Cloud & Database
+                  - button "AI-Native Development" [ref=e113]:
+                    - img [ref=e114]
+                    - text: AI-Native Development
+                  - button "Generative Growth" [ref=e117]:
+                    - img [ref=e118]
+                    - text: Generative Growth
+                  - button "Other" [ref=e130]:
+                    - img [ref=e131]
+                    - text: Other
+              - button "Need Help ASAP" [ref=e134]:
+                - img [ref=e135]
+                - text: Need Help ASAP
+              - generic [ref=e137]:
+                - generic [ref=e138]:
+                  - img [ref=e139]
+                  - textbox "Email address *" [ref=e142]
+                - generic [ref=e143]:
+                  - generic [ref=e144]:
+                    - img [ref=e145]
+                    - textbox "Business name" [ref=e149]
+                  - generic [ref=e150]:
+                    - img [ref=e151]
+                    - textbox "Phone number" [ref=e153]
+                - generic [ref=e154]:
+                  - img [ref=e155]
+                  - textbox "Tell us about your needs..." [ref=e157]
+              - button "Send Inquiry" [disabled]:
+                - img
+                - text: Send Inquiry
+              - paragraph [ref=e158]:
+                - text: Protected by reCAPTCHA.
+                - link "Privacy" [ref=e159] [cursor=pointer]:
+                  - /url: https://policies.google.com/privacy
+                - text: "&"
+                - link "Terms" [ref=e160] [cursor=pointer]:
+                  - /url: https://policies.google.com/terms
+      - button "← Back to Homepage" [ref=e162]
+```
