@@ -1107,6 +1107,16 @@ export default function Dashboard() {
                     </div>
                   )}
                   <div className="mt-3 flex items-center gap-4">
+                    {quickGradeResult.shareToken && (
+                      <button
+                        onClick={() => window.open(`/report/${quickGradeResult.shareToken}`, '_blank')}
+                        className="text-xs text-green-400 hover:text-green-300 transition-colors flex items-center gap-1"
+                        data-testid="btn-view-scorecard"
+                      >
+                        <Eye className="w-3 h-3" />
+                        View scorecard
+                      </button>
+                    )}
                     <button
                       onClick={() => {
                         const domain = quickGradeResult.domain || new URL(quickGradeResult.url).hostname;
