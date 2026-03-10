@@ -926,7 +926,7 @@ function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, doc
 export async function sendWelcomeEmail(
   data: WelcomeEmailData,
   ccEmail?: string
-): Promise<{ success: boolean; emailLogId?: string; error?: string }> {
+): Promise<{ success: boolean; emailLogId?: string; resendId?: string; error?: string }> {
   const APP_BASE_URL = process.env.REPLIT_DEV_DOMAIN 
     ? `https://${process.env.REPLIT_DEV_DOMAIN}`
     : process.env.APP_BASE_URL || 'https://trifused.com';

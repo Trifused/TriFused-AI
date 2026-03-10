@@ -2293,7 +2293,7 @@ export async function registerRoutes(
             WHEN response_time_ms < 500 THEN '< 500ms'
             WHEN response_time_ms < 1000 THEN '< 1000ms'
             ELSE '1000ms+'
-          END as duration_bucket,
+          END as bucket,
           COUNT(*) as count
         FROM api_usage_logs
         WHERE called_at >= NOW() - INTERVAL '24 hours'

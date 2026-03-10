@@ -70,6 +70,11 @@ interface GradeResult {
   emailSecurityScore: number;
   mobileScore: number;
   aiReadinessScore?: number;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  ogImage?: string | null;
+  ogSiteName?: string | null;
+  favicon?: string | null;
   findings: Finding[];
   companyName: string | null;
   hostIp: string | null;
