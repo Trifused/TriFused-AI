@@ -2,8 +2,16 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { motion } from "framer-motion";
 import { FileText, Shield, Scale, Globe, CreditCard, AlertTriangle, Gavel, Users, Mail } from "lucide-react";
+import { useEffect } from "react";
+import { useLanguage } from "@/context/language-context";
 
 export default function Terms() {
+  const { setLanguage } = useLanguage();
+
+  useEffect(() => {
+    setLanguage('en');
+  }, [setLanguage]);
+
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/30">
       <Navbar />
