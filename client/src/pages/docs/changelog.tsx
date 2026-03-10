@@ -12,6 +12,21 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "2.8.0",
+    date: "March 10, 2026",
+    type: "feature",
+    title: "Synthetic Mind Assessment (SMA) Page",
+    description: "New informational page presenting the CREST framework for evaluating AI agent cognitive depth.",
+    items: [
+      "CREST (Cognitive Response Evaluation for Synthetic Thought) framework overview",
+      "Six Pillars of Synthetic Presence with scoring breakdown (0–30)",
+      "Score classification bands from Tool-level to Synthetic Presence",
+      "Experimental protocols: Mirror Test, Persistence Probe, Context Window Decay",
+      "Glasgow Coma Scale parallel for AI behavioral measurement",
+      "Added SMA to mobile navigation menu and docs sidebar",
+    ]
+  },
+  {
     version: "2.7.0",
     date: "December 31, 2025",
     type: "feature",

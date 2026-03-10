@@ -1,5 +1,5 @@
 import { DocsLayout, DocsSection, DocsCard, DocsCodeBlock } from "@/components/layout/docs-layout";
-import { Search, Zap, Key, Shield, Globe, BarChart3 } from "lucide-react";
+import { Search, Zap, Key, Shield, Globe, BarChart3, Brain } from "lucide-react";
 
 export default function Docs() {
   return (
@@ -38,6 +38,12 @@ export default function Docs() {
             title="Performance Reports"
             description="Shareable PDF reports with QR codes for stakeholder presentations."
             href="/store"
+          />
+          <DocsCard
+            icon={Brain}
+            title="Synthetic Mind Assessment"
+            description="CREST framework for measuring the functional depth of AI agent behavior."
+            href="/sma"
           />
         </div>
       </DocsSection>

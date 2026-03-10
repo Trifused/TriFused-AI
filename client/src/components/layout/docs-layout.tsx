@@ -13,7 +13,8 @@ import {
   ChevronRight,
   Menu,
   X,
-  Building2
+  Building2,
+  Brain
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -30,6 +31,7 @@ const navItems: NavItem[] = [
   { label: "Scoring Logic", href: "/docs/scoring", icon: Calculator, description: "How scores are calculated" },
   { label: "Trust & Billing", href: "/docs/trust-billing", icon: Shield, description: "Security & payments" },
   { label: "Teams", href: "/docs/teams", icon: Users, description: "Enterprise features" },
+  { label: "SMA / CREST", href: "/sma", icon: Brain, description: "Synthetic Mind Assessment" },
   { label: "Changelog", href: "/docs/changelog", icon: History, description: "Updates & releases" },
   { label: "About", href: "/about", icon: Building2, description: "About TriFused" },
 ];

@@ -20,6 +20,7 @@ export function Navbar() {
     { label: t('nav.services'), href: "/#services" },
     { label: t('nav.ventures'), href: "/#ventures" },
     { label: t('nav.ai'), href: "/ai" },
+    { label: "SMA", href: "/sma" },
     { label: t('nav.grader'), href: "/grader", highlight: true },
     { label: t('nav.blog'), href: "/blog" },
     { label: "About", href: "/#about" },
