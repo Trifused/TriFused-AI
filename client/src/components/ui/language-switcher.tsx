@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/context/language-context';
 import { Globe, ChevronDown } from 'lucide-react';
 import {
@@ -41,15 +41,46 @@ export function LanguageSwitcher() {
 export function FloatingLanguageSwitcher() {
   const { language, setLanguage, languages } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentLang = languages.find(l => l.code === language) || languages[0];
 
+  const clearTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    timerRef.current = setTimeout(() => {
+      if (!open) {
+        setHidden(true);
+      }
+    }, 30000);
+
+    return clearTimer;
+  }, [clearTimer, open]);
+
+  const handleOpen = useCallback(() => {
+    clearTimer();
+    setOpen(prev => !prev);
+  }, [clearTimer]);
+
+  if (hidden && !open) return null;
+
   return (
-    <div className="fixed top-[81px] left-0 right-0 z-[9999]" dir="ltr">
+    <div
+      className={`fixed top-[81px] left-0 right-0 z-[9999] transition-all duration-500 ${
+        hidden && !open ? 'opacity-0 -translate-y-full pointer-events-none' : 'opacity-100 translate-y-0'
+      }`}
+      dir="ltr"
+    >
       <div className="bg-background/95 backdrop-blur-md border-b border-primary/20">
         <div className="container mx-auto px-4">
           <button
-            onClick={() => setOpen(!open)}
+            onClick={handleOpen}
             className="w-full flex items-center justify-between py-2.5 text-sm"
             data-testid="button-floating-language-switcher"
           >
@@ -69,6 +100,7 @@ export function FloatingLanguageSwitcher() {
                   onClick={() => {
                     setLanguage(lang.code);
                     setOpen(false);
+                    setHidden(true);
                   }}
                   className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-colors text-center ${
                     language === lang.code
