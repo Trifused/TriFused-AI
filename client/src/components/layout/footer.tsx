@@ -113,6 +113,11 @@ export function Footer() {
               <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.33 29 29 0 0 0-.46-5.33z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>
               <span className="hidden sm:inline">YouTube</span>
             </a>
+            <a href="https://replit.com/refer/trifused" target="_blank" rel="noopener noreferrer" className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg hover:bg-white/5 hover:text-white transition-colors flex items-center justify-center gap-2">
+              <span className="sr-only">Replit</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M2 1.5A1.5 1.5 0 0 1 3.5 0h7A1.5 1.5 0 0 1 12 1.5V8H3.5A1.5 1.5 0 0 1 2 6.5v-5ZM12 8h8.5A1.5 1.5 0 0 1 22 9.5v5a1.5 1.5 0 0 1-1.5 1.5H12V8ZM2 17.5A1.5 1.5 0 0 1 3.5 16H12v6.5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 2 22.5v-5Z"/></svg>
+              <span className="hidden sm:inline">Replit</span>
+            </a>
             <span className="px-2 py-2">Status: <span className="text-green-500">OPTIMAL</span></span>
             <span className="px-2 py-2">Encryption: <span className="text-primary">256-BIT</span></span>
           </div>
