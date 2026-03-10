@@ -16,9 +16,9 @@ export function LanguageSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-2" data-testid="button-language-switcher">
-          <Globe className="h-4 w-4" />
-          <span className="hidden sm:inline">{currentLang.name}</span>
+        <Button variant="outline" size="sm" className="gap-1.5 border-primary/30 bg-primary/5 hover:bg-primary/10 hover:border-primary/50 text-foreground" data-testid="button-language-switcher">
+          <Globe className="h-4 w-4 text-primary" />
+          <span className="text-xs font-semibold uppercase">{currentLang.code}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
