@@ -115,6 +115,25 @@ async function getTotalMetrics() {
   return { contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics, chatSessions };
 }
 
+function formatAge(date: Date, now: Date): string {
+  const diffMs = now.getTime() - date.getTime();
+  const diffSecs = Math.floor(diffMs / 1000);
+  const diffMins = Math.floor(diffSecs / 60);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffSecs < 60) return 'just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  return `${diffDays}d ago`;
+}
+
+function ageColor(date: Date, now: Date): string {
+  const diffMs = now.getTime() - date.getTime();
+  const diffHours = diffMs / (1000 * 60 * 60);
+  return diffHours < 1 ? '#22d3ee' : '#64748b';
+}
+
 function generateLeadReportHtml(
   data: LeadReportData, 
   usageStats: UsageStats,
@@ -133,24 +152,30 @@ function generateLeadReportHtml(
 
   let contactRows = '';
   for (const contact of data.contactSubmissions.slice(0, 20)) {
+    const contactDate = new Date(contact.createdAt);
+    const contactAge = formatAge(contactDate, now);
+    const contactAgeColor = ageColor(contactDate, now);
     contactRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
         <td style="padding: 12px; color: #cbd5e1;">${contact.name}</td>
         <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${contact.email}" style="color: #22d3ee;">${contact.email}</a></td>
         <td style="padding: 12px; color: #94a3b8;">${contact.company || '-'}</td>
-        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(new Date(contact.createdAt), 'MMM d, h:mm a')}</td>
+        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(contactDate, 'MMM d, h:mm a')} · <span style="color: ${contactAgeColor};">${contactAge}</span></td>
       </tr>
     `;
   }
 
   let chatLeadRows = '';
   for (const lead of data.chatLeads.slice(0, 20)) {
+    const chatDate = new Date(lead.createdAt);
+    const chatAge = formatAge(chatDate, now);
+    const chatAgeColor = ageColor(chatDate, now);
     chatLeadRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
         <td style="padding: 12px; color: #cbd5e1;">${lead.name || '-'}</td>
         <td style="padding: 12px; color: #22d3ee;">${lead.contactMethod}: ${lead.contactValue}</td>
         <td style="padding: 12px; color: #94a3b8;">${lead.inquiry.slice(0, 50)}${lead.inquiry.length > 50 ? '...' : ''}</td>
-        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(new Date(lead.createdAt), 'MMM d, h:mm a')}</td>
+        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(chatDate, 'MMM d, h:mm a')} · <span style="color: ${chatAgeColor};">${chatAge}</span></td>
       </tr>
     `;
   }
@@ -158,33 +183,42 @@ function generateLeadReportHtml(
   let serviceLeadRows = '';
   for (const lead of data.serviceLeads.slice(0, 20)) {
     const services = lead.serviceInterests?.join(', ') || '-';
+    const serviceDate = new Date(lead.createdAt);
+    const serviceAge = formatAge(serviceDate, now);
+    const serviceAgeColor = ageColor(serviceDate, now);
     serviceLeadRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
         <td style="padding: 12px; color: #cbd5e1;">${lead.businessName || '-'}</td>
         <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${lead.email}" style="color: #22d3ee;">${lead.email}</a></td>
         <td style="padding: 12px; color: #94a3b8;">${services}</td>
-        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(new Date(lead.createdAt), 'MMM d, h:mm a')}</td>
+        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(serviceDate, 'MMM d, h:mm a')} · <span style="color: ${serviceAgeColor};">${serviceAge}</span></td>
       </tr>
     `;
   }
 
   let subscriberRows = '';
   for (const sub of data.emailSubscribers.slice(0, 20)) {
+    const subDate = new Date(sub.subscribedAt);
+    const subAge = formatAge(subDate, now);
+    const subAgeColor = ageColor(subDate, now);
     subscriberRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
         <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${sub.email}" style="color: #22d3ee;">${sub.email}</a></td>
-        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(new Date(sub.subscribedAt), 'MMM d, h:mm a')}</td>
+        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(subDate, 'MMM d, h:mm a')} · <span style="color: ${subAgeColor};">${subAge}</span></td>
       </tr>
     `;
   }
 
   let graderRows = '';
   for (const grade of usageStats.websiteGrades.recent.slice(0, 10)) {
+    const gradeDate = new Date(grade.createdAt);
+    const gradeAge = formatAge(gradeDate, now);
+    const gradeAgeColor = ageColor(gradeDate, now);
     graderRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
         <td style="padding: 12px; color: #22d3ee;">${grade.url}</td>
         <td style="padding: 12px; color: #cbd5e1;">${grade.overallScore || '-'}</td>
-        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(new Date(grade.createdAt), 'MMM d, h:mm a')}</td>
+        <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(gradeDate, 'MMM d, h:mm a')} · <span style="color: ${gradeAgeColor};">${gradeAge}</span></td>
       </tr>
     `;
   }
