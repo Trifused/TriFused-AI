@@ -51,3 +51,7 @@ LEAD_REPORT_INTERVAL_MINUTES = "1"
 
 [userenv.production]
 APP_BASE_URL = "https://trifused.com"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 60000
