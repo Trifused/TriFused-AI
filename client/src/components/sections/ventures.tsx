@@ -5,7 +5,7 @@ const ventures = [
   {
     name: "Spacevana",
     url: "https://spacevana.com",
-    description: "Exploring the frontiers of space technology and innovation. A platform dedicated to space enthusiasts and industry insights.",
+    description: "A community and resource hub for space enthusiasts — covering launches, missions, and the people pushing humanity further into the cosmos.",
     icon: Rocket,
     tags: ["Space Tech", "Innovation"],
     color: "from-blue-500 to-purple-500"
@@ -13,7 +13,7 @@ const ventures = [
   {
     name: "Logeyeball",
     url: "https://logeyeball.com",
-    description: "Advanced visual monitoring and analytics platform. Providing intelligent insights through cutting-edge observation technology.",
+    description: "Visual monitoring built for teams that can't afford to miss things. Track changes, spot anomalies, and get alerts before problems escalate.",
     icon: Eye,
     tags: ["Analytics", "Monitoring"],
     color: "from-green-500 to-teal-500"
@@ -21,7 +21,7 @@ const ventures = [
   {
     name: "LeadKik",
     url: "https://leadkik.com",
-    description: "Next-generation lead generation and customer acquisition platform. Empowering businesses with intelligent prospect targeting.",
+    description: "Stop chasing cold leads. LeadKik helps small businesses find, qualify, and follow up with real prospects — without a full sales team.",
     icon: Users,
     tags: ["Lead Gen", "Marketing"],
     color: "from-orange-500 to-red-500"
@@ -29,7 +29,7 @@ const ventures = [
   {
     name: "CloneWarden",
     url: "https://clonewarden.com",
-    description: "Digital identity protection and clone detection services. Safeguarding your online presence from unauthorized replication.",
+    description: "Your brand gets copied. CloneWarden detects unauthorized duplicates of your website, identity, and digital assets — and alerts you fast.",
     icon: Shield,
     tags: ["Security", "Identity"],
     color: "from-primary to-cyan-500"
@@ -37,7 +37,7 @@ const ventures = [
   {
     name: "TechizUp",
     url: "https://techizup.com",
-    description: "Technology news, reviews, and insights platform. Staying ahead of the curve with the latest in tech innovation.",
+    description: "Tech news and reviews written for people who actually use the products — no fluff, no sponsored rankings, just honest takes on what's worth your time.",
     icon: Cpu,
     tags: ["Tech News", "Reviews"],
     color: "from-purple-500 to-pink-500"

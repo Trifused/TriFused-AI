@@ -165,7 +165,7 @@ export function Hero() {
               </div>
               <div className="space-y-2">
                 <div className="text-muted-foreground text-xs uppercase">{t('hero.threat_level')}</div>
-                <div className="text-white">NULL</div>
+                <div className="text-green-400">CLEAR</div>
               </div>
               <div className="space-y-2">
                 <div className="text-muted-foreground text-xs uppercase">{t('hero.ai_compute')}</div>

@@ -89,7 +89,7 @@ export default function Home() {
                 className="group flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                 data-testid="link-blog-archives"
               >
-                Access Full Archives 
+                View All Posts
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
@@ -117,7 +117,7 @@ export default function Home() {
                       {post.title}
                     </h3>
                     <div className="mt-auto pt-4 flex items-center text-sm text-muted-foreground group-hover:text-white transition-colors">
-                      <span className="font-mono text-xs">Read Log_</span>
+                      <span className="font-mono text-xs">Read More</span>
                     </div>
                   </div>
                 </div>
@@ -136,10 +136,10 @@ export default function Home() {
               viewport={{ once: true }}
               className="text-4xl md:text-6xl font-bold font-heading mb-6"
             >
-              Ready to Upgrade?
+              Let's Build Something That Works
             </motion.h2>
             <p className="text-xl mb-10 max-w-2xl mx-auto font-medium">
-              Join the new era of autonomous business operations.
+              Talk to our team about your website's security, SEO, and AI readiness. No jargon, no pressure — just a straight answer on where you stand and what to do next.
             </p>
             <ContactFormDialog 
               defaultOpen={contactOpen}

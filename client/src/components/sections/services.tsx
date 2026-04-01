@@ -24,7 +24,7 @@ const services = [
   },
   {
     id: "data-services",
-    title: "Your Data Your Services",
+    title: "Data Backup & Recovery",
     description: "Deep insights into your servers and data with advanced monitoring tools. Recover any system in 30 minutes.",
     icon: HardDrive,
     image: dataServerImg,
@@ -96,8 +96,8 @@ const services = [
   },
   {
     id: "growth",
-    title: "Generative Growth Engines",
-    description: "AI SEO readiness optimization with website scoring. Hyper-personalized customer journeys with AI indexing readiness.",
+    title: "AI-Powered Growth & SEO",
+    description: "Rank higher, get found by AI search engines, and attract more customers — with SEO and content strategies built for the AI era.",
     icon: BrainCircuit,
     image: aiMarketingImg,
     color: "text-rose-400"
@@ -116,11 +116,11 @@ export function Services() {
           <h2 className="text-3xl md:text-5xl font-bold font-heading mb-6">
             Services <span className="text-muted-foreground">/</span> <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-white/50">
-              AI-Ready Operational Capabilities
+              Everything Your Business Needs to Stay Secure and Grow Online
             </span>
           </h2>
           <p className="text-muted-foreground text-lg">
-            Deploying enterprise-grade security, AI SEO optimization, and LLM-ready infrastructure for modern businesses.
+            From cybersecurity and cloud infrastructure to SEO and AI readiness — we handle the tech so you can focus on your business.
           </p>
         </div>
 
@@ -162,9 +162,9 @@ export function Services() {
                   <button 
                     className="flex items-center text-sm font-medium text-white/70 group-hover:text-primary transition-colors uppercase tracking-wider"
                     onClick={() => setLocation(`/signup?service=${service.id}`)}
-                    data-testid={`button-learn-protocol-${service.id}`}
+                    data-testid={`button-learn-more-${service.id}`}
                   >
-                    Learn Protocol <ArrowUpRight className="ml-2 w-4 h-4" />
+                    Learn More <ArrowUpRight className="ml-2 w-4 h-4" />
                   </button>
                 </div>
               </div>

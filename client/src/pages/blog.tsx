@@ -195,7 +195,7 @@ export default function Blog() {
                           className="flex items-center gap-1 text-primary hover:gap-2 transition-all font-medium"
                           data-testid={`button-read-${post.id}`}
                         >
-                          Read Log <ArrowRight className="w-4 h-4" />
+                          Read More <ArrowRight className="w-4 h-4" />
                         </a>
                       </div>
                     </div>
