@@ -28,7 +28,7 @@ import { getStripePublishableKey, getUncachableStripeClient } from "./stripeClie
 import { db } from "../db";
 import { sql, eq } from "drizzle-orm";
 import { getReportSettings, updateReportSettings, sendLeadReport } from "./leadReportScheduler";
-import { apiKeyAuth, optionalApiKeyAuth, apiRateLimit, generalApiRateLimit, getTierLimits } from "./rateLimitMiddleware";
+import { apiKeyAuth, optionalApiKeyAuth, apiRateLimit, generalApiRateLimit, strictRateLimit, getTierLimits } from "./rateLimitMiddleware";
 import { tokenService } from "./tokenService";
 import { getRateLimitStats, getActiveOverrides, createOverride, deactivateOverride, sendHourlyRateLimitReport } from "./rateLimitReportService";
 import { sendInstantReport, startWebsiteReportScheduler } from "./websiteReportScheduler";
@@ -906,7 +906,7 @@ export async function registerRoutes(
   // Local Authentication Routes
   // ==========================================
 
-  app.post("/api/auth/register", async (req: Request, res: Response) => {
+  app.post("/api/auth/register", generalApiRateLimit, async (req: Request, res: Response) => {
     try {
       const { email, password, firstName, lastName, gradeShareToken } = req.body;
       if (!email || !password) {
@@ -927,7 +927,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/auth/login", async (req: Request, res: Response) => {
+  app.post("/api/auth/login", strictRateLimit, async (req: Request, res: Response) => {
     try {
       const { email, password } = req.body;
       if (!email || !password) {
@@ -989,7 +989,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/auth/resend-verification", async (req: Request, res: Response) => {
+  app.post("/api/auth/resend-verification", strictRateLimit, async (req: Request, res: Response) => {
     try {
       const { email } = req.body;
       if (!email) {
@@ -1004,7 +1004,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+  app.post("/api/auth/forgot-password", strictRateLimit, async (req: Request, res: Response) => {
     try {
       const { email } = req.body;
       if (!email) {
@@ -1040,7 +1040,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/auth/magic-link", async (req: Request, res: Response) => {
+  app.post("/api/auth/magic-link", strictRateLimit, async (req: Request, res: Response) => {
     try {
       const { email, gradeShareToken } = req.body;
       if (!email) {

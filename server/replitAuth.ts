@@ -120,11 +120,17 @@ export async function setupAuth(app: Express) {
   passport.serializeUser((user: Express.User, cb) => cb(null, user));
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
+  function isSafeReturnUrl(url: string): boolean {
+    if (!url) return false;
+    return url.startsWith('/') && !url.startsWith('//');
+  }
+
   app.get("/api/login", (req, res, next) => {
     // Store returnTo URL in session for use after OAuth callback
+    // Only allow relative paths to prevent open redirect attacks
     const returnTo = req.query.returnTo as string;
     if (returnTo && req.session) {
-      (req.session as any).returnTo = returnTo;
+      (req.session as any).returnTo = isSafeReturnUrl(returnTo) ? returnTo : '/portal/dashboard';
     }
     
     // Store onboarding context for linking after OAuth callback
