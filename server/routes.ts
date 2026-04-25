@@ -5221,6 +5221,15 @@ Your primary goal is to help users AND capture their contact information natural
     const apiKeyId = res.locals.apiKey?.id || null;
     
     try {
+      // Enforce quota before doing any work
+      if (apiKeyUserId && apiKeyId) {
+        const quota = await apiService.getOrCreateQuota(apiKeyUserId);
+        const remaining = quota.totalCalls - quota.usedCalls;
+        if (remaining <= 0) {
+          return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
+        }
+      }
+
       const { url, threshold } = req.query;
       
       if (!url || typeof url !== "string") {
@@ -5377,6 +5386,18 @@ Your primary goal is to help users AND capture their contact information natural
   // POST endpoint to run a scan and get CI/CD response
   app.post("/api/v1/score", optionalApiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
     try {
+      const postApiKeyUserId = res.locals.userId || null;
+      const postApiKeyId = res.locals.apiKey?.id || null;
+
+      // Enforce quota before doing any work (scan or redirect)
+      if (postApiKeyUserId && postApiKeyId) {
+        const quota = await apiService.getOrCreateQuota(postApiKeyUserId);
+        const remaining = quota.totalCalls - quota.usedCalls;
+        if (remaining <= 0) {
+          return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
+        }
+      }
+
       const { url, threshold, forceRefresh } = req.body;
       
       if (!url || typeof url !== "string") {
@@ -5469,6 +5490,13 @@ Your primary goal is to help users AND capture their contact information natural
         }
         // Use the API key owner for charging
         chargeUserId = apiKeyRecord.userId;
+      }
+
+      // Enforce quota before doing any work
+      const quota = await apiService.getOrCreateQuota(chargeUserId);
+      const remaining = quota.totalCalls - quota.usedCalls;
+      if (remaining <= 0) {
+        return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
       }
 
       // Call the internal score endpoint with session auth
@@ -7391,6 +7419,14 @@ Your primary goal is to help users AND capture their contact information natural
         customerId === sessionCustomerId;
       
       console.log(`[link-purchase] emailsMatch: ${emailsMatch}, customerIdsMatch: ${customerIdsMatch}`);
+
+      // SECURITY: Require that the authenticated user's email matches the checkout session email,
+      // or that the user's existing Stripe customer ID matches the session's customer.
+      // Possession of the session ID alone is not sufficient proof of ownership.
+      if (!emailsMatch && !customerIdsMatch) {
+        console.warn(`[link-purchase] Email/customer mismatch for user ${userId}. Session email: ${sessionEmail}, user email: ${user.email}`);
+        return res.status(403).json({ error: "This purchase does not belong to your account" });
+      }
       
       // Check if this session's customer is already linked to a different portal user
       let sessionAlreadyClaimed = false;
@@ -7414,9 +7450,10 @@ Your primary goal is to help users AND capture their contact information natural
         return res.status(403).json({ error: "Your account is already linked to a different payment profile" });
       }
       
-      // Session ownership is verified by:
-      // 1. Having the session_id (only shown to person who completed checkout)
-      // 2. Session not being claimed by another active user
+      // Session ownership is verified by ALL of the following:
+      // 1. Authenticated user's email matches checkout session email, OR
+      //    user's existing Stripe customer ID matches the session's customer (enforced above)
+      // 2. Session not being claimed by another active (non-pending) user
       // 3. User not already having a different Stripe customer
 
       // Link Stripe customer to this user
