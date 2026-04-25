@@ -1,0 +1,167 @@
+import dns from "dns/promises";
+import net from "net";
+
+function isPrivateIPv4(ip: string): boolean {
+  if (!net.isIPv4(ip)) return false;
+  const parts = ip.split(".").map(Number);
+  if (parts[0] === 10) return true;
+  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+  if (parts[0] === 192 && parts[1] === 168) return true;
+  if (parts[0] === 127) return true;
+  if (parts[0] === 0) return true;
+  if (parts[0] === 169 && parts[1] === 254) return true;
+  return false;
+}
+
+function isPrivateIPv6(ip: string): boolean {
+  const normalized = ip.toLowerCase().replace(/^\[|\]$/g, "");
+
+  if (normalized === "::1" || normalized === "::") return true;
+  if (normalized.startsWith("fe80:")) return true;
+  if (normalized.startsWith("fc00:") || normalized.startsWith("fd")) return true;
+
+  // IPv4-mapped IPv6 in dotted-decimal form: ::ffff:127.0.0.1
+  const dottedMatch = normalized.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dottedMatch) {
+    return isPrivateIPv4(dottedMatch[1]);
+  }
+
+  // IPv4-mapped IPv6 in hex-group form: ::ffff:7f00:1 (two 16-bit groups)
+  // Maps as: AABB:CCDD -> A.B.C.D where each byte is two hex digits
+  const hexGroupMatch = normalized.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexGroupMatch) {
+    const high = parseInt(hexGroupMatch[1], 16);
+    const low = parseInt(hexGroupMatch[2], 16);
+    const ipv4 = [
+      (high >> 8) & 0xff,
+      high & 0xff,
+      (low >> 8) & 0xff,
+      low & 0xff,
+    ].join(".");
+    return isPrivateIPv4(ipv4);
+  }
+
+  return false;
+}
+
+function isPrivateIP(ip: string): boolean {
+  if (net.isIPv6(ip)) return isPrivateIPv6(ip);
+  if (net.isIPv4(ip)) return isPrivateIPv4(ip);
+  return false;
+}
+
+export async function validateUrlForSSRF(urlStr: string): Promise<{ valid: boolean; error?: string }> {
+  try {
+    const parsedUrl = new URL(urlStr);
+
+    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+      return { valid: false, error: "Only HTTP and HTTPS URLs are allowed" };
+    }
+
+    const hostname = parsedUrl.hostname.toLowerCase();
+
+    const blockedHosts = [
+      "localhost",
+      "127.0.0.1",
+      "0.0.0.0",
+      "::1",
+      "[::1]",
+      "metadata.google.internal",
+      "169.254.169.254",
+    ];
+    if (blockedHosts.includes(hostname)) {
+      return { valid: false, error: "This URL cannot be used" };
+    }
+
+    // Check literal IPv6 addresses (URL format uses brackets: [::1])
+    if (hostname.startsWith("[") && hostname.endsWith("]")) {
+      const ipv6 = hostname.slice(1, -1);
+      if (isPrivateIPv6(ipv6)) {
+        return { valid: false, error: "Private IP addresses are not allowed" };
+      }
+    }
+
+    // Check literal IPv4 addresses
+    if (net.isIPv4(hostname)) {
+      if (isPrivateIPv4(hostname)) {
+        return { valid: false, error: "Private IP addresses are not allowed" };
+      }
+    }
+
+    // Check bare IPv6 literals without brackets
+    if (net.isIPv6(hostname)) {
+      if (isPrivateIPv6(hostname)) {
+        return { valid: false, error: "Private IP addresses are not allowed" };
+      }
+    }
+
+    // DNS resolution via system resolver (same code path fetch uses, including /etc/hosts).
+    // Fail closed: if the domain cannot be resolved at all, block the request.
+    try {
+      const addrs = await dns.lookup(hostname, { all: true });
+      if (addrs.length === 0) {
+        return { valid: false, error: "This URL cannot be used" };
+      }
+      for (const { address } of addrs) {
+        if (isPrivateIP(address)) {
+          console.warn(`[SSRF] Blocked: ${urlStr} resolves to private address ${address}`);
+          return { valid: false, error: "This URL cannot be used" };
+        }
+      }
+    } catch {
+      // DNS lookup failed (NXDOMAIN, network error, etc.) — fail closed
+      return { valid: false, error: "This URL cannot be used" };
+    }
+
+    return { valid: true };
+  } catch {
+    return { valid: false, error: "Invalid URL format" };
+  }
+}
+
+const MAX_REDIRECT_HOPS = 5;
+
+/**
+ * A fetch wrapper that follows redirects only after re-validating each hop
+ * with SSRF protection. Use this instead of raw `fetch` for user-supplied URLs.
+ */
+export async function safeFetch(
+  url: string,
+  options: RequestInit = {},
+  signal?: AbortSignal
+): Promise<Response> {
+  let currentUrl = url;
+  let hops = 0;
+
+  while (hops < MAX_REDIRECT_HOPS) {
+    const response = await fetch(currentUrl, {
+      ...options,
+      redirect: "manual",
+      signal,
+    });
+
+    // Not a redirect — return as-is
+    if (response.status < 300 || response.status >= 400) {
+      return response;
+    }
+
+    const location = response.headers.get("location");
+    if (!location) {
+      return response;
+    }
+
+    // Resolve relative redirect URLs against the current URL
+    const nextUrl = new URL(location, currentUrl).toString();
+
+    // Re-validate the redirect destination before following
+    const check = await validateUrlForSSRF(nextUrl);
+    if (!check.valid) {
+      throw new Error(`SSRF protection blocked redirect to: ${nextUrl}`);
+    }
+
+    currentUrl = nextUrl;
+    hops++;
+  }
+
+  throw new Error("Too many redirects");
+}

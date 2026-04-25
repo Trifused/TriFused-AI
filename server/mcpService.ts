@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { storage } from "./storage";
 import dns from "dns/promises";
+import { validateUrlForSSRF, safeFetch } from "./utils/ssrfProtection";
 
 export interface HealthCheckResult {
   status: "healthy" | "degraded" | "unhealthy";
@@ -345,6 +346,12 @@ export class MCPHealthCheckService {
     checks?: string[],
     useLighthouse: boolean = false
   ): Promise<HealthCheckResult> {
+    // SSRF protection: validate URL before making any outbound request
+    const ssrfCheck = await validateUrlForSSRF(url);
+    if (!ssrfCheck.valid) {
+      throw new Error(ssrfCheck.error || "URL not allowed");
+    }
+
     const startTime = Date.now();
     
     const result: HealthCheckResult = {
@@ -372,13 +379,12 @@ export class MCPHealthCheckService {
           const timeout = setTimeout(() => controller.abort(), 15000);
           const fetchStart = Date.now();
           
-          const response = await fetch(url, {
+          const response = await safeFetch(url, {
             method: "GET",
-            signal: controller.signal,
             headers: {
               "User-Agent": "TriFused-MCP-HealthCheck/1.0",
             },
-          });
+          }, controller.signal);
           
           clearTimeout(timeout);
           const responseTime = Date.now() - fetchStart;

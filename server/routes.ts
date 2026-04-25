@@ -21,6 +21,7 @@ import QRCode from "qrcode";
 import puppeteer from "puppeteer";
 import { stripeService } from "./stripeService";
 import { apiService } from "./apiService";
+import { validateUrlForSSRF, safeFetch } from "./utils/ssrfProtection";
 import { gtmetrixService } from "./gtmetrixService";
 import { lighthouseService } from "./lighthouseService";
 import { runSecurityScan, type SecurityScanResult } from "./securityScanner";
@@ -1118,10 +1119,9 @@ export async function registerRoutes(
         return res.status(400).json({ error: "URL parameter required" });
       }
 
-      // Validate URL
-      let parsedUrl: URL;
+      // Validate URL protocol
       try {
-        parsedUrl = new URL(imageUrl);
+        const parsedUrl = new URL(imageUrl);
         if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
           return res.status(400).json({ error: "Invalid URL protocol" });
         }
@@ -1129,8 +1129,14 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid URL" });
       }
 
-      // Fetch the image
-      const response = await fetch(imageUrl, {
+      // SSRF protection: block internal/private hosts
+      const ssrfCheck = await validateUrl(imageUrl);
+      if (!ssrfCheck.valid) {
+        return res.status(400).json({ error: ssrfCheck.error || "URL not allowed" });
+      }
+
+      // Fetch the image (safeFetch validates each redirect hop against SSRF rules)
+      const response = await safeFetch(imageUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; Vibe2A/1.0)',
           'Accept': 'image/*',
@@ -1152,6 +1158,9 @@ export async function registerRoutes(
       res.setHeader('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
       res.send(Buffer.from(arrayBuffer));
     } catch (error: any) {
+      if (error?.message?.startsWith("SSRF protection")) {
+        return res.status(400).json({ error: "URL not allowed" });
+      }
       console.error("Image proxy error:", error);
       res.status(500).json({ error: "Failed to proxy image" });
     }
@@ -3173,117 +3182,8 @@ Your primary goal is to help users AND capture their contact information natural
       .slice(0, 10);
   }
 
-  function isPrivateIPv4(ip: string): boolean {
-    const parts = ip.split('.').map(Number);
-    if (parts.length !== 4 || parts.some(p => isNaN(p) || p < 0 || p > 255)) {
-      return false;
-    }
-    if (parts[0] === 10) return true;
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    if (parts[0] === 127) return true;
-    if (parts[0] === 0) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    return false;
-  }
-
-  function isPrivateIPv6(ip: string): boolean {
-    const normalized = ip.toLowerCase().replace(/^\[|\]$/g, '');
-    if (normalized === '::1') return true;
-    if (normalized === '::') return true;
-    if (normalized.startsWith('fe80:')) return true; // Link-local
-    if (normalized.startsWith('fc00:') || normalized.startsWith('fd')) return true; // Unique local
-    if (normalized.startsWith('::ffff:')) {
-      // IPv4-mapped IPv6 address
-      const ipv4Part = normalized.slice(7);
-      if (/^(\d{1,3}\.){3}\d{1,3}$/.test(ipv4Part)) {
-        return isPrivateIPv4(ipv4Part);
-      }
-    }
-    return false;
-  }
-
-  function isPrivateIP(ip: string): boolean {
-    if (ip.includes(':')) {
-      return isPrivateIPv6(ip);
-    }
-    return isPrivateIPv4(ip);
-  }
-
   async function validateUrl(urlStr: string): Promise<{ valid: boolean; error?: string }> {
-    try {
-      const parsedUrl = new URL(urlStr);
-      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-        return { valid: false, error: "Only HTTP and HTTPS URLs are allowed" };
-      }
-      
-      // Normalize hostname (remove brackets for IPv6)
-      let hostname = parsedUrl.hostname.toLowerCase();
-      
-      // Block known dangerous hosts
-      const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]', 'metadata.google.internal', '169.254.169.254'];
-      if (blockedHosts.includes(hostname)) {
-        return { valid: false, error: "This URL cannot be analyzed" };
-      }
-      
-      // Check if hostname is an IPv6 literal (brackets in URL)
-      if (hostname.startsWith('[') && hostname.endsWith(']')) {
-        const ipv6 = hostname.slice(1, -1);
-        if (isPrivateIPv6(ipv6)) {
-          return { valid: false, error: "Private IP addresses cannot be analyzed" };
-        }
-      }
-      
-      // Check if hostname is a literal IPv4
-      if (/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname)) {
-        if (isPrivateIPv4(hostname)) {
-          return { valid: false, error: "Private IP addresses cannot be analyzed" };
-        }
-      }
-      
-      // Check if it looks like a bare IPv6 (shouldn't happen with URL parsing but be safe)
-      if (hostname.includes(':') && !hostname.includes('.')) {
-        if (isPrivateIPv6(hostname)) {
-          return { valid: false, error: "Private IP addresses cannot be analyzed" };
-        }
-      }
-      
-      // DNS resolution check for both A and AAAA records
-      const dns = await import('dns').then(m => m.promises);
-      try {
-        // Check IPv4 addresses
-        try {
-          const ipv4Addresses = await dns.resolve4(hostname);
-          for (const addr of ipv4Addresses) {
-            if (isPrivateIPv4(addr)) {
-              console.warn(`SSRF attempt blocked: ${urlStr} resolves to private IPv4 ${addr}`);
-              return { valid: false, error: "This URL cannot be analyzed" };
-            }
-          }
-        } catch {
-          // No A records, that's okay
-        }
-        
-        // Check IPv6 addresses
-        try {
-          const ipv6Addresses = await dns.resolve6(hostname);
-          for (const addr of ipv6Addresses) {
-            if (isPrivateIPv6(addr)) {
-              console.warn(`SSRF attempt blocked: ${urlStr} resolves to private IPv6 ${addr}`);
-              return { valid: false, error: "This URL cannot be analyzed" };
-            }
-          }
-        } catch {
-          // No AAAA records, that's okay
-        }
-      } catch {
-        // DNS resolution completely failed, allow the request to proceed (fetch will fail naturally)
-      }
-      
-      return { valid: true };
-    } catch {
-      return { valid: false, error: "Invalid URL format" };
-    }
+    return validateUrlForSSRF(urlStr);
   }
 
   app.post("/api/grade", async (req: Request, res: Response) => {
@@ -8922,6 +8822,22 @@ Your primary goal is to help users AND capture their contact information natural
     console.log(`[MCP] Request: method=${method}, id=${requestId}, tier=${tier}, keyId=${keyId ? keyId.substring(0, 8) + '...' : 'anonymous'}`);
     
     try {
+      // SSRF protection: validate URL for check_website_health tool calls
+      if (method === 'tools/call' && toolName === 'check_website_health' && toolArgs?.url) {
+        const ssrfCheck = await validateUrl(toolArgs.url as string);
+        if (!ssrfCheck.valid) {
+          const errorResponse = {
+            jsonrpc: "2.0",
+            id: requestId,
+            error: {
+              code: -32602,
+              message: ssrfCheck.error || "URL not allowed",
+            },
+          };
+          return res.json(errorResponse);
+        }
+      }
+
       const protocol = req.headers['x-forwarded-proto'] || req.protocol;
       const host = req.headers['x-forwarded-host'] || req.get('host');
       const baseUrl = `${protocol}://${host}`;
@@ -9006,6 +8922,12 @@ Your primary goal is to help users AND capture their contact information natural
     console.log(`[MCP] Health check: url=${url}, tier=${apiKeyInfo?.tier || 'free'}`);
     
     try {
+      // SSRF protection: block internal/private hosts
+      const ssrfCheck = await validateUrl(url);
+      if (!ssrfCheck.valid) {
+        return res.status(400).json({ error: ssrfCheck.error || "URL not allowed" });
+      }
+
       const checks = req.query.checks ? (req.query.checks as string).split(',') : undefined;
       const result = await mcpService.checkWebsiteHealth(url, checks);
       res.json(result);
