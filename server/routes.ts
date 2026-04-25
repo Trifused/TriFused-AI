@@ -1442,9 +1442,10 @@ export async function registerRoutes(
 
   app.get("/api/mft/files", isAuthenticated, hasFtpAccess, async (req: any, res) => {
     try {
-      const prefix = req.query.prefix as string | undefined;
+      const userId = req.user.claims.sub;
       const objectStorageService = new ObjectStorageService();
-      const files = await objectStorageService.listObjects(prefix);
+      const userMftPrefix = objectStorageService.getMftUserPrefix(userId);
+      const files = await objectStorageService.listObjects(userMftPrefix);
       res.json(files);
     } catch (error: any) {
       console.error("MFT list files error:", error);
@@ -1454,8 +1455,9 @@ export async function registerRoutes(
 
   app.post("/api/mft/upload-url", isAuthenticated, hasFtpAccess, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const objectStorageService = new ObjectStorageService();
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const uploadURL = await objectStorageService.getMftUploadURL(userId);
       res.json({ uploadURL });
     } catch (error: any) {
       console.error("MFT upload URL error:", error);
@@ -1501,6 +1503,10 @@ export async function registerRoutes(
       const objectPath = req.params.path;
       const userId = req.user.claims.sub;
       const objectStorageService = new ObjectStorageService();
+
+      if (!objectStorageService.isMftPathOwnedByUser(objectPath, userId)) {
+        return res.status(403).json({ error: "Access denied: you can only download your own MFT files" });
+      }
       
       const downloadURL = await objectStorageService.getDownloadURL(objectPath);
       
@@ -1527,6 +1533,10 @@ export async function registerRoutes(
       const objectPath = req.params.path;
       const userId = req.user.claims.sub;
       const objectStorageService = new ObjectStorageService();
+
+      if (!objectStorageService.isMftPathOwnedByUser(objectPath, userId)) {
+        return res.status(403).json({ error: "Access denied: you can only delete your own MFT files" });
+      }
       
       await objectStorageService.deleteObject(objectPath);
       
@@ -2705,6 +2715,11 @@ Your primary goal is to help users AND capture their contact information natural
         return res.status(404).json({ error: "Media not found" });
       }
       
+      // Only owner or superuser can set to private
+      if (status === "private" && item.uploadedBy !== userId && user?.role !== "superuser") {
+        return res.status(403).json({ error: "Only owner or admin can set media to private" });
+      }
+
       // Only owner can change to pending, only admin can change to public
       if (status === "pending" && item.uploadedBy !== userId) {
         return res.status(403).json({ error: "Only owner can submit for approval" });

@@ -134,6 +134,29 @@ export class ObjectStorageService {
     });
   }
 
+  async getMftUploadURL(userId: string): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const objectId = randomUUID();
+    const fullPath = `${privateObjectDir}/mft/${userId}/${objectId}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+
+    return signObjectURL({
+      bucketName,
+      objectName,
+      method: "PUT",
+      ttlSec: 900,
+    });
+  }
+
+  getMftUserPrefix(userId: string): string {
+    return `mft/${userId}/`;
+  }
+
+  isMftPathOwnedByUser(objectPath: string, userId: string): boolean {
+    const expectedPrefix = `mft/${userId}/`;
+    return objectPath === expectedPrefix || objectPath.startsWith(expectedPrefix);
+  }
+
   async getObjectEntityFile(objectPath: string): Promise<File> {
     if (!objectPath.startsWith("/objects/")) {
       throw new ObjectNotFoundError();
