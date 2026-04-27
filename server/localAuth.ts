@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { db } from '../db';
 import { users, emailVerificationTokens, passwordResetTokens, magicLinkTokens, websiteGrades, userWebsites, userWebsiteScans } from '@shared/schema';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, isNull } from 'drizzle-orm';
 import { sendAndLogEmail, sendWelcomeEmail } from './emailService';
 import { tokenService } from './tokenService';
 import { getWelcomeEmailSettings } from './welcomeEmailSettings';
@@ -137,25 +137,26 @@ export async function sendVerificationEmail(userId: string, email: string, grade
 
 export async function verifyEmail(token: string): Promise<{ success: boolean; error?: string }> {
   try {
-    const tokens = await db.select()
-      .from(emailVerificationTokens)
+    const consumed = await db.update(emailVerificationTokens)
+      .set({ usedAt: new Date() })
       .where(and(
         eq(emailVerificationTokens.token, token),
-        gt(emailVerificationTokens.expiresAt, new Date())
-      ));
+        gt(emailVerificationTokens.expiresAt, new Date()),
+        isNull(emailVerificationTokens.usedAt)
+      ))
+      .returning();
 
-    if (tokens.length === 0) {
+    if (consumed.length === 0) {
+      const existing = await db.select()
+        .from(emailVerificationTokens)
+        .where(eq(emailVerificationTokens.token, token));
+      if (existing.length > 0 && existing[0].usedAt) {
+        return { success: false, error: 'This link has already been used' };
+      }
       return { success: false, error: 'Invalid or expired verification link' };
     }
 
-    const verificationToken = tokens[0];
-    if (verificationToken.usedAt) {
-      return { success: false, error: 'This link has already been used' };
-    }
-
-    await db.update(emailVerificationTokens)
-      .set({ usedAt: new Date() })
-      .where(eq(emailVerificationTokens.id, verificationToken.id));
+    const verificationToken = consumed[0];
 
     await db.update(users)
       .set({ 
@@ -328,27 +329,27 @@ export async function sendPasswordResetEmail(email: string): Promise<{ success: 
 
 export async function resetPassword(token: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
   try {
-    const tokens = await db.select()
-      .from(passwordResetTokens)
+    const consumed = await db.update(passwordResetTokens)
+      .set({ usedAt: new Date() })
       .where(and(
         eq(passwordResetTokens.token, token),
-        gt(passwordResetTokens.expiresAt, new Date())
-      ));
+        gt(passwordResetTokens.expiresAt, new Date()),
+        isNull(passwordResetTokens.usedAt)
+      ))
+      .returning();
 
-    if (tokens.length === 0) {
+    if (consumed.length === 0) {
+      const existing = await db.select()
+        .from(passwordResetTokens)
+        .where(eq(passwordResetTokens.token, token));
+      if (existing.length > 0 && existing[0].usedAt) {
+        return { success: false, error: 'This link has already been used' };
+      }
       return { success: false, error: 'Invalid or expired reset link' };
     }
 
-    const resetToken = tokens[0];
-    if (resetToken.usedAt) {
-      return { success: false, error: 'This link has already been used' };
-    }
-
+    const resetToken = consumed[0];
     const passwordHash = await hashPassword(newPassword);
-
-    await db.update(passwordResetTokens)
-      .set({ usedAt: new Date() })
-      .where(eq(passwordResetTokens.id, resetToken.id));
 
     await db.update(users)
       .set({ passwordHash, updatedAt: new Date() })
@@ -392,25 +393,26 @@ export async function sendMagicLink(email: string, gradeShareToken?: string): Pr
 
 export async function verifyMagicLink(token: string): Promise<{ success: boolean; user?: any; error?: string }> {
   try {
-    const tokens = await db.select()
-      .from(magicLinkTokens)
+    const consumed = await db.update(magicLinkTokens)
+      .set({ usedAt: new Date() })
       .where(and(
         eq(magicLinkTokens.token, token),
-        gt(magicLinkTokens.expiresAt, new Date())
-      ));
+        gt(magicLinkTokens.expiresAt, new Date()),
+        isNull(magicLinkTokens.usedAt)
+      ))
+      .returning();
 
-    if (tokens.length === 0) {
+    if (consumed.length === 0) {
+      const existing = await db.select()
+        .from(magicLinkTokens)
+        .where(eq(magicLinkTokens.token, token));
+      if (existing.length > 0 && existing[0].usedAt) {
+        return { success: false, error: 'This link has already been used' };
+      }
       return { success: false, error: 'Invalid or expired link' };
     }
 
-    const magicToken = tokens[0];
-    if (magicToken.usedAt) {
-      return { success: false, error: 'This link has already been used' };
-    }
-
-    await db.update(magicLinkTokens)
-      .set({ usedAt: new Date() })
-      .where(eq(magicLinkTokens.id, magicToken.id));
+    const magicToken = consumed[0];
 
     let userResults = await db.select().from(users).where(eq(users.email, magicToken.email));
     let isNewUser = false;
