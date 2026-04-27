@@ -25,7 +25,7 @@ TriFused is a production full-stack TypeScript application with an Express backe
 - **Administrative capabilities**: superuser actions, impersonation, user management, Stripe admin actions, reporting controls, and rate-limit overrides.
 - **API credentials and quota-bearing secrets**: user API keys, session cookies, password-reset and verification tokens, magic-link tokens, Stripe/customer identifiers.
 - **Customer and lead data**: email addresses, names, phone numbers, contact submissions, chat leads, booking data, analytics, and onboarding metadata.
-- **Website scan data**: graded URLs, findings, report share tokens, PDFs, and related historical records.
+- **Website scan data**: graded URLs, findings, report share tokens, PDFs, historical scan records, and raw scan metadata such as submitter email, IP address, user agent, and host/network enrichment fields.
 - **Stored files and media**: private media items, shared media, public media, MFT uploads, and signed object-storage URLs.
 - **Application secrets and third-party credentials**: session secret, Stripe keys, OpenAI keys, Google integration credentials, database connection strings.
 
@@ -50,7 +50,7 @@ Authenticated and anonymous users can submit rich inputs including URLs, report 
 
 ### Information Disclosure
 
-The app stores PII, private media, report data, billing metadata, and API keys. Responses, share links, and signed storage URLs must not expose private resources to unauthorized users. Public report and media features must only disclose data intentionally marked public or explicitly shared.
+The app stores PII, private media, report data, billing metadata, and API keys. Responses, share links, signed storage URLs, and portal history endpoints must not expose private resources to unauthorized users. Public report features may use bearer-style share tokens, but those tokens should only grant the public report view they were created for and must not unlock raw internal scan records or act as proof of ownership.
 
 ### Denial of Service
 
@@ -65,8 +65,8 @@ The most important privilege boundaries are public→authenticated, authenticate
 Use these anchors to focus future scans and avoid rescanning obviously dev-only areas:
 
 - **Auth, sessions, redirect handling, impersonation**: `server/replitAuth.ts`, `server/localAuth.ts`, auth/admin sections in `server/routes.ts`.
-- **Public fetch and SSRF surfaces**: `/api/proxy-image`, `/api/grade`, `/mcp/v1/health`, `/api/v1/vibe2a/analyze`, `server/mcpService.ts`, `server/reconService.ts`, `server/securityScanner.ts`, `server/aiReadinessService.ts`.
-- **Website grading and public report exposure**: `/api/grade`, `/api/grade/:id`, `/api/grade/:id/pdf`, `/api/report/:shareToken`, `/api/v1/score`, `server/storage.ts`, `shared/schema.ts`. Treat share-token URLs as intentionally public capability links, but verify that they do not expose requester PII or internal identifiers beyond what the shared report actually needs.
-- **Object storage, media, and file transfer**: `server/objectStorage.ts`, media/MFT routes in `server/routes.ts`, media/share methods in `server/storage.ts`. Pay special attention to private-versus-public media metadata, signed URL issuance, and shared use of `PRIVATE_OBJECT_DIR` across otherwise separate features.
+- **Public fetch and SSRF surfaces**: `/api/proxy-image`, `/api/grade`, `/mcp/v1/health`, `/api/v1/vibe2a/analyze`, `server/mcpService.ts`, `server/reconService.ts`, `server/securityScanner.ts`, `server/aiReadinessService.ts`, `server/seoCardService.ts`.
+- **Website grading, share tokens, and portal scan history**: `/api/grade`, `/api/grade/:id`, `/api/grade/:id/pdf`, `/api/report/:shareToken`, `/api/v1/score`, `/api/user/websites`, `/api/user/scans`, `server/storage.ts`, `shared/schema.ts`. Treat share-token URLs as intentionally public capability links for a specific report only. Do not accept them as proof of website ownership or account entitlement, and review any portal endpoint that returns raw `website_grades` rows because those rows contain fields that the public report intentionally strips.
+- **Object storage, media, and file transfer**: `server/objectStorage.ts`, media/MFT routes in `server/routes.ts`, media/share methods in `server/storage.ts`. Pay special attention to private-versus-public media metadata, signed URL issuance, upload-complete flows, and shared use of `PRIVATE_OBJECT_DIR` across otherwise separate features.
 - **API keys, billing, and quota-bearing flows**: `server/apiService.ts`, API-key routes, Stripe checkout/linking routes, webhook handlers, report/share-token routes.
 - **Sensitive logging / response handling**: request logging middleware in `server/index.ts` and any endpoint returning secrets or signed URLs; only report when the exposure is user-reachable rather than operator-only.
