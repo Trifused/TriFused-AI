@@ -159,69 +159,161 @@ class ApiService {
   }
 
   async consumeApiCall(userId: string, apiKeyId: string, endpoint: string, method: string, statusCode: number, responseTimeMs: number, ipAddress?: string, userAgent?: string, metadata?: { gradeId?: string; shareToken?: string; url?: string; score?: number }) {
-    const quota = await this.getOrCreateQuota(userId);
-    const remaining = quota.totalCalls - quota.usedCalls;
-    
-    // Allow accounts to go negative - don't block on quota exceeded
-    // Just track usage and deduct from packs if available
+    let result: { success: boolean; remaining: number } = { success: false, remaining: 0 };
 
-    const subscriptionRemaining = quota.subscriptionCalls - quota.usedCalls;
-    const useFromPack = subscriptionRemaining <= 0;
+    await this.getOrCreateQuota(userId);
 
-    if (useFromPack) {
-      // Try to deduct from packs if available
-      const packs = await db.select().from(apiCallPacks)
-        .where(and(
-          eq(apiCallPacks.userId, userId),
-          sql`calls_remaining > 0`
-        ))
-        .orderBy(apiCallPacks.purchasedAt)
-        .limit(1);
+    try {
+      await db.transaction(async (tx) => {
+        // Atomically decrement used_calls only when quota is available.
+        // The WHERE condition ties the check and the update into one statement,
+        // preventing concurrent requests from overrunning the limit.
+        const updateResult = await tx.execute(sql`
+          UPDATE api_quotas
+          SET used_calls = used_calls + 1, updated_at = NOW()
+          WHERE user_id = ${userId} AND total_calls > used_calls
+          RETURNING user_id, total_calls, used_calls, subscription_calls, pack_calls
+        `);
 
-      if (packs.length > 0) {
-        await db.update(apiCallPacks)
-          .set({ callsRemaining: packs[0].callsRemaining - 1 })
-          .where(eq(apiCallPacks.id, packs[0].id));
+        if (updateResult.rows.length === 0) {
+          throw new Error('QUOTA_EXCEEDED');
+        }
 
-        await db.update(apiQuotas)
-          .set({
-            usedCalls: quota.usedCalls + 1,
-            packCalls: Math.max(0, quota.packCalls - 1),
-            updatedAt: new Date(),
-          })
-          .where(eq(apiQuotas.userId, userId));
-      } else {
-        // No packs available - still allow call but track negative balance
-        await db.update(apiQuotas)
-          .set({
-            usedCalls: quota.usedCalls + 1,
-            updatedAt: new Date(),
-          })
-          .where(eq(apiQuotas.userId, userId));
+        const updated = updateResult.rows[0] as {
+          user_id: string;
+          total_calls: number;
+          used_calls: number;
+          subscription_calls: number;
+          pack_calls: number;
+        };
+
+        const remaining = updated.total_calls - updated.used_calls;
+
+        // Determine whether this call came from a pack bucket.
+        // subscription_calls - used_calls will be negative when the user
+        // has spent past their subscription allowance and is drawing on packs.
+        const subscriptionRemaining = updated.subscription_calls - updated.used_calls;
+        if (subscriptionRemaining < 0) {
+          const packUpdateResult = await tx.execute(sql`
+            UPDATE api_call_packs
+            SET calls_remaining = calls_remaining - 1
+            WHERE id = (
+              SELECT id FROM api_call_packs
+              WHERE user_id = ${userId} AND calls_remaining > 0
+              ORDER BY purchased_at ASC
+              LIMIT 1
+            ) AND calls_remaining > 0
+            RETURNING id
+          `);
+
+          if (packUpdateResult.rows.length > 0) {
+            await tx.execute(sql`
+              UPDATE api_quotas
+              SET pack_calls = GREATEST(0, pack_calls - 1), updated_at = NOW()
+              WHERE user_id = ${userId}
+            `);
+          }
+        }
+
+        // Log the API call inside the transaction so it only lands when
+        // the quota deduction succeeds.
+        await tx.insert(apiUsageLogs).values({
+          userId,
+          apiKeyId,
+          endpoint,
+          method,
+          statusCode,
+          responseTimeMs,
+          ipAddress,
+          userAgent,
+          metadata: metadata || null,
+        });
+
+        result = { success: true, remaining };
+      });
+    } catch (err: any) {
+      if (err.message === 'QUOTA_EXCEEDED') {
+        return { success: false, remaining: 0 };
       }
-    } else {
-      await db.update(apiQuotas)
-        .set({
-          usedCalls: quota.usedCalls + 1,
-          updatedAt: new Date(),
-        })
-        .where(eq(apiQuotas.userId, userId));
+      throw err;
     }
 
-    // Always log the API call
-    await db.insert(apiUsageLogs).values({
-      userId,
-      apiKeyId,
-      endpoint,
-      method,
-      statusCode,
-      responseTimeMs,
-      ipAddress,
-      userAgent,
-      metadata: metadata || null,
-    });
+    return result;
+  }
 
-    return { success: true, remaining: remaining - 1 };
+  /**
+   * Atomically reserve one API quota unit before performing any expensive work.
+   * This prevents concurrent requests from triggering multiple unpaid scans.
+   * Call logApiCall() afterward to record the outcome.
+   * Returns { reserved: true } when a quota slot was secured, { reserved: false } when
+   * the quota is exhausted.
+   */
+  async reserveApiCall(userId: string): Promise<{ reserved: boolean; remaining: number }> {
+    await this.getOrCreateQuota(userId);
+
+    const result = { reserved: false, remaining: 0 };
+
+    try {
+      await db.transaction(async (tx) => {
+        const updateResult = await tx.execute(sql`
+          UPDATE api_quotas
+          SET used_calls = used_calls + 1, updated_at = NOW()
+          WHERE user_id = ${userId} AND total_calls > used_calls
+          RETURNING user_id, total_calls, used_calls, subscription_calls, pack_calls
+        `);
+
+        if (updateResult.rows.length === 0) {
+          throw new Error('QUOTA_EXCEEDED');
+        }
+
+        const updated = updateResult.rows[0] as {
+          user_id: string;
+          total_calls: number;
+          used_calls: number;
+          subscription_calls: number;
+          pack_calls: number;
+        };
+
+        const remaining = updated.total_calls - updated.used_calls;
+
+        // Deduct from the oldest pack when the subscription allowance is spent.
+        // A single UPDATE with a subquery ensures the pack decrement and the
+        // guard condition (calls_remaining > 0) are evaluated atomically,
+        // preventing counter drift under concurrency.
+        const subscriptionRemaining = updated.subscription_calls - updated.used_calls;
+        if (subscriptionRemaining < 0) {
+          const packUpdateResult = await tx.execute(sql`
+            UPDATE api_call_packs
+            SET calls_remaining = calls_remaining - 1
+            WHERE id = (
+              SELECT id FROM api_call_packs
+              WHERE user_id = ${userId} AND calls_remaining > 0
+              ORDER BY purchased_at ASC
+              LIMIT 1
+            ) AND calls_remaining > 0
+            RETURNING id
+          `);
+
+          if (packUpdateResult.rows.length > 0) {
+            await tx.execute(sql`
+              UPDATE api_quotas
+              SET pack_calls = GREATEST(0, pack_calls - 1), updated_at = NOW()
+              WHERE user_id = ${userId}
+            `);
+          }
+        }
+
+        result.reserved = true;
+        result.remaining = remaining;
+      });
+    } catch (err: any) {
+      if (err.message === 'QUOTA_EXCEEDED') {
+        return { reserved: false, remaining: 0 };
+      }
+      throw err;
+    }
+
+    return result;
   }
 
   async logApiCall(

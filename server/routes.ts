@@ -5321,7 +5321,7 @@ Your primary goal is to help users AND capture their contact information natural
 
       const callerOwnsGrade = apiKeyUserId && grade.userId === apiKeyUserId;
       if (apiKeyUserId && apiKeyId) {
-        await apiService.consumeApiCall(
+        const consumeResult = await apiService.consumeApiCall(
           apiKeyUserId,
           apiKeyId,
           "/api/v1/score",
@@ -5337,6 +5337,9 @@ Your primary goal is to help users AND capture their contact information natural
             score: grade.overallScore,
           }
         );
+        if (!consumeResult.success) {
+          return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
+        }
       } else {
         apiService.logApiCall(
           "/api/v1/score",
@@ -5360,18 +5363,10 @@ Your primary goal is to help users AND capture their contact information natural
 
   // POST endpoint to run a scan and get CI/CD response
   app.post("/api/v1/score", optionalApiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
+    const startTime = Date.now();
     try {
       const postApiKeyUserId = res.locals.userId || null;
       const postApiKeyId = res.locals.apiKey?.id || null;
-
-      // Enforce quota before doing any work (scan or redirect)
-      if (postApiKeyUserId && postApiKeyId) {
-        const quota = await apiService.getOrCreateQuota(postApiKeyUserId);
-        const remaining = quota.totalCalls - quota.usedCalls;
-        if (remaining <= 0) {
-          return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
-        }
-      }
 
       const { url, threshold, forceRefresh } = req.body;
       
@@ -5388,6 +5383,16 @@ Your primary goal is to help users AND capture their contact information natural
         normalizedUrl = "https://" + normalizedUrl;
       }
 
+      // Atomically reserve quota BEFORE any expensive work.
+      // This ensures concurrent requests cannot all slip past the quota guard
+      // and trigger multiple unpaid scans simultaneously.
+      if (postApiKeyUserId && postApiKeyId) {
+        const reservation = await apiService.reserveApiCall(postApiKeyUserId);
+        if (!reservation.reserved) {
+          return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
+        }
+      }
+
       // Check for existing grade first (unless forceRefresh)
       if (!forceRefresh) {
         const existingGrades = await storage.getWebsiteGradesByUrl(normalizedUrl);
@@ -5395,14 +5400,21 @@ Your primary goal is to help users AND capture their contact information natural
           const recent = existingGrades[0];
           const hoursSinceLastScan = (Date.now() - new Date(recent.createdAt).getTime()) / (1000 * 60 * 60);
           if (hoursSinceLastScan < 24) {
-            // Redirect to GET endpoint for cached result
-            const redirectUrl = `/api/v1/score?url=${encodeURIComponent(normalizedUrl)}${threshold ? `&threshold=${threshold}` : ""}`;
-            return res.redirect(307, redirectUrl);
+            // Serve the cached result inline (no redirect) so the quota reservation
+            // made above is not double-charged by a GET that carries the API key.
+            const internalGetUrl = `${req.protocol}://${req.get("host")}/api/v1/score?url=${encodeURIComponent(normalizedUrl)}${threshold ? `&threshold=${threshold}` : ""}`;
+            const getResponse = await fetch(internalGetUrl);
+            const responseTime = Date.now() - startTime;
+            const getBody = await getResponse.json();
+            if (postApiKeyUserId && postApiKeyId) {
+              apiService.logApiCall("/api/v1/score", "POST", getResponse.status, responseTime, postApiKeyUserId, postApiKeyId, req.ip || undefined, req.headers["user-agent"] as string | undefined, { url: normalizedUrl, score: getBody.overallScore });
+            }
+            return res.status(getResponse.status).json(getBody);
           }
         }
       }
 
-      // Run a new scan
+      // Run a new scan (expensive work — quota has already been reserved above)
       const gradeResponse = await fetch(`${req.protocol}://${req.get("host")}/api/grade`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5414,9 +5426,18 @@ Your primary goal is to help users AND capture their contact information natural
         return res.status(gradeResponse.status).json({ error: error.error || "Scan failed", status: "error" });
       }
 
-      // Now redirect to GET for the structured response
-      const redirectUrl = `/api/v1/score?url=${encodeURIComponent(normalizedUrl)}${threshold ? `&threshold=${threshold}` : ""}`;
-      return res.redirect(307, redirectUrl);
+      // Fetch the structured response from GET without sending the API key header
+      // so that GET does not attempt a second quota deduction.
+      const internalGetUrl = `${req.protocol}://${req.get("host")}/api/v1/score?url=${encodeURIComponent(normalizedUrl)}${threshold ? `&threshold=${threshold}` : ""}`;
+      const getResponse = await fetch(internalGetUrl);
+      const responseTime = Date.now() - startTime;
+      const getBody = await getResponse.json();
+
+      if (postApiKeyUserId && postApiKeyId) {
+        apiService.logApiCall("/api/v1/score", "POST", getResponse.status, responseTime, postApiKeyUserId, postApiKeyId, req.ip || undefined, req.headers["user-agent"] as string | undefined, { url: normalizedUrl, score: getBody.overallScore });
+      }
+
+      return res.status(getResponse.status).json(getBody);
     } catch (error) {
       console.error("CI/CD score POST error:", error);
       res.status(500).json({ error: "Failed to run scan", status: "error" });
@@ -5467,14 +5488,16 @@ Your primary goal is to help users AND capture their contact information natural
         chargeUserId = apiKeyRecord.userId;
       }
 
-      // Enforce quota before doing any work
-      const quota = await apiService.getOrCreateQuota(chargeUserId);
-      const remaining = quota.totalCalls - quota.usedCalls;
-      if (remaining <= 0) {
+      // Atomically reserve quota BEFORE the internal GET call (which may trigger
+      // an upstream scan). This prevents concurrent requests from slipping past
+      // the quota guard and running multiple unpaid scans simultaneously.
+      const reservation = await apiService.reserveApiCall(chargeUserId);
+      if (!reservation.reserved) {
         return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
       }
 
-      // Call the internal score endpoint with session auth
+      // Call the internal score endpoint with session auth but WITHOUT forwarding
+      // any API key header so the GET route does not attempt a second deduction.
       const thresholdNum = parseInt(threshold as string) || 70;
       const internalUrl = `${req.protocol}://${req.get("host")}/api/v1/score?url=${encodeURIComponent(normalizedUrl)}&threshold=${thresholdNum}`;
       
@@ -5484,16 +5507,16 @@ Your primary goal is to help users AND capture their contact information natural
 
       const response = await fetch(internalUrl, { headers });
       const data = await response.json();
-      
-      // Log usage and deduct from quota
       const responseTime = Date.now() - startTime;
-      await apiService.consumeApiCall(
-        chargeUserId,
-        apiKeyId || undefined,
+
+      // Log the call outcome now that we have the actual status/timing.
+      apiService.logApiCall(
         "/api/v1/test-score",
         "POST",
         response.status,
         responseTime,
+        chargeUserId,
+        apiKeyId || null,
         req.ip || undefined,
         req.headers["user-agent"] as string | undefined,
         {
@@ -5504,14 +5527,11 @@ Your primary goal is to help users AND capture their contact information natural
         }
       );
       
-      // Get updated quota for response
-      const updatedQuota = await apiService.getOrCreateQuota(chargeUserId);
-      
       return res.status(response.status).json({
         ...data,
         _testedWithApiKey: !!apiKeyId,
         _apiKeyName: apiKeyRecord?.name,
-        _quotaRemaining: updatedQuota.totalCalls - updatedQuota.usedCalls
+        _quotaRemaining: reservation.remaining
       });
     } catch (error) {
       console.error("Test score error:", error);
@@ -6156,33 +6176,32 @@ Your primary goal is to help users AND capture their contact information natural
       const { url } = req.body;
       if (!url) return res.status(400).json({ error: "URL is required" });
 
-      // Check if user has quota
-      const quota = await apiService.getUserQuota(userId);
-      const remaining = quota.totalCalls - quota.usedCalls;
-      if (remaining <= 0) {
-        return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
+      // Validate URL before reserving quota so a bad URL doesn't consume a slot.
+      const urlValidation = await validateUrl(url);
+      if (!urlValidation.valid) {
+        return res.status(400).json({ error: urlValidation.error });
       }
 
-      // Get or create a test API key for this user (for tracking purposes)
+      // Get or create a portal tracking key before reserving quota.
       let keys = await apiService.getApiKeysByUser(userId);
       let apiKeyId: string;
       if (keys.length === 0) {
-        // Create a default test key
         const newKey = await apiService.createApiKey(userId, "Portal Test Key");
         apiKeyId = newKey.id;
       } else {
         apiKeyId = keys[0].id;
       }
 
-      const startTime = Date.now();
-      
-      // Validate URL
-      const urlValidation = await validateUrl(url);
-      if (!urlValidation.valid) {
-        return res.status(400).json({ error: urlValidation.error });
+      // Atomically reserve quota BEFORE running the scan so concurrent requests
+      // cannot each pass the quota check and trigger multiple unpaid scans.
+      const reservation = await apiService.reserveApiCall(userId);
+      if (!reservation.reserved) {
+        return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
       }
 
-      // Make internal request to the grader endpoint
+      const startTime = Date.now();
+
+      // Make internal request to the grader endpoint (quota already secured above).
       const gradeResponse = await fetch(`http://localhost:${process.env.PORT || 5000}/api/grade`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -6192,31 +6211,24 @@ Your primary goal is to help users AND capture their contact information natural
       const responseTime = Date.now() - startTime;
       const gradeResult = await gradeResponse.json();
 
-      // Consume API call
-      const consumeResult = await apiService.consumeApiCall(
-        userId,
-        apiKeyId,
+      // Log the call outcome now that we have the actual status/timing.
+      apiService.logApiCall(
         '/api/v1/score',
         'POST',
         gradeResponse.status,
         responseTime,
+        userId,
+        apiKeyId,
         req.ip || undefined,
         req.headers['user-agent'] as string | undefined
       );
-
-      if (!consumeResult.success) {
-        return res.status(403).json({ error: "API call failed", quotaExceeded: true });
-      }
-
-      // Get updated quota
-      const updatedQuota = await apiService.getUserQuota(userId);
 
       res.json({
         success: true,
         result: gradeResult,
         quotaUsed: 1,
-        quotaRemaining: consumeResult.remaining,
-        quota: updatedQuota,
+        quotaRemaining: reservation.remaining,
+        quota: { remaining: reservation.remaining },
       });
     } catch (error) {
       console.error("Run grader error:", error);
