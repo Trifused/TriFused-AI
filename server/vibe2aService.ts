@@ -10,6 +10,7 @@ import {
   Vibe2AAIReadinessBreakdown,
 } from "../shared/vibe2a";
 import * as cheerio from "cheerio";
+import { validateUrlForSSRF, safeFetch } from "./utils/ssrfProtection";
 
 export interface Vibe2AServiceOptions {
   includeAiReadiness?: boolean;
@@ -163,26 +164,7 @@ export class Vibe2AService {
   }
 
   private async validateUrl(url: string): Promise<{ valid: boolean; error?: string }> {
-    try {
-      const parsedUrl = new URL(url);
-      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-        return { valid: false, error: "Only HTTP and HTTPS URLs are allowed" };
-      }
-
-      const hostname = parsedUrl.hostname.toLowerCase();
-      const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]', 'metadata.google.internal', '169.254.169.254'];
-      if (blockedHosts.includes(hostname)) {
-        return { valid: false, error: "This URL cannot be analyzed" };
-      }
-
-      if (/^10\.|^172\.(1[6-9]|2[0-9]|3[01])\.|^192\.168\./.test(hostname)) {
-        return { valid: false, error: "Private IP addresses cannot be analyzed" };
-      }
-
-      return { valid: true };
-    } catch {
-      return { valid: false, error: "Invalid URL format" };
-    }
+    return validateUrlForSSRF(url);
   }
 
   private async fetchWebsite(url: string, timeout: number): Promise<{
@@ -197,16 +179,14 @@ export class Vibe2AService {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), timeout);
 
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
         method: 'GET',
         headers: {
           'User-Agent': 'Vibe2A/1.0 (https://vibe2a.com; AI Readiness Scanner)',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.5',
         },
-        signal: controller.signal,
-        redirect: 'follow',
-      });
+      }, controller.signal);
 
       clearTimeout(timeoutId);
 
