@@ -6052,12 +6052,12 @@ Your primary goal is to help users AND capture their contact information natural
 
       if (existingUser) {
         userId = existingUser.id;
-        // Check if they already have an active trial key
+        // Check if they already have any trial key (active or revoked) to prevent quota bypass
         const existingKeys = await apiService.getApiKeysByUser(userId);
-        const activeTrialKey = existingKeys.find(k => k.name === 'Trial API Key' && k.isActive === 1);
-        if (activeTrialKey) {
+        const anyTrialKey = existingKeys.find(k => k.name === 'Trial API Key');
+        if (anyTrialKey) {
           return res.status(400).json({ 
-            error: "You already have an active trial API key. Please use that key or login to your portal account."
+            error: "A trial API key has already been issued for this account. Please login to your portal account."
           });
         }
       } else {
@@ -7340,9 +7340,14 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // Get email from a checkout session (for pre-filling signup form)
-  app.get("/api/checkout-session-email", async (req: Request, res: Response) => {
+  // Get email from a checkout session (authenticated users only)
+  app.get("/api/checkout-session-email", isAuthenticated, async (req: any, res: Response) => {
     try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
       const sessionId = req.query.session_id as string;
       if (!sessionId) {
         return res.status(400).json({ error: "session_id is required" });
@@ -7354,13 +7359,32 @@ Your primary goal is to help users AND capture their contact information natural
       }
 
       const customerObj = typeof checkoutSession.customer === 'object' && checkoutSession.customer 
-        ? checkoutSession.customer as { email?: string }
+        ? checkoutSession.customer as { id: string; email?: string }
         : null;
-      const email = checkoutSession.customer_email || 
-                    checkoutSession.customer_details?.email ||
-                    customerObj?.email || null;
+      const sessionCustomerId = customerObj?.id || (typeof checkoutSession.customer === 'string' ? checkoutSession.customer : null);
+      const sessionEmail = checkoutSession.customer_email || 
+                           checkoutSession.customer_details?.email ||
+                           customerObj?.email || null;
 
-      res.json({ email });
+      // SECURITY: Verify the authenticated user owns this checkout session.
+      // The session must belong to the caller — either by matching their email
+      // or their existing Stripe customer ID. Possession of a session ID alone
+      // is not sufficient proof of ownership.
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const emailsMatch = sessionEmail && user.email &&
+        sessionEmail.toLowerCase() === user.email.toLowerCase();
+      const customerIdsMatch = user.stripeCustomerId && sessionCustomerId &&
+        user.stripeCustomerId === sessionCustomerId;
+
+      if (!emailsMatch && !customerIdsMatch) {
+        return res.status(403).json({ error: "This session does not belong to your account" });
+      }
+
+      res.json({ email: sessionEmail });
     } catch (error) {
       console.error("Get checkout session email error:", error);
       res.status(500).json({ error: "Failed to retrieve session" });
