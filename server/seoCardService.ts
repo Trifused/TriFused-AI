@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { validateUrlForSSRF, safeFetch } from './utils/ssrfProtection';
 
 export interface SEOCardFinding {
   category: 'seo-card';
@@ -38,26 +39,36 @@ export interface SEOCardResult {
 
 async function fetchImageDimensions(imageUrl: string): Promise<{ width: number; height: number } | null> {
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const headController = new AbortController();
+    const headTimeout = setTimeout(() => headController.abort(), 5000);
     
-    const response = await fetch(imageUrl, {
-      method: 'HEAD',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; SEOCardChecker/1.0)',
-      },
-    });
-    clearTimeout(timeoutId);
-    
-    // We can't get dimensions from HEAD request, try to get the image
-    if (response.ok) {
-      const imgResponse = await fetch(imageUrl, {
-        signal: AbortSignal.timeout(8000),
+    const response = await safeFetch(
+      imageUrl,
+      {
+        method: 'HEAD',
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; SEOCardChecker/1.0)',
         },
-      });
+      },
+      headController.signal,
+    );
+    clearTimeout(headTimeout);
+    
+    // We can't get dimensions from HEAD request, try to get the image
+    if (response.ok) {
+      const getController = new AbortController();
+      const getTimeout = setTimeout(() => getController.abort(), 8000);
+      
+      const imgResponse = await safeFetch(
+        imageUrl,
+        {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; SEOCardChecker/1.0)',
+          },
+        },
+        getController.signal,
+      );
+      clearTimeout(getTimeout);
       
       if (imgResponse.ok) {
         const buffer = await imgResponse.arrayBuffer();
@@ -349,76 +360,91 @@ export async function validateSEOCard(
     
     // Try to fetch and check image dimensions using the absolute URL
     if (absoluteOgImage) {
-      ogImageDimensions = await fetchImageDimensions(absoluteOgImage);
-      
-      if (ogImageDimensions) {
-        const { width, height } = ogImageDimensions;
-        const aspectRatio = width / height;
-        const idealAspectRatio = 1.91;
+      // SSRF protection: validate the og:image URL before fetching
+      const ssrfCheck = await validateUrlForSSRF(absoluteOgImage);
+      if (!ssrfCheck.valid) {
+        findings.push({
+          category: 'seo-card',
+          subcategory: 'image-spec',
+          issue: 'og:image URL points to a disallowed or private address',
+          impact: 'Image cannot be verified; social platforms may not display the image',
+          priority: 'important',
+          howToFix: 'Use a publicly accessible absolute URL for og:image',
+          passed: false,
+        });
+        imageSpecScore -= 20;
+      } else {
+        ogImageDimensions = await fetchImageDimensions(absoluteOgImage);
         
-        if (width === 1200 && height === 630) {
-          findings.push({
-            category: 'seo-card',
-            subcategory: 'image-spec',
-            issue: 'og:image has optimal dimensions (1200×630)',
-            impact: 'Perfect size for social media previews',
-            priority: 'optional',
-            howToFix: '',
-            passed: true,
-          });
-        } else if (width >= 1200 && Math.abs(aspectRatio - idealAspectRatio) < 0.1) {
-          findings.push({
-            category: 'seo-card',
-            subcategory: 'image-spec',
-            issue: `og:image dimensions ${width}×${height} (good aspect ratio)`,
-            impact: 'Image will display well on social platforms',
-            priority: 'optional',
-            howToFix: '',
-            passed: true,
-          });
-        } else if (width < 600 || height < 315) {
-          findings.push({
-            category: 'seo-card',
-            subcategory: 'image-spec',
-            issue: `og:image too small (${width}×${height}, recommended: 1200×630)`,
-            impact: 'Image may appear blurry or be rejected by platforms',
-            priority: 'important',
-            howToFix: 'Use a larger image, ideally 1200×630 pixels',
-            passed: false,
-          });
-          imageSpecScore -= 20;
-        } else if (Math.abs(aspectRatio - idealAspectRatio) > 0.3) {
-          findings.push({
-            category: 'seo-card',
-            subcategory: 'image-spec',
-            issue: `og:image aspect ratio ${aspectRatio.toFixed(2)}:1 (recommended: 1.91:1)`,
-            impact: 'Image may be cropped awkwardly on social platforms',
-            priority: 'important',
-            howToFix: 'Use 1.91:1 aspect ratio (e.g., 1200×630)',
-            passed: false,
-          });
-          imageSpecScore -= 15;
+        if (ogImageDimensions) {
+          const { width, height } = ogImageDimensions;
+          const aspectRatio = width / height;
+          const idealAspectRatio = 1.91;
+          
+          if (width === 1200 && height === 630) {
+            findings.push({
+              category: 'seo-card',
+              subcategory: 'image-spec',
+              issue: 'og:image has optimal dimensions (1200×630)',
+              impact: 'Perfect size for social media previews',
+              priority: 'optional',
+              howToFix: '',
+              passed: true,
+            });
+          } else if (width >= 1200 && Math.abs(aspectRatio - idealAspectRatio) < 0.1) {
+            findings.push({
+              category: 'seo-card',
+              subcategory: 'image-spec',
+              issue: `og:image dimensions ${width}×${height} (good aspect ratio)`,
+              impact: 'Image will display well on social platforms',
+              priority: 'optional',
+              howToFix: '',
+              passed: true,
+            });
+          } else if (width < 600 || height < 315) {
+            findings.push({
+              category: 'seo-card',
+              subcategory: 'image-spec',
+              issue: `og:image too small (${width}×${height}, recommended: 1200×630)`,
+              impact: 'Image may appear blurry or be rejected by platforms',
+              priority: 'important',
+              howToFix: 'Use a larger image, ideally 1200×630 pixels',
+              passed: false,
+            });
+            imageSpecScore -= 20;
+          } else if (Math.abs(aspectRatio - idealAspectRatio) > 0.3) {
+            findings.push({
+              category: 'seo-card',
+              subcategory: 'image-spec',
+              issue: `og:image aspect ratio ${aspectRatio.toFixed(2)}:1 (recommended: 1.91:1)`,
+              impact: 'Image may be cropped awkwardly on social platforms',
+              priority: 'important',
+              howToFix: 'Use 1.91:1 aspect ratio (e.g., 1200×630)',
+              passed: false,
+            });
+            imageSpecScore -= 15;
+          } else {
+            findings.push({
+              category: 'seo-card',
+              subcategory: 'image-spec',
+              issue: `og:image dimensions ${width}×${height}`,
+              impact: 'Image should display adequately on social platforms',
+              priority: 'optional',
+              howToFix: '',
+              passed: true,
+            });
+          }
         } else {
           findings.push({
             category: 'seo-card',
             subcategory: 'image-spec',
-            issue: `og:image dimensions ${width}×${height}`,
-            impact: 'Image should display adequately on social platforms',
+            issue: 'Could not verify og:image dimensions',
+            impact: 'Unable to confirm image meets specifications',
             priority: 'optional',
-            howToFix: '',
-            passed: true,
+            howToFix: 'Ensure image is 1200×630 pixels for optimal display',
+            passed: true, // Don't penalize if we can't check
           });
         }
-      } else {
-        findings.push({
-          category: 'seo-card',
-          subcategory: 'image-spec',
-          issue: 'Could not verify og:image dimensions',
-          impact: 'Unable to confirm image meets specifications',
-          priority: 'optional',
-          howToFix: 'Ensure image is 1200×630 pixels for optimal display',
-          passed: true, // Don't penalize if we can't check
-        });
       }
     }
   }
