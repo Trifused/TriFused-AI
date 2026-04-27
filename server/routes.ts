@@ -412,6 +412,33 @@ const hasFtpAccess = async (req: any, res: Response, next: NextFunction) => {
   }
 };
 
+const pendingUploadTokens = new Map<string, { userId: string; expiresAt: number }>();
+
+function registerPendingUploadToken(normalizedPath: string, userId: string, ttlMs: number = 900_000) {
+  pendingUploadTokens.set(normalizedPath, { userId, expiresAt: Date.now() + ttlMs });
+}
+
+function consumePendingUploadToken(normalizedPath: string, userId: string): boolean {
+  const entry = pendingUploadTokens.get(normalizedPath);
+  if (!entry) return false;
+  if (entry.userId !== userId) return false;
+  if (Date.now() > entry.expiresAt) {
+    pendingUploadTokens.delete(normalizedPath);
+    return false;
+  }
+  pendingUploadTokens.delete(normalizedPath);
+  return true;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of pendingUploadTokens) {
+    if (now > entry.expiresAt) {
+      pendingUploadTokens.delete(key);
+    }
+  }
+}, 300_000);
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -2594,8 +2621,10 @@ Your primary goal is to help users AND capture their contact information natural
       const uniqueItems = allShared.filter((item, index, self) => 
         index === self.findIndex(i => i.id === item.id)
       );
+
+      const sanitizedItems = uniqueItems.map(({ url: _url, ...rest }) => rest);
       
-      res.json(uniqueItems);
+      res.json(sanitizedItems);
     } catch (error: any) {
       console.error("Get shared media error:", error);
       res.status(500).json({ error: "Failed to fetch shared media" });
@@ -2646,8 +2675,11 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.post("/api/media/upload-url", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const objectStorageService = new ObjectStorageService();
       const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const normalizedPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      registerPendingUploadToken(normalizedPath, userId);
       res.json({ uploadURL });
     } catch (error: any) {
       console.error("Media upload URL error:", error);
@@ -2699,6 +2731,12 @@ Your primary goal is to help users AND capture their contact information natural
       const { uploadURL, fileName, fileSize, title, description, type } = validatedData;
 
       const objectStorageService = new ObjectStorageService();
+      const normalizedPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+
+      if (!consumePendingUploadToken(normalizedPath, userId)) {
+        return res.status(403).json({ error: "Upload URL was not issued to this user or has expired" });
+      }
+
       const objectPath = await objectStorageService.trySetObjectEntityAclPolicy(
         uploadURL,
         {
