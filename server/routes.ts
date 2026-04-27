@@ -5259,7 +5259,7 @@ Your primary goal is to help users AND capture their contact information natural
         
         // Metadata
         meta: {
-          ...(apiKeyUserId ? {
+          ...(apiKeyUserId && grade.userId === apiKeyUserId ? {
             scanId: grade.id,
             shareToken: grade.shareToken,
             reportUrl: grade.shareToken ? `${req.protocol}://${req.get("host")}/report/${grade.shareToken}` : null,
@@ -5281,6 +5281,7 @@ Your primary goal is to help users AND capture their contact information natural
       
       const responseTime = Date.now() - startTime;
 
+      const callerOwnsGrade = apiKeyUserId && grade.userId === apiKeyUserId;
       if (apiKeyUserId && apiKeyId) {
         await apiService.consumeApiCall(
           apiKeyUserId,
@@ -5293,7 +5294,7 @@ Your primary goal is to help users AND capture their contact information natural
           req.headers["user-agent"] as string | undefined,
           {
             gradeId: grade.id,
-            shareToken: grade.shareToken || undefined,
+            ...(callerOwnsGrade ? { shareToken: grade.shareToken || undefined } : {}),
             url: normalizedUrl,
             score: grade.overallScore,
           }
@@ -6093,7 +6094,15 @@ Your primary goal is to help users AND capture their contact information natural
       const stats = await apiService.getUsageStats(userId, days);
       const recent = await apiService.getRecentUsage(userId, 20);
 
-      res.json({ stats, recent });
+      const sanitizedRecent = recent.map((entry: any) => {
+        if (entry.metadata && typeof entry.metadata === "object") {
+          const { shareToken: _removed, ...safeMetadata } = entry.metadata;
+          return { ...entry, metadata: safeMetadata };
+        }
+        return entry;
+      });
+
+      res.json({ stats, recent: sanitizedRecent });
     } catch (error) {
       console.error("Get API usage error:", error);
       res.status(500).json({ error: "Failed to get API usage" });

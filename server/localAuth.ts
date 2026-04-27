@@ -212,7 +212,11 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
           .from(websiteGrades)
           .where(eq(websiteGrades.shareToken, verificationToken.gradeShareToken));
         
-        if (grade) {
+        const [verifyingUser] = await db.select().from(users).where(eq(users.id, verificationToken.userId));
+        const gradeUnclaimed = !grade?.userId;
+        const emailMatches = verifyingUser?.email && grade?.email && grade.email.toLowerCase() === verifyingUser.email.toLowerCase();
+        
+        if (grade && gradeUnclaimed && emailMatches) {
           // Link the grade to the user
           await db.update(websiteGrades)
             .set({ userId: verificationToken.userId })
@@ -268,6 +272,12 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
             });
             console.log(`[Auth] Linked scan ${grade.id} to user website ${websiteId}`);
           }
+        } else if (!grade) {
+          console.log(`[Auth] No grade found with shareToken ${verificationToken.gradeShareToken}`);
+        } else if (!gradeUnclaimed) {
+          console.log(`[Auth] Grade ${verificationToken.gradeShareToken} already claimed by another user — skipping link`);
+        } else {
+          console.log(`[Auth] Grade ${verificationToken.gradeShareToken} email does not match verified user — skipping link`);
         }
       } catch (gradeError) {
         console.error('[Auth] Failed to link grade to user:', gradeError);
@@ -472,7 +482,10 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
           .from(websiteGrades)
           .where(eq(websiteGrades.shareToken, magicToken.gradeShareToken));
         
-        if (grade) {
+        const gradeUnclaimed = !grade?.userId;
+        const emailMatches = magicToken.email && grade?.email && grade.email.toLowerCase() === magicToken.email.toLowerCase();
+        
+        if (grade && gradeUnclaimed && emailMatches) {
           // Link the grade to the user
           await db.update(websiteGrades)
             .set({ userId: user.id })
@@ -528,6 +541,12 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
             });
             console.log(`[Auth] Linked scan ${grade.id} to user website ${websiteId}`);
           }
+        } else if (!grade) {
+          console.log(`[Auth] No grade found with shareToken ${magicToken.gradeShareToken}`);
+        } else if (!gradeUnclaimed) {
+          console.log(`[Auth] Grade ${magicToken.gradeShareToken} already claimed by another user — skipping link`);
+        } else {
+          console.log(`[Auth] Grade ${magicToken.gradeShareToken} email does not match magic link email — skipping link`);
         }
       } catch (gradeError) {
         console.error('[Auth] Failed to link grade to user:', gradeError);

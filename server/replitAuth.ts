@@ -249,7 +249,11 @@ export async function setupAuth(app: Express) {
                   .from(websiteGrades)
                   .where(eq(websiteGrades.shareToken, onboardingContext.gradeShareToken));
                 
-                if (grade) {
+                const userEmail = user.claims?.email as string | undefined;
+                const gradeUnclaimed = !grade?.userId;
+                const emailMatches = userEmail && grade?.email && grade.email.toLowerCase() === userEmail.toLowerCase();
+                
+                if (grade && gradeUnclaimed && emailMatches) {
                   // Link the grade to the user
                   await db.update(websiteGrades)
                     .set({ userId: userId })
@@ -309,8 +313,12 @@ export async function setupAuth(app: Express) {
                     });
                     console.log(`[Auth] Linked scan ${grade.id} to website ${websiteId}`);
                   }
-                } else {
+                } else if (!grade) {
                   console.log(`[Auth] No grade found with shareToken ${onboardingContext.gradeShareToken}`);
+                } else if (!gradeUnclaimed) {
+                  console.log(`[Auth] Grade ${onboardingContext.gradeShareToken} already claimed by another user — skipping link`);
+                } else {
+                  console.log(`[Auth] Grade ${onboardingContext.gradeShareToken} email does not match authenticated user — skipping link`);
                 }
               } catch (gradeError) {
                 console.error('[Auth] Failed to link grade to user:', gradeError);
