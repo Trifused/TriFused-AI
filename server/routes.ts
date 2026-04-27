@@ -2612,15 +2612,31 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  app.get("/api/media/:id", async (req, res: any) => {
+  app.get("/api/media/:id", isAuthenticated, async (req: any, res: any) => {
     try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
       const { id } = req.params;
       const item = await storage.getMediaItem(id);
       
       if (!item) {
         return res.status(404).json({ error: "Media not found" });
       }
-      
+
+      const isOwner = item.uploadedBy === userId;
+      const isPublic = item.status === "public";
+      const isAdmin = user?.role === "superuser";
+
+      if (!isOwner && !isPublic && !isAdmin) {
+        const sharedWithUser = await storage.getMediaSharedWithUser(userId);
+        const sharedWithEmail = user?.email ? await storage.getMediaSharedWithEmail(user.email) : [];
+        const hasAccess = [...sharedWithUser, ...sharedWithEmail].some(m => m.id === id);
+
+        if (!hasAccess) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
       res.json(item);
     } catch (error: any) {
       console.error("Get media error:", error);
