@@ -1,5 +1,15 @@
 import { Resend } from 'resend';
 
+function escapeHtml(value: string | null | undefined): string {
+  if (value == null) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 let connectionSettings: any;
 
 async function getCredentials() {
@@ -73,7 +83,7 @@ export async function sendPortalInviteEmail(
               <p style="color: #94a3b8; margin: 0;">AI-Native Technology Services</p>
             </div>
             
-            <h2 style="color: #ffffff; font-size: 24px; margin-bottom: 16px;">Welcome, ${name}!</h2>
+            <h2 style="color: #ffffff; font-size: 24px; margin-bottom: 16px;">Welcome, ${escapeHtml(name)}!</h2>
             
             <p style="color: #cbd5e1; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
               Your TriFused Portal account has been created. You can now access your dashboard to manage your services, view reports, and collaborate with your team.
@@ -494,38 +504,38 @@ export async function sendServiceLeadNotificationEmail(
               
               <div style="margin-bottom: 12px;">
                 <span style="color: #e2e8f0; font-size: 12px; font-weight: 600;">Email:</span><br>
-                <a href="mailto:${data.email}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${data.email}</a>
+                <a href="mailto:${escapeHtml(data.email)}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${escapeHtml(data.email)}</a>
               </div>
               
               ${data.businessName ? `
               <div style="margin-bottom: 12px;">
                 <span style="color: #e2e8f0; font-size: 12px; font-weight: 600;">Business:</span><br>
-                <span style="color: #ffffff; font-size: 16px;">${data.businessName}</span>
+                <span style="color: #ffffff; font-size: 16px;">${escapeHtml(data.businessName)}</span>
               </div>
               ` : ''}
               
               ${data.phoneNumber ? `
               <div style="margin-bottom: 12px;">
                 <span style="color: #e2e8f0; font-size: 12px; font-weight: 600;">Phone:</span><br>
-                <a href="tel:${data.phoneNumber}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${data.phoneNumber}</a>
+                <a href="tel:${escapeHtml(data.phoneNumber)}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${escapeHtml(data.phoneNumber)}</a>
               </div>
               ` : ''}
               
               <div style="margin-bottom: 12px;">
                 <span style="color: #e2e8f0; font-size: 12px; font-weight: 600;">Location:</span><br>
-                <span style="color: #ffffff; font-size: 16px;">${location}</span>
+                <span style="color: #ffffff; font-size: 16px;">${escapeHtml(location)}</span>
               </div>
             </div>
             
             <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 24px; margin-bottom: 24px;">
               <h3 style="color: #22d3ee; margin: 0 0 16px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">Services Interested</h3>
-              <span style="color: #ffffff; font-size: 16px;">${services}</span>
+              <span style="color: #ffffff; font-size: 16px;">${escapeHtml(services)}</span>
             </div>
             
             ${data.message ? `
             <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 24px; margin-bottom: 24px;">
               <h3 style="color: #22d3ee; margin: 0 0 16px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">Message</h3>
-              <p style="color: #ffffff; font-size: 16px; margin: 0; white-space: pre-wrap;">${data.message}</p>
+              <p style="color: #ffffff; font-size: 16px; margin: 0; white-space: pre-wrap;">${escapeHtml(data.message)}</p>
             </div>
             ` : ''}
             
@@ -592,17 +602,17 @@ export async function sendChatLeadNotification(data: {
             <div style="display: grid; gap: 16px; margin-bottom: 24px;">
               <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 16px;">
                 <span style="color: #94a3b8; font-size: 12px; text-transform: uppercase;">Name</span><br>
-                <span style="color: #ffffff; font-size: 18px; font-weight: 600;">${data.name}</span>
+                <span style="color: #ffffff; font-size: 18px; font-weight: 600;">${escapeHtml(data.name)}</span>
               </div>
               
               <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 16px;">
-                <span style="color: #94a3b8; font-size: 12px; text-transform: uppercase;">${data.contactMethod}</span><br>
-                <a href="${data.contactMethod === 'email' ? 'mailto:' + data.contactValue : ''}" style="color: #10b981; font-size: 18px; font-weight: 600; text-decoration: none;">${data.contactValue}</a>
+                <span style="color: #94a3b8; font-size: 12px; text-transform: uppercase;">${escapeHtml(data.contactMethod)}</span><br>
+                <a href="${data.contactMethod === 'email' ? 'mailto:' + escapeHtml(data.contactValue) : ''}" style="color: #10b981; font-size: 18px; font-weight: 600; text-decoration: none;">${escapeHtml(data.contactValue)}</a>
               </div>
               
               <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 16px;">
                 <span style="color: #94a3b8; font-size: 12px; text-transform: uppercase;">Inquiry</span><br>
-                <span style="color: #ffffff; font-size: 16px;">${data.inquiry}</span>
+                <span style="color: #ffffff; font-size: 16px;">${escapeHtml(data.inquiry)}</span>
               </div>
             </div>
             
@@ -615,7 +625,7 @@ export async function sendChatLeadNotification(data: {
             <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 32px 0;">
             
             <p style="color: #64748b; font-size: 12px; text-align: center; margin: 0;">
-              Session ID: ${data.sessionId}<br>
+              Session ID: ${escapeHtml(data.sessionId)}<br>
               &copy; ${new Date().getFullYear()} TriFused. All rights reserved.
             </p>
           </div>
@@ -662,7 +672,7 @@ export async function sendEmailSignupNotification(email: string) {
             
             <div style="background: rgba(0,0,0,0.3); border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 24px;">
               <span style="color: #94a3b8; font-size: 12px; text-transform: uppercase;">Email Address</span><br>
-              <a href="mailto:${email}" style="color: #3b82f6; font-size: 20px; font-weight: 600; text-decoration: none;">${email}</a>
+              <a href="mailto:${escapeHtml(email)}" style="color: #3b82f6; font-size: 20px; font-weight: 600; text-decoration: none;">${escapeHtml(email)}</a>
             </div>
             
             <div style="text-align: center;">
@@ -756,34 +766,34 @@ export async function sendVibe2ASignupNotification(
               <div style="margin-bottom: 12px;">
                 <span style="color: #94a3b8; font-size: 12px;">${isAnonymous ? 'Tracking ID:' : 'Email:'}</span><br>
                 ${isAnonymous 
-                  ? `<span style="color: #8b5cf6; font-size: 14px; font-family: monospace;">${data.email.split('@')[0]}</span>`
-                  : `<a href="mailto:${data.email}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${data.email}</a>`
+                  ? `<span style="color: #8b5cf6; font-size: 14px; font-family: monospace;">${escapeHtml(data.email.split('@')[0])}</span>`
+                  : `<a href="mailto:${escapeHtml(data.email)}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${escapeHtml(data.email)}</a>`
                 }
               </div>
               
               <div style="margin-bottom: 12px;">
                 <span style="color: #94a3b8; font-size: 12px;">Source:</span><br>
-                <span style="color: #ffffff; font-size: 16px;">${data.source}</span>
+                <span style="color: #ffffff; font-size: 16px;">${escapeHtml(data.source)}</span>
               </div>
               
               ${data.selectedOffer ? `
               <div style="margin-bottom: 12px;">
                 <span style="color: #94a3b8; font-size: 12px;">Selected Offer:</span><br>
-                <span style="color: #22c55e; font-size: 16px; font-weight: 600;">${data.selectedOffer}</span>
+                <span style="color: #22c55e; font-size: 16px; font-weight: 600;">${escapeHtml(data.selectedOffer)}</span>
               </div>
               ` : ''}
               
               ${data.websiteUrl ? `
               <div style="margin-bottom: 12px;">
                 <span style="color: #94a3b8; font-size: 12px;">Website:</span><br>
-                <a href="${data.websiteUrl}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${data.websiteUrl}</a>
+                <a href="${escapeHtml(data.websiteUrl)}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${escapeHtml(data.websiteUrl)}</a>
               </div>
               ` : ''}
               
               ${data.niche ? `
               <div style="margin-bottom: 12px;">
                 <span style="color: #94a3b8; font-size: 12px;">Industry/Niche:</span><br>
-                <span style="color: #ffffff; font-size: 16px;">${data.niche}</span>
+                <span style="color: #ffffff; font-size: 16px;">${escapeHtml(data.niche)}</span>
               </div>
               ` : ''}
             </div>
