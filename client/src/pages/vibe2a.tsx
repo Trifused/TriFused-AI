@@ -414,7 +414,8 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
   const handleDownloadPDF = async () => {
     if (!result) return;
     try {
-      const response = await fetch(`/api/grade/${result.id}/pdf`);
+      const tokenParam = result.shareToken ? `?shareToken=${encodeURIComponent(result.shareToken)}` : '';
+      const response = await fetch(`/api/grade/${result.id}/pdf${tokenParam}`);
       if (!response.ok) throw new Error("Failed to download PDF");
       const blob = await response.blob();
       const downloadUrl = URL.createObjectURL(blob);

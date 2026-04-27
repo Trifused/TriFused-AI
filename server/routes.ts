@@ -3231,8 +3231,9 @@ Your primary goal is to help users AND capture their contact information natural
         // Skip cache if performanceScore is 0 (likely from failed Lighthouse scan)
         // Skip cache if favicon is null (cached before OG extraction feature was added)
         if (cached && cached.performanceScore > 0 && cached.favicon !== null) {
+          const { email: _email, ipAddress: _ipAddress, userAgent: _userAgent, userId: _userId, ...cachedPublic } = cached;
           const result = {
-            ...cached,
+            ...cachedPublic,
             aiReadinessScore: useAiReadiness ? cached.aiReadinessScore : null,
             aiReadinessBreakdown: useAiReadiness ? cached.aiReadinessBreakdown : null,
           };
@@ -5112,7 +5113,8 @@ Your primary goal is to help users AND capture their contact information natural
       if (!grade) {
         return res.status(404).json({ error: "Grade not found" });
       }
-      res.json(grade);
+      const { email, ipAddress, userAgent, userId, ...publicGrade } = grade;
+      res.json(publicGrade);
     } catch (error) {
       console.error("Get grade error:", error);
       res.status(500).json({ error: "Failed to fetch grade" });
@@ -5137,7 +5139,8 @@ Your primary goal is to help users AND capture their contact information natural
       if (!grade) {
         return res.status(404).json({ error: "Report not found" });
       }
-      res.json(grade);
+      const { email, ipAddress, userAgent, userId, ...publicGrade } = grade;
+      res.json(publicGrade);
     } catch (error) {
       console.error("Get report error:", error);
       res.status(500).json({ error: "Failed to fetch report" });
@@ -5256,15 +5259,17 @@ Your primary goal is to help users AND capture their contact information natural
         
         // Metadata
         meta: {
-          scanId: grade.id,
-          shareToken: grade.shareToken,
-          reportUrl: grade.shareToken ? `${req.protocol}://${req.get("host")}/report/${grade.shareToken}` : null,
+          ...(apiKeyUserId ? {
+            scanId: grade.id,
+            shareToken: grade.shareToken,
+            reportUrl: grade.shareToken ? `${req.protocol}://${req.get("host")}/report/${grade.shareToken}` : null,
+            hostInfo: {
+              ip: grade.hostIp,
+              country: grade.hostCountry,
+              provider: grade.hostProvider,
+            },
+          } : {}),
           scannedAt: grade.createdAt,
-          hostInfo: {
-            ip: grade.hostIp,
-            country: grade.hostCountry,
-            provider: grade.hostProvider,
-          },
         },
         
         // CI/CD exit code suggestion
@@ -5528,6 +5533,13 @@ Your primary goal is to help users AND capture their contact information natural
       const grade = await storage.getWebsiteGrade(req.params.id);
       if (!grade) {
         return res.status(404).json({ error: "Grade not found" });
+      }
+      // Require a valid shareToken query param for unauthenticated access
+      const providedToken = req.query.shareToken as string | undefined;
+      const sessionUserId = (req as any).session?.userId || null;
+      const isOwner = sessionUserId && sessionUserId === grade.userId;
+      if (!isOwner && (!providedToken || providedToken !== grade.shareToken)) {
+        return res.status(403).json({ error: "Access denied" });
       }
 
       const pdfDoc = await PDFDocument.create();
@@ -5806,8 +5818,8 @@ Your primary goal is to help users AND capture their contact information natural
       });
       await storage.incrementReportDownloadCount(shareToken);
 
-      // Redirect to the actual PDF endpoint
-      res.redirect(`/api/grade/${grade.id}/pdf`);
+      // Redirect to the actual PDF endpoint with shareToken for access control
+      res.redirect(`/api/grade/${grade.id}/pdf?shareToken=${encodeURIComponent(shareToken)}`);
     } catch (error) {
       console.error("Public PDF download error:", error);
       res.status(500).json({ error: "Failed to download PDF" });

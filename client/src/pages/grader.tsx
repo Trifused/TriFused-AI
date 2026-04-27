@@ -527,7 +527,8 @@ export default function Grader() {
     if (!result) return;
     trackEvent('grader_pdf_download', 'website_grader', result.url);
     try {
-      const response = await fetch(`/api/grade/${result.id}/pdf`);
+      const tokenParam = result.shareToken ? `?shareToken=${encodeURIComponent(result.shareToken)}` : '';
+      const response = await fetch(`/api/grade/${result.id}/pdf${tokenParam}`);
       if (!response.ok) throw new Error("Failed to download PDF");
       const blob = await response.blob();
       const downloadUrl = URL.createObjectURL(blob);
