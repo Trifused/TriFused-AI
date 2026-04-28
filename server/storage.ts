@@ -168,6 +168,7 @@ export interface IStorage {
   
   // Media sharing methods
   createMediaShare(data: InsertMediaShare): Promise<MediaShare>;
+  getMediaShareById(id: string): Promise<MediaShare | undefined>;
   getMediaSharesForMedia(mediaId: string): Promise<MediaShare[]>;
   getMediaSharedWithUser(userId: string): Promise<MediaItem[]>;
   getMediaSharedWithEmail(email: string): Promise<MediaItem[]>;
@@ -760,6 +761,11 @@ class Storage implements IStorage {
   // Media sharing methods
   async createMediaShare(data: InsertMediaShare): Promise<MediaShare> {
     const [share] = await db.insert(mediaShares).values(data).returning();
+    return share;
+  }
+
+  async getMediaShareById(id: string): Promise<MediaShare | undefined> {
+    const [share] = await db.select().from(mediaShares).where(eq(mediaShares.id, id));
     return share;
   }
 

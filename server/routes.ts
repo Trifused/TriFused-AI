@@ -2701,7 +2701,11 @@ Your primary goal is to help users AND capture their contact information natural
     try {
       const userId = req.user.claims.sub;
       const data = insertMediaSchema.parse(req.body);
-      
+
+      if (!data.url.startsWith("/objects/uploads/")) {
+        return res.status(400).json({ error: "Invalid media URL: must be a path from an authorized upload" });
+      }
+
       const item = await storage.createMediaItem({
         ...data,
         uploadedBy: userId,
@@ -2882,7 +2886,18 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.delete("/api/media/shares/:shareId", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const { shareId } = req.params;
+
+      const share = await storage.getMediaShareById(shareId);
+      if (!share) {
+        return res.status(404).json({ error: "Share not found" });
+      }
+
+      if (share.sharedByUserId !== userId) {
+        return res.status(403).json({ error: "Only the user who created this share can delete it" });
+      }
+
       await storage.deleteMediaShare(shareId);
       res.json({ success: true });
     } catch (error: any) {
