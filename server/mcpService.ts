@@ -914,6 +914,12 @@ export class MCPHealthCheckService {
       return result;
     }
 
+    // SSRF protection: validate the domain does not resolve to a private/internal address
+    const ssrfCheck = await validateUrlForSSRF(`https://${cleanDomain}`);
+    if (!ssrfCheck.valid) {
+      return { error: "Domain resolves to a private or internal address and cannot be scanned", success: false };
+    }
+
     // Nameservers
     try {
       const ns = await dns.resolveNs(cleanDomain);

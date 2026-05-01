@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { validateUrlForSSRF, safeFetch } from './utils/ssrfProtection';
 
 export interface SecretFinding {
   type: string;
@@ -243,8 +244,24 @@ export async function scanForSecrets(url: string, html: string): Promise<SecretF
           scriptUrl.includes('jsdelivr.')) {
         continue;
       }
-      
-      const response = await fetchWithTimeout(scriptUrl, 3000);
+
+      const ssrfCheck = await validateUrlForSSRF(scriptUrl);
+      if (!ssrfCheck.valid) {
+        continue;
+      }
+
+      const scriptController = new AbortController();
+      const scriptTimeout = setTimeout(() => scriptController.abort(), 3000);
+      let response: Response | null = null;
+      try {
+        response = await safeFetch(scriptUrl, {
+          headers: { 'User-Agent': 'TriFused Security Scanner/1.0' },
+        }, scriptController.signal);
+      } catch {
+        response = null;
+      } finally {
+        clearTimeout(scriptTimeout);
+      }
       if (response && response.ok) {
         const content = await response.text();
         if (content.length < 500000) {
