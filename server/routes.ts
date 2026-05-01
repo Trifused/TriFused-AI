@@ -5159,15 +5159,87 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // Get a specific grade by ID
-  app.get("/api/grade/:id", async (req: Request, res: Response) => {
+  // Get a specific grade by ID — requires authentication and ownership
+  app.get("/api/grade/:id", isAuthenticated, async (req: any, res: Response) => {
     try {
       const grade = await storage.getWebsiteGrade(req.params.id);
       if (!grade) {
         return res.status(404).json({ error: "Grade not found" });
       }
-      const { email, ipAddress, userAgent, userId, ...publicGrade } = grade;
-      res.json(publicGrade);
+
+      // Resolve the effective user ID (support impersonation sessions)
+      const requesterId: string = req.session?.impersonatingUserId || req.user.claims.sub;
+
+      // Allow superusers full access; otherwise enforce ownership
+      const requestingUser = await storage.getUser(requesterId);
+      const isSuperuserRole = requestingUser?.role === "superuser";
+      if (!isSuperuserRole && grade.userId !== requesterId) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+
+      // Explicit owner allowlist — strips PII and internal storage paths.
+      // Premium recon data and compliance metadata are included because the
+      // owner is the party who paid for / requested them.
+      const ownerGrade = {
+        id: grade.id,
+        url: grade.url,
+        domain: grade.domain,
+        companyName: grade.companyName,
+        companyDescription: grade.companyDescription,
+        userId: grade.userId,
+        overallScore: grade.overallScore,
+        seoScore: grade.seoScore,
+        securityScore: grade.securityScore,
+        performanceScore: grade.performanceScore,
+        keywordsScore: grade.keywordsScore,
+        accessibilityScore: grade.accessibilityScore,
+        emailSecurityScore: grade.emailSecurityScore,
+        mobileScore: grade.mobileScore,
+        aiReadinessScore: grade.aiReadinessScore,
+        aiReadinessBreakdown: grade.aiReadinessBreakdown,
+        seoCardScore: grade.seoCardScore,
+        seoCardBreakdown: grade.seoCardBreakdown,
+        fdicScore: grade.fdicScore,
+        secScore: grade.secScore,
+        adaScore: grade.adaScore,
+        pciScore: grade.pciScore,
+        fcaScore: grade.fcaScore,
+        gdprScore: grade.gdprScore,
+        complianceFlags: grade.complianceFlags,
+        findings: grade.findings,
+        hostIp: grade.hostIp,
+        hostCountry: grade.hostCountry,
+        hostCity: grade.hostCity,
+        hostRegion: grade.hostRegion,
+        hostAsn: grade.hostAsn,
+        hostProvider: grade.hostProvider,
+        mxRecords: grade.mxRecords,
+        spfRecord: grade.spfRecord,
+        dkimSelector: grade.dkimSelector,
+        dmarcRecord: grade.dmarcRecord,
+        blacklistStatus: grade.blacklistStatus,
+        blacklistDetails: grade.blacklistDetails,
+        domainAge: grade.domainAge,
+        contentLastModified: grade.contentLastModified,
+        shareToken: grade.shareToken,
+        qrCodeData: grade.qrCodeData,
+        ogTitle: grade.ogTitle,
+        ogDescription: grade.ogDescription,
+        ogImage: grade.ogImage,
+        ogSiteName: grade.ogSiteName,
+        favicon: grade.favicon,
+        viewCount: grade.viewCount,
+        downloadCount: grade.downloadCount,
+        lastViewedAt: grade.lastViewedAt,
+        reconEnabled: grade.reconEnabled,
+        reconScore: grade.reconScore,
+        subdomains: grade.subdomains,
+        techStack: grade.techStack,
+        breachData: grade.breachData,
+        whoisData: grade.whoisData,
+        createdAt: grade.createdAt,
+      };
+      res.json(ownerGrade);
     } catch (error) {
       console.error("Get grade error:", error);
       res.status(500).json({ error: "Failed to fetch grade" });
@@ -5192,8 +5264,45 @@ Your primary goal is to help users AND capture their contact information natural
       if (!grade) {
         return res.status(404).json({ error: "Report not found" });
       }
-      const { email, ipAddress, userAgent, userId, ...publicGrade } = grade;
-      res.json(publicGrade);
+
+      // Return only the fields required by the public report page.
+      // Internal metadata, premium recon data, storage paths, and PII are excluded.
+      const publicReport = {
+        id: grade.id,
+        url: grade.url,
+        domain: grade.domain,
+        overallScore: grade.overallScore,
+        seoScore: grade.seoScore,
+        securityScore: grade.securityScore,
+        performanceScore: grade.performanceScore,
+        keywordsScore: grade.keywordsScore,
+        accessibilityScore: grade.accessibilityScore,
+        emailSecurityScore: grade.emailSecurityScore,
+        mobileScore: grade.mobileScore,
+        aiReadinessScore: grade.aiReadinessScore,
+        ogTitle: grade.ogTitle,
+        ogDescription: grade.ogDescription,
+        ogImage: grade.ogImage,
+        ogSiteName: grade.ogSiteName,
+        favicon: grade.favicon,
+        findings: grade.findings,
+        companyName: grade.companyName,
+        hostIp: grade.hostIp,
+        hostCountry: grade.hostCountry,
+        hostCity: grade.hostCity,
+        hostProvider: grade.hostProvider,
+        blacklistStatus: grade.blacklistStatus,
+        createdAt: grade.createdAt,
+        qrCodeData: grade.qrCodeData,
+        fdicScore: grade.fdicScore,
+        secScore: grade.secScore,
+        adaScore: grade.adaScore,
+        pciScore: grade.pciScore,
+        fcaScore: grade.fcaScore,
+        gdprScore: grade.gdprScore,
+      };
+
+      res.json(publicReport);
     } catch (error) {
       console.error("Get report error:", error);
       res.status(500).json({ error: "Failed to fetch report" });
