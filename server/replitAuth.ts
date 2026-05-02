@@ -383,23 +383,41 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
   }
 
   const now = Math.floor(Date.now() / 1000);
-  if (now <= user.expires_at) {
-    return next();
+  if (now > user.expires_at) {
+    const refreshToken = user.refresh_token;
+    if (!refreshToken) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+
+    try {
+      const config = await getOidcConfig();
+      const tokenResponse = await client.refreshTokenGrant(config, refreshToken);
+      updateUserSession(user, tokenResponse);
+    } catch (error) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
   }
 
-  const refreshToken = user.refresh_token;
-  if (!refreshToken) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
+  // Check database account status to enforce immediate suspension/ban
+  const userId = user.claims?.sub;
+  if (userId) {
+    try {
+      const dbUser = await storage.getUser(userId);
+      if (!dbUser || dbUser.status === 'suspended' || dbUser.status === 'banned') {
+        if (dbUser?.status === 'suspended' || dbUser?.status === 'banned') {
+          req.logout(() => {});
+        }
+        res.status(401).json({ message: dbUser ? "Account suspended" : "Unauthorized" });
+        return;
+      }
+    } catch (error) {
+      // DB unavailable — deny access rather than risk allowing a suspended/banned user
+      res.status(503).json({ message: "Service temporarily unavailable" });
+      return;
+    }
   }
 
-  try {
-    const config = await getOidcConfig();
-    const tokenResponse = await client.refreshTokenGrant(config, refreshToken);
-    updateUserSession(user, tokenResponse);
-    return next();
-  } catch (error) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
-  }
+  return next();
 };
