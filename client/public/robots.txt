@@ -3,6 +3,7 @@
 
 User-agent: *
 Allow: /
+Allow: /vibe2a
 
 # Sitemap location
 Sitemap: https://trifused.com/sitemap.xml

@@ -70,7 +70,24 @@ function buildVibe2AStaticHtml(): string {
     )
     .join('\n');
 
-  return `<div id="seo-prerender" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:linear-gradient(135deg,#020617,#0f172a,#020617);overflow-y:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#ffffff;">
+  return `<noscript><div style="font-family:system-ui,sans-serif;max-width:800px;margin:40px auto;padding:20px;color:#0f172a;background:#f8fafc;">
+  <h1>Vibe2A — Free Website SEO Grader &amp; AI Readiness Report Card</h1>
+  <p>Grade your website for SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability — free, in under 30 seconds.</p>
+  <h2>What Vibe2A Checks</h2>
+  <ul>
+    <li>SEO Analysis — meta tags, headings, structured data, sitemap</li>
+    <li>Security Check — HTTPS, security headers, exposure risks</li>
+    <li>Performance — Core Web Vitals, Lighthouse, load time</li>
+    <li>Keywords — keyword density and content quality</li>
+    <li>Accessibility — WCAG compliance, ARIA, color contrast</li>
+    <li>Email Security — DMARC, DKIM, SPF records</li>
+    <li>Mobile Ready — viewport, touch targets, responsive layout</li>
+    <li>AI Readiness — LLM discoverability for ChatGPT, Claude, Perplexity</li>
+  </ul>
+  <p><a href="/vibe2a">Grade My Website Free</a> | <a href="/sitemap.xml">Sitemap</a></p>
+  <p>Please enable JavaScript for the full interactive experience.</p>
+</div></noscript>
+<div id="seo-prerender" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:linear-gradient(135deg,#020617,#0f172a,#020617);overflow-y:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#ffffff;">
   <nav style="background:rgba(2,6,23,0.85);border-bottom:1px solid rgba(255,255,255,0.06);padding:0 1.5rem;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);">
     <span style="font-size:1.25rem;font-weight:700;color:#ffffff;letter-spacing:-0.02em;">Vibe2A</span>
     <a href="/api/login?source=vibe2a&amp;returnTo=/portal/dashboard" style="background:linear-gradient(90deg,#22c55e,#06b6d4);color:#0f172a;font-weight:600;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:0.875rem;display:inline-block;">Free Account</a>
@@ -169,7 +186,7 @@ const VIBE2A_JSON_LD = JSON.stringify([
     url: 'https://trifused.com/vibe2a',
     description:
       'Free website grader that scores SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability in under 30 seconds.',
-    applicationCategory: 'BusinessApplication',
+    applicationCategory: 'SEO Tool',
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',
     offers: {
@@ -256,7 +273,12 @@ export function applyRouteMeta(html: string, url: string, baseUrl?: string): str
   }
 
   if (matchedRoute === '/vibe2a') {
-    const canonicalHref = 'https://trifused.com/vibe2a';
+    // Determine canonical based on host: vibe2a.com domain gets its own canonical
+    const host = baseUrl ? baseUrl.replace(/^https?:\/\//, '').split(':')[0] : '';
+    const isVibe2aDomain = host === 'vibe2a.com' || host === 'www.vibe2a.com';
+    const canonicalHref = isVibe2aDomain
+      ? 'https://vibe2a.com/'
+      : 'https://trifused.com/vibe2a';
 
     if ($('link[rel="canonical"]').length) {
       $('link[rel="canonical"]').attr('href', canonicalHref);
