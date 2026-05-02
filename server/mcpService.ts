@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { storage } from "./storage";
 import dns from "dns/promises";
-import { validateUrlForSSRF, safeFetch } from "./utils/ssrfProtection";
+import { validateUrlForSSRF, safeFetch, pinnedFetch } from "./utils/ssrfProtection";
 
 export interface HealthCheckResult {
   status: "healthy" | "degraded" | "unhealthy";
@@ -997,41 +997,39 @@ export class MCPHealthCheckService {
       };
     }
 
-    // Check for redirects
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      const response = await fetch(`https://${cleanDomain}`, {
-        method: 'HEAD',
-        redirect: 'manual',
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      
-      result.redirects = {
-        hasHttps: true,
-        statusCode: response.status,
-        redirectsTo: response.headers.get('location') || null,
-      };
-    } catch {
+    // Determine the pinned IP from the already-resolved DNS results.
+    // Using a pre-resolved IP for the TCP connection prevents a second DNS
+    // lookup at fetch time, closing the DNS-rebinding attack window.
+    const pinnedIp: string | null =
+      result.dns.ipv4 && result.dns.ipv4.length > 0
+        ? result.dns.ipv4[0]
+        : result.dns.ipv6 && result.dns.ipv6.length > 0
+          ? result.dns.ipv6[0]
+          : null;
+
+    // Check for redirects using the pinned IP — no fresh DNS lookup occurs
+    if (pinnedIp) {
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
-        const response = await fetch(`http://${cleanDomain}`, {
-          method: 'HEAD',
-          redirect: 'manual',
-          signal: controller.signal,
-        });
-        clearTimeout(timeout);
-        
+        const { status, location } = await pinnedFetch(cleanDomain, pinnedIp, 'https');
         result.redirects = {
-          hasHttps: false,
-          statusCode: response.status,
-          redirectsTo: response.headers.get('location') || null,
+          hasHttps: true,
+          statusCode: status,
+          redirectsTo: location,
         };
       } catch {
-        result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
+        try {
+          const { status, location } = await pinnedFetch(cleanDomain, pinnedIp, 'http');
+          result.redirects = {
+            hasHttps: false,
+            statusCode: status,
+            redirectsTo: location,
+          };
+        } catch {
+          result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
+        }
       }
+    } else {
+      result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
     }
 
     result.status = 'success';

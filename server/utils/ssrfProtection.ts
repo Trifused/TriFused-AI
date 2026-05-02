@@ -1,5 +1,7 @@
 import dns from "dns/promises";
 import net from "net";
+import http from "node:http";
+import https from "node:https";
 
 function isPrivateIPv4(ip: string): boolean {
   if (!net.isIPv4(ip)) return false;
@@ -164,4 +166,68 @@ export async function safeFetch(
   }
 
   throw new Error("Too many redirects");
+}
+
+/**
+ * Makes a HEAD request to `hostname` by opening a TCP connection directly to
+ * `pinnedIp`, eliminating the second DNS lookup that enables DNS-rebinding
+ * attacks.  For HTTPS the hostname is used for both SNI and TLS certificate
+ * verification, so the connection is still fully authenticated even though the
+ * TCP layer targets the pre-validated IP address.
+ */
+export function pinnedFetch(
+  hostname: string,
+  pinnedIp: string,
+  protocol: "http" | "https",
+  timeoutMs = 8000
+): Promise<{ status: number; location: string | null }> {
+  return new Promise((resolve, reject) => {
+    function onResponse(res: http.IncomingMessage) {
+      clearTimeout(timer);
+      res.resume(); // discard body so the socket is released
+      resolve({
+        status: res.statusCode ?? 0,
+        location: (res.headers.location as string | undefined) ?? null,
+      });
+    }
+
+    function onError(err: Error) {
+      clearTimeout(timer);
+      reject(err);
+    }
+
+    let req: http.ClientRequest;
+    if (protocol === "https") {
+      req = https.request(
+        {
+          hostname: pinnedIp,
+          port: 443,
+          servername: hostname, // SNI + cert verification use the real hostname
+          path: "/",
+          method: "HEAD",
+          headers: { Host: hostname },
+        },
+        onResponse
+      );
+    } else {
+      req = http.request(
+        {
+          hostname: pinnedIp,
+          port: 80,
+          path: "/",
+          method: "HEAD",
+          headers: { Host: hostname },
+        },
+        onResponse
+      );
+    }
+
+    req.on("error", onError);
+    // Set timer after req is assigned so req.destroy() is always valid
+    const timer = setTimeout(
+      () => req.destroy(new Error("pinnedFetch timed out")),
+      timeoutMs
+    );
+    req.end();
+  });
 }
