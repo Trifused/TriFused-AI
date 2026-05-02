@@ -165,6 +165,12 @@ interface Vibe2AOffer {
 export default function Vibe2A() {
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<GradeResult | null>(null);
+  // Remove the server-injected static prerender block once React has mounted.
+  // This prevents content duplication for JS-enabled users while keeping the
+  // static HTML visible to search engine crawlers on the initial HTML response.
+  useEffect(() => {
+    document.getElementById('seo-prerender')?.remove();
+  }, []);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [useLighthouse, setUseLighthouse] = useState(false);
