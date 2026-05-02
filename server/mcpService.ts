@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { storage } from "./storage";
 import dns from "dns/promises";
-import { validateUrlForSSRF, safeFetch, pinnedFetch } from "./utils/ssrfProtection";
+import { validateUrlForSSRF, pinnedFetch } from "./utils/ssrfProtection";
 
 export interface HealthCheckResult {
   status: "healthy" | "degraded" | "unhealthy";
@@ -375,28 +375,47 @@ export class MCPHealthCheckService {
 
       if (checksToRun.includes("availability")) {
         try {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 15000);
           const fetchStart = Date.now();
-          
-          const response = await safeFetch(url, {
-            method: "GET",
-            headers: {
-              "User-Agent": "TriFused-MCP-HealthCheck/1.0",
-            },
-          }, controller.signal);
-          
-          clearTimeout(timeout);
+
+          // Obtain the pre-validated IP so the TCP connection goes directly to
+          // it, closing the DNS-rebinding window that would open if fetch()
+          // resolved the hostname a second time after validateUrlForSSRF().
+          const protocol = isHttps ? "https" : "http";
+          const pinnedIp = ssrfCheck.resolvedIp;
+          if (!pinnedIp) {
+            // Should not happen: validateUrlForSSRF always sets resolvedIp on
+            // success. Fail closed rather than falling back to an unpinned fetch.
+            throw new Error("SSRF check did not return a resolved IP — request blocked");
+          }
+
+          // Build the path from the supplied URL so we probe the right endpoint,
+          // not just the root.
+          const urlPath =
+            (parsedUrl.pathname || "/") +
+            (parsedUrl.search || "");
+
+          // pinnedFetch connects to pinnedIp at the TCP level (no DNS lookup)
+          // while still using the real hostname for TLS SNI / Host header.
+          const { status } = await pinnedFetch(
+            parsedUrl.hostname,
+            pinnedIp,
+            protocol,
+            15000,
+            urlPath,
+            "GET"
+          );
+
           const responseTime = Date.now() - fetchStart;
-          
+          const isOk = status >= 200 && status < 400;
+
           result.checks.availability = {
-            status: response.ok ? "pass" : "warn",
+            status: isOk ? "pass" : "warn",
             responseTime,
-            statusCode: response.status,
+            statusCode: status,
           };
 
-          if (!response.ok) {
-            issues.push(`HTTP ${response.status}`);
+          if (!isOk) {
+            issues.push(`HTTP ${status}`);
           }
           if (responseTime > 3000) {
             result.checks.availability.status = "warn";
@@ -914,10 +933,21 @@ export class MCPHealthCheckService {
       return result;
     }
 
-    // SSRF protection: validate the domain does not resolve to a private/internal address
+    // SSRF protection: validate the domain does not resolve to a private/internal address.
+    // validateUrlForSSRF resolves the hostname once via dns.lookup and returns the
+    // validated IP as resolvedIp.  We pin all subsequent outbound connections to that
+    // exact address so an attacker who controls the domain's DNS cannot rebind it to
+    // an internal address between the validation lookup and the actual TCP connection
+    // (DNS-rebinding attack).
     const ssrfCheck = await validateUrlForSSRF(`https://${cleanDomain}`);
     if (!ssrfCheck.valid) {
       return { error: "Domain resolves to a private or internal address and cannot be scanned", success: false };
+    }
+
+    // resolvedIp MUST be present for any valid SSRF check result; reject
+    // immediately if it is absent so we never fall back to an unpinned fetch.
+    if (!ssrfCheck.resolvedIp) {
+      return { error: "SSRF validation did not return a resolved IP — scan blocked", success: false };
     }
 
     // Nameservers
@@ -997,37 +1027,35 @@ export class MCPHealthCheckService {
       };
     }
 
-    // Pin the IP to the exact address that passed SSRF validation above.
-    // validateUrlForSSRF performs a single dns.lookup and returns the first
-    // safe public address it found.  Using that address for the TCP connection
-    // means no second DNS lookup occurs, closing the DNS-rebinding window
-    // where an attacker could swap the hostname's DNS record between
-    // validation and connection time.
-    const pinnedIp: string | null = ssrfCheck.resolvedIp ?? null;
+    // The guard above guarantees ssrfCheck.resolvedIp is set.  Pin all
+    // outbound TCP connections to that exact address so no second DNS lookup
+    // occurs here — closing the DNS-rebinding window where an attacker who
+    // controls the domain could swap its DNS record from a public IP (which
+    // passes validation) to an internal address (127.0.0.1, 10.x.x.x,
+    // 169.254.169.254, …) between the validateUrlForSSRF call and the
+    // actual HTTP connection.
+    const pinnedIp: string = ssrfCheck.resolvedIp;
 
-    // Check for redirects using the pinned IP — no fresh DNS lookup occurs
-    if (pinnedIp) {
+    // Check for HTTP/HTTPS connectivity using the pinned IP — no fresh DNS
+    // lookup occurs because pinnedFetch connects to pinnedIp at the TCP level.
+    try {
+      const { status, location } = await pinnedFetch(cleanDomain, pinnedIp, 'https');
+      result.redirects = {
+        hasHttps: true,
+        statusCode: status,
+        redirectsTo: location,
+      };
+    } catch {
       try {
-        const { status, location } = await pinnedFetch(cleanDomain, pinnedIp, 'https');
+        const { status, location } = await pinnedFetch(cleanDomain, pinnedIp, 'http');
         result.redirects = {
-          hasHttps: true,
+          hasHttps: false,
           statusCode: status,
           redirectsTo: location,
         };
       } catch {
-        try {
-          const { status, location } = await pinnedFetch(cleanDomain, pinnedIp, 'http');
-          result.redirects = {
-            hasHttps: false,
-            statusCode: status,
-            redirectsTo: location,
-          };
-        } catch {
-          result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
-        }
+        result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
       }
-    } else {
-      result.redirects = { error: 'Domain unreachable via HTTP/HTTPS' };
     }
 
     result.status = 'success';

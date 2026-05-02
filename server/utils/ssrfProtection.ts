@@ -179,17 +179,22 @@ export async function safeFetch(
 }
 
 /**
- * Makes a HEAD request to `hostname` by opening a TCP connection directly to
+ * Makes an HTTP request to `hostname` by opening a TCP connection directly to
  * `pinnedIp`, eliminating the second DNS lookup that enables DNS-rebinding
  * attacks.  For HTTPS the hostname is used for both SNI and TLS certificate
  * verification, so the connection is still fully authenticated even though the
  * TCP layer targets the pre-validated IP address.
+ *
+ * @param path    URL path to request (default "/")
+ * @param method  HTTP method (default "HEAD")
  */
 export function pinnedFetch(
   hostname: string,
   pinnedIp: string,
   protocol: "http" | "https",
-  timeoutMs = 8000
+  timeoutMs = 8000,
+  path = "/",
+  method = "HEAD"
 ): Promise<{ status: number; location: string | null }> {
   return new Promise((resolve, reject) => {
     function onResponse(res: http.IncomingMessage) {
@@ -213,8 +218,8 @@ export function pinnedFetch(
           hostname: pinnedIp,
           port: 443,
           servername: hostname, // SNI + cert verification use the real hostname
-          path: "/",
-          method: "HEAD",
+          path,
+          method,
           headers: { Host: hostname },
         },
         onResponse
@@ -224,8 +229,8 @@ export function pinnedFetch(
         {
           hostname: pinnedIp,
           port: 80,
-          path: "/",
-          method: "HEAD",
+          path,
+          method,
           headers: { Host: hostname },
         },
         onResponse
