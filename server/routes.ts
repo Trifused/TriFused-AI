@@ -3284,11 +3284,44 @@ Your primary goal is to help users AND capture their contact information natural
         // Skip cache if performanceScore is 0 (likely from failed Lighthouse scan)
         // Skip cache if favicon is null (cached before OG extraction feature was added)
         if (cached && cached.performanceScore > 0 && cached.favicon !== null) {
-          const { email: _email, ipAddress: _ipAddress, userAgent: _userAgent, userId: _userId, ...cachedPublic } = cached;
+          // Build an explicitly safe public response - never expose shareToken, PII, or internal recon fields
           const result = {
-            ...cachedPublic,
+            id: cached.id,
+            url: cached.url,
+            domain: cached.domain,
+            overallScore: cached.overallScore,
+            seoScore: cached.seoScore,
+            securityScore: cached.securityScore,
+            performanceScore: cached.performanceScore,
+            keywordsScore: cached.keywordsScore,
+            accessibilityScore: cached.accessibilityScore,
+            emailSecurityScore: cached.emailSecurityScore,
+            mobileScore: cached.mobileScore,
             aiReadinessScore: useAiReadiness ? cached.aiReadinessScore : null,
             aiReadinessBreakdown: useAiReadiness ? cached.aiReadinessBreakdown : null,
+            seoCardScore: cached.seoCardScore,
+            seoCardBreakdown: cached.seoCardBreakdown,
+            fdicScore: cached.fdicScore,
+            secScore: cached.secScore,
+            adaScore: cached.adaScore,
+            pciScore: cached.pciScore,
+            fcaScore: cached.fcaScore,
+            gdprScore: cached.gdprScore,
+            findings: cached.findings,
+            companyName: cached.companyName,
+            hostIp: cached.hostIp,
+            hostCountry: cached.hostCountry,
+            hostCity: cached.hostCity,
+            hostProvider: cached.hostProvider,
+            blacklistStatus: cached.blacklistStatus,
+            domainAge: cached.domainAge,
+            contentLastModified: cached.contentLastModified,
+            ogTitle: cached.ogTitle,
+            ogDescription: cached.ogDescription,
+            ogImage: cached.ogImage,
+            ogSiteName: cached.ogSiteName,
+            favicon: cached.favicon,
+            createdAt: cached.createdAt,
           };
           const cacheResponseTime = Date.now() - graderStart;
           apiService.logApiCall(
@@ -5048,9 +5081,13 @@ Your primary goal is to help users AND capture their contact information natural
       }
 
       // Store the grade with lead data
+      // Capture authenticated user identity at scan time using the canonical source (req.user.claims.sub)
+      // so that grade ownership can be verified later when linking to portal.
+      const gradeCreatorUserId = (req as any).user?.claims?.sub || null;
       const grade = await storage.createWebsiteGrade({
         url,
         email: email || null,
+        userId: gradeCreatorUserId,
         overallScore: Math.max(0, Math.min(100, updatedOverallScore)),
         seoScore: finalScores.seoScore,
         securityScore: Math.max(0, Math.min(100, securityScore)),
@@ -6398,6 +6435,10 @@ Your primary goal is to help users AND capture their contact information natural
         if (gradeId) {
           const grade = await storage.getWebsiteGrade(gradeId);
           if (grade) {
+            // Strict ownership check: grade must belong to the calling user
+            if (grade.userId !== userId) {
+              return res.status(403).json({ error: "You do not have permission to link this scan" });
+            }
             await storage.updateUserWebsite(existingWebsite.id, {
               lastScore: grade.overallScore,
               lastScannedAt: new Date(grade.createdAt)
@@ -6427,6 +6468,12 @@ Your primary goal is to help users AND capture their contact information natural
         if (gradeId && website) {
           const grade = await storage.getWebsiteGrade(gradeId);
           if (grade) {
+            // Strict ownership check: grade must belong to the calling user
+            if (grade.userId !== userId) {
+              // Clean up the just-created website record since we cannot fulfill the request
+              await storage.deleteUserWebsite(website.id);
+              return res.status(403).json({ error: "You do not have permission to link this scan" });
+            }
             await storage.updateUserWebsite(website.id, {
               lastScore: grade.overallScore,
               lastScannedAt: new Date(grade.createdAt)
