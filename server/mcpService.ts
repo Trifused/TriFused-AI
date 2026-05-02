@@ -997,15 +997,13 @@ export class MCPHealthCheckService {
       };
     }
 
-    // Determine the pinned IP from the already-resolved DNS results.
-    // Using a pre-resolved IP for the TCP connection prevents a second DNS
-    // lookup at fetch time, closing the DNS-rebinding attack window.
-    const pinnedIp: string | null =
-      result.dns.ipv4 && result.dns.ipv4.length > 0
-        ? result.dns.ipv4[0]
-        : result.dns.ipv6 && result.dns.ipv6.length > 0
-          ? result.dns.ipv6[0]
-          : null;
+    // Pin the IP to the exact address that passed SSRF validation above.
+    // validateUrlForSSRF performs a single dns.lookup and returns the first
+    // safe public address it found.  Using that address for the TCP connection
+    // means no second DNS lookup occurs, closing the DNS-rebinding window
+    // where an attacker could swap the hostname's DNS record between
+    // validation and connection time.
+    const pinnedIp: string | null = ssrfCheck.resolvedIp ?? null;
 
     // Check for redirects using the pinned IP — no fresh DNS lookup occurs
     if (pinnedIp) {

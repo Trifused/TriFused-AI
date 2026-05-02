@@ -52,7 +52,9 @@ function isPrivateIP(ip: string): boolean {
   return false;
 }
 
-export async function validateUrlForSSRF(urlStr: string): Promise<{ valid: boolean; error?: string }> {
+export async function validateUrlForSSRF(
+  urlStr: string
+): Promise<{ valid: boolean; error?: string; resolvedIp?: string }> {
   try {
     const parsedUrl = new URL(urlStr);
 
@@ -81,6 +83,8 @@ export async function validateUrlForSSRF(urlStr: string): Promise<{ valid: boole
       if (isPrivateIPv6(ipv6)) {
         return { valid: false, error: "Private IP addresses are not allowed" };
       }
+      // Return the raw IPv6 (without brackets) as the resolved address
+      return { valid: true, resolvedIp: ipv6 };
     }
 
     // Check literal IPv4 addresses
@@ -88,6 +92,7 @@ export async function validateUrlForSSRF(urlStr: string): Promise<{ valid: boole
       if (isPrivateIPv4(hostname)) {
         return { valid: false, error: "Private IP addresses are not allowed" };
       }
+      return { valid: true, resolvedIp: hostname };
     }
 
     // Check bare IPv6 literals without brackets
@@ -95,27 +100,32 @@ export async function validateUrlForSSRF(urlStr: string): Promise<{ valid: boole
       if (isPrivateIPv6(hostname)) {
         return { valid: false, error: "Private IP addresses are not allowed" };
       }
+      return { valid: true, resolvedIp: hostname };
     }
 
     // DNS resolution via system resolver (same code path fetch uses, including /etc/hosts).
     // Fail closed: if the domain cannot be resolved at all, block the request.
+    // The first safe address returned here is also exposed as `resolvedIp` so
+    // callers can pin their TCP connection to the exact validated address,
+    // preventing a DNS-rebinding attack via a second independent lookup.
     try {
       const addrs = await dns.lookup(hostname, { all: true });
       if (addrs.length === 0) {
         return { valid: false, error: "This URL cannot be used" };
       }
+      let firstSafeIp: string | undefined;
       for (const { address } of addrs) {
         if (isPrivateIP(address)) {
           console.warn(`[SSRF] Blocked: ${urlStr} resolves to private address ${address}`);
           return { valid: false, error: "This URL cannot be used" };
         }
+        if (!firstSafeIp) firstSafeIp = address;
       }
+      return { valid: true, resolvedIp: firstSafeIp };
     } catch {
       // DNS lookup failed (NXDOMAIN, network error, etc.) — fail closed
       return { valid: false, error: "This URL cannot be used" };
     }
-
-    return { valid: true };
   } catch {
     return { valid: false, error: "Invalid URL format" };
   }
