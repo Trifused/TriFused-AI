@@ -328,6 +328,11 @@ function saveHistory(history: ScanHistoryItem[]) {
 }
 
 export default function Grader() {
+  // Remove server-injected static prerender block once React has mounted
+  useEffect(() => {
+    document.getElementById('seo-prerender')?.remove();
+  }, []);
+
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<GradeResult | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("all");

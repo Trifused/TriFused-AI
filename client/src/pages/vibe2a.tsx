@@ -229,17 +229,19 @@ export default function Vibe2A() {
     },
   });
 
-  // Fetch scan count for social proof
-  const { data: statsData } = useQuery<{ scanCount: number }>({
+  // Fetch social proof stats: scan count, avg score lift, avg fixes per scan
+  const { data: statsData } = useQuery<{ scanCount: number; avgLift: number; avgFixes: number }>({
     queryKey: ['/api/vibe2a/stats'],
     queryFn: async () => {
       const res = await fetch('/api/vibe2a/stats');
-      if (!res.ok) return { scanCount: 100 };
+      if (!res.ok) return { scanCount: 100, avgLift: 12, avgFixes: 8 };
       return res.json();
     },
     staleTime: 60000, // Cache for 1 minute
   });
   const scanCount = statsData?.scanCount;
+  const avgLift = statsData?.avgLift ?? 12;
+  const avgFixes = statsData?.avgFixes ?? 8;
 
   // Mutation to track signup attempts and notify admin
   const signupAttemptMutation = useMutation({
@@ -551,11 +553,19 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
               {t('vibe2a.subtitle')}
             </p>
             
-            {/* Social Proof Layer */}
-            <div className="flex flex-wrap items-center justify-center gap-4 mb-10">
+            {/* Social Proof Layer — order: outcome → proof → process */}
+            <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
+              <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                <span className="text-green-400 font-bold">+{avgLift}</span>
+                <span className="text-slate-400 text-sm">Avg Score Lift</span>
+              </div>
               <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
                 <span className="text-cyan-400 font-bold">{scanCount !== undefined ? `${scanCount}+` : '100+'}</span>
-                <span className="text-slate-400 text-sm">Sites Scanned</span>
+                <span className="text-slate-400 text-sm">Sites Graded</span>
+              </div>
+              <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                <span className="text-purple-400 font-bold">{avgFixes}+</span>
+                <span className="text-slate-400 text-sm">Fixes Per Scan</span>
               </div>
               <div className="hidden md:flex items-center gap-3 text-slate-500 text-sm">
                 <span className="px-2 py-1 rounded bg-white/5">Lighthouse</span>
@@ -1091,17 +1101,18 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
             className="text-center mb-12"
           >
             <h2 className="text-2xl font-bold text-white mb-6">{t('vibe2a.social_proof_title')}</h2>
+            {/* Stats order: outcome → proof → process */}
             <div className="grid grid-cols-3 gap-6 max-w-2xl mx-auto">
+              <div>
+                <div className="text-3xl md:text-4xl font-bold text-green-400 mb-1">+{avgLift}</div>
+                <p className="text-sm text-slate-400">{t('vibe2a.avg_improvement')}</p>
+              </div>
               <div>
                 <div className="text-3xl md:text-4xl font-bold text-cyan-400 mb-1">{scanCount !== undefined ? `${scanCount}+` : '100+'}</div>
                 <p className="text-sm text-slate-400">{t('vibe2a.sites_analyzed')}</p>
               </div>
               <div>
-                <div className="text-3xl md:text-4xl font-bold text-green-400 mb-1">+12</div>
-                <p className="text-sm text-slate-400">{t('vibe2a.avg_improvement')}</p>
-              </div>
-              <div>
-                <div className="text-3xl md:text-4xl font-bold text-purple-400 mb-1">8+</div>
+                <div className="text-3xl md:text-4xl font-bold text-purple-400 mb-1">{avgFixes}+</div>
                 <p className="text-sm text-slate-400">{t('vibe2a.actionable_rate')}</p>
               </div>
             </div>

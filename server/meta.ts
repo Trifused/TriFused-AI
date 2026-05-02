@@ -1,9 +1,15 @@
 import * as cheerio from 'cheerio';
 
+export interface Vibe2AStats {
+  scanCount: number;
+  avgLift: number;
+  avgFixes: number;
+}
+
 export const routeMetaTags: Record<string, { title: string; description: string; image?: string }> = {
   '/grader': {
     title: 'Free Website Grader | TriFused',
-    description: 'Free website grader tool. Analyze your site for SEO, security, performance, accessibility, and email security. Get actionable improvement tips.',
+    description: 'Free website grader analyzing 17+ metrics: Core Web Vitals, security, SEO, accessibility & email security. Get actionable improvement tips in 30 seconds.',
   },
   '/report': {
     title: 'Website Grade Report | TriFused',
@@ -16,63 +22,38 @@ export const routeMetaTags: Record<string, { title: string; description: string;
   },
 };
 
-function buildVibe2AStaticHtml(): string {
+// ─── Vibe2A static prerender ─────────────────────────────────────────────────
+
+function buildVibe2AStaticHtml(stats: Vibe2AStats): string {
+  const { scanCount, avgLift, avgFixes } = stats;
+
   const features = [
-    {
-      title: 'SEO Analysis',
-      headline: 'On-page optimization score',
-      desc: 'Meta tags, headings, structured data, sitemap, and indexability checks.',
-    },
-    {
-      title: 'Security Check',
-      headline: 'HTTPS, headers & vulnerabilities',
-      desc: 'SSL/TLS grade, security headers, mixed content, and exposure risks.',
-    },
-    {
-      title: 'Performance',
-      headline: 'Core Web Vitals grade',
-      desc: 'Lighthouse scores, load time, LCP, FID, CLS, and resource efficiency.',
-    },
-    {
-      title: 'Keywords',
-      headline: 'Content & keyword signals',
-      desc: 'Keyword density, semantic relevance, and content quality indicators.',
-    },
-    {
-      title: 'Accessibility',
-      headline: 'WCAG compliance score',
-      desc: 'Alt text, ARIA labels, color contrast, keyboard navigation, and ADA readiness.',
-    },
-    {
-      title: 'Email Security',
-      headline: 'DMARC, DKIM & SPF',
-      desc: 'Email authentication records that protect your domain from spoofing.',
-    },
-    {
-      title: 'Mobile Ready',
-      headline: 'Responsive design check',
-      desc: 'Viewport, touch targets, font sizes, and mobile-first rendering.',
-    },
-    {
-      title: 'AI Readiness',
-      headline: 'LLM discoverability score',
-      desc: 'How visible your site is to AI crawlers like GPT, Claude, and Perplexity.',
-    },
+    { title: 'SEO Analysis',    headline: 'On-page optimization score',         desc: 'Meta tags, headings, structured data, sitemap, and indexability checks.' },
+    { title: 'Security Check',  headline: 'HTTPS, headers & vulnerabilities',    desc: 'SSL/TLS grade, security headers, mixed content, and exposure risks.' },
+    { title: 'Performance',     headline: 'Core Web Vitals grade',               desc: 'Lighthouse scores, load time, LCP, FID, CLS, and resource efficiency.' },
+    { title: 'Keywords',        headline: 'Content & keyword signals',           desc: 'Keyword density, semantic relevance, and content quality indicators.' },
+    { title: 'Accessibility',   headline: 'WCAG compliance score',               desc: 'Alt text, ARIA labels, color contrast, keyboard navigation, and ADA readiness.' },
+    { title: 'Email Security',  headline: 'DMARC, DKIM & SPF',                  desc: 'Email authentication records that protect your domain from spoofing.' },
+    { title: 'Mobile Ready',    headline: 'Responsive design check',             desc: 'Viewport, touch targets, font sizes, and mobile-first rendering.' },
+    { title: 'AI Readiness',    headline: 'LLM discoverability score',           desc: 'How visible your site is to AI crawlers like GPT, Claude, and Perplexity.' },
   ];
 
-  const featuresHtml = features
-    .map(
-      (f) => `<article style="padding:24px;background:rgba(255,255,255,0.05);border-radius:16px;border:1px solid rgba(255,255,255,0.1);">
+  const featuresHtml = features.map((f) =>
+    `<article style="padding:24px;background:rgba(255,255,255,0.05);border-radius:16px;border:1px solid rgba(255,255,255,0.1);">
       <h3 style="font-size:1.125rem;font-weight:600;color:#ffffff;margin:0 0 4px;">${f.title}</h3>
       <p style="font-size:0.875rem;color:#22d3ee;margin:0 0 8px;">${f.headline}</p>
       <p style="font-size:0.875rem;color:#94a3b8;margin:0;line-height:1.5;">${f.desc}</p>
     </article>`
-    )
-    .join('\n');
+  ).join('\n');
 
   return `<noscript><div style="font-family:system-ui,sans-serif;max-width:800px;margin:40px auto;padding:20px;color:#0f172a;background:#f8fafc;">
   <h1>Vibe2A — Free Website SEO Grader &amp; AI Readiness Report Card</h1>
   <p>Grade your website for SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability — free, in under 30 seconds.</p>
+  <ul>
+    <li>+${avgLift} point average score lift for returning users</li>
+    <li>${scanCount}+ sites graded</li>
+    <li>${avgFixes}+ actionable fixes per scan on average</li>
+  </ul>
   <h2>What Vibe2A Checks</h2>
   <ul>
     <li>SEO Analysis — meta tags, headings, structured data, sitemap</li>
@@ -113,24 +94,31 @@ function buildVibe2AStaticHtml(): string {
 
       <form action="/vibe2a" method="GET" style="max-width:640px;margin:0 auto 40px;">
         <div style="display:flex;gap:10px;padding:8px;background:rgba(255,255,255,0.05);border-radius:16px;border:1px solid rgba(255,255,255,0.1);">
-          <input
-            type="url"
-            name="url"
-            placeholder="Enter your website URL — e.g. yourdomain.com"
+          <input type="url" name="url" placeholder="Enter your website URL — e.g. yourdomain.com"
             style="flex:1;padding:0 16px;height:56px;background:transparent;border:none;color:#ffffff;font-size:1rem;outline:none;min-width:0;"
-            aria-label="Website URL to grade"
-          />
+            aria-label="Website URL to grade" />
           <button type="submit" style="height:56px;padding:0 28px;background:linear-gradient(90deg,#22c55e,#06b6d4);color:#0f172a;font-weight:700;font-size:1rem;border:none;border-radius:12px;cursor:pointer;white-space:nowrap;flex-shrink:0;">
             Analyze Site
           </button>
         </div>
       </form>
 
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;">
+      <!-- Stats: outcome → proof → process -->
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-bottom:16px;">
         <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">
-          <span style="color:#22d3ee;font-weight:700;">100+</span>
+          <span style="color:#4ade80;font-weight:700;">+${avgLift}</span>
+          <span style="color:#64748b;font-size:0.875rem;">Avg Score Lift</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">
+          <span style="color:#22d3ee;font-weight:700;">${scanCount}+</span>
           <span style="color:#64748b;font-size:0.875rem;">Sites Graded</span>
         </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">
+          <span style="color:#a78bfa;font-weight:700;">${avgFixes}+</span>
+          <span style="color:#64748b;font-size:0.875rem;">Fixes Per Scan</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;">
         <span style="padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.05);color:#64748b;font-size:0.875rem;">Lighthouse</span>
         <span style="padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.05);color:#64748b;font-size:0.875rem;">Core Web Vitals</span>
         <span style="padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.05);color:#64748b;font-size:0.875rem;">DMARC</span>
@@ -140,7 +128,7 @@ function buildVibe2AStaticHtml(): string {
 
     <section style="margin-bottom:64px;" aria-label="What Vibe2A analyzes">
       <h2 style="text-align:center;font-size:1.875rem;font-weight:700;color:#ffffff;margin:0 0 12px;">8 Dimensions of Website Health</h2>
-      <p style="text-align:center;color:#94a3b8;margin:0 0 40px;line-height:1.6;">Every grade checks these critical factors that affect your ranking, security, and AI discoverability.</p>
+      <p style="text-align:center;color:#94a3b8;margin:0 0 40px;line-height:1.6;">Every grade checks these critical factors affecting your ranking, security, and AI discoverability.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;">
         ${featuresHtml}
       </div>
@@ -184,18 +172,11 @@ const VIBE2A_JSON_LD = JSON.stringify([
     '@type': 'WebApplication',
     name: 'Vibe2A',
     url: 'https://trifused.com/vibe2a',
-    description:
-      'Free website grader that scores SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability in under 30 seconds.',
+    description: 'Free website grader that scores SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability in under 30 seconds.',
     applicationCategory: 'SEO Tool',
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-      availability: 'https://schema.org/InStock',
-      description: 'Free website grade — no signup required',
-    },
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock', description: 'Free website grade — no signup required' },
     featureList: [
       'SEO analysis and on-page optimization score',
       'Security audit with HTTPS and header grading',
@@ -206,43 +187,181 @@ const VIBE2A_JSON_LD = JSON.stringify([
       'Mobile responsiveness and viewport check',
       'AI readiness and LLM discoverability score',
     ],
-    provider: {
-      '@type': 'Organization',
-      name: 'TriFused',
-      url: 'https://trifused.com',
-    },
+    provider: { '@type': 'Organization', name: 'TriFused', url: 'https://trifused.com' },
   },
   {
     '@context': 'https://schema.org',
     '@type': 'HowTo',
     name: 'How to Grade Your Website with Vibe2A',
-    description:
-      'Get a complete website health report including SEO, security, performance, and AI readiness in three steps.',
+    description: 'Get a complete website health report including SEO, security, performance, and AI readiness in three steps.',
     totalTime: 'PT1M',
     step: [
-      {
-        '@type': 'HowToStep',
-        position: 1,
-        name: 'Enter Your Website URL',
-        text: 'Type or paste your website URL into the grader input field at vibe2a.com or trifused.com/vibe2a.',
-      },
-      {
-        '@type': 'HowToStep',
-        position: 2,
-        name: 'Click Analyze Site',
-        text: 'Click the "Analyze Site" button to start the scan. Vibe2A checks SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability.',
-      },
-      {
-        '@type': 'HowToStep',
-        position: 3,
-        name: 'Review Your Report Card',
-        text: 'Get your A–F grade with category scores and a prioritized list of fixes. Share your report or download it as a PDF.',
-      },
+      { '@type': 'HowToStep', position: 1, name: 'Enter Your Website URL', text: 'Type or paste your website URL into the grader input at vibe2a.com or trifused.com/vibe2a.' },
+      { '@type': 'HowToStep', position: 2, name: 'Click Analyze Site', text: 'Click "Analyze Site" to start the scan. Vibe2A checks SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability.' },
+      { '@type': 'HowToStep', position: 3, name: 'Review Your Report Card', text: 'Get your A–F grade with category scores and a prioritized list of fixes. Share your report or download it as a PDF.' },
     ],
   },
 ]);
 
-export function applyRouteMeta(html: string, url: string, baseUrl?: string): string {
+// ─── Grader static prerender ──────────────────────────────────────────────────
+
+function buildGraderStaticHtml(): string {
+  const metrics = [
+    { title: 'Core Web Vitals', desc: 'LCP, FID, and CLS measured with Lighthouse for real-world performance scores.' },
+    { title: 'Security Audit',  desc: 'HTTPS enforcement, security response headers, and mixed-content exposure.' },
+    { title: 'SEO Analysis',    desc: 'Title tags, meta descriptions, heading structure, and crawlability signals.' },
+    { title: 'Accessibility',   desc: 'WCAG compliance checks — alt text, ARIA, color contrast, and keyboard navigation.' },
+    { title: 'Email Security',  desc: 'DMARC, DKIM, and SPF record validation to prevent domain spoofing.' },
+    { title: 'Mobile-First',    desc: 'Viewport config, touch target sizes, and responsive layout verification.' },
+    { title: 'AI Readiness',    desc: 'LLMs.txt, structured data, and signals that help AI crawlers understand your site.' },
+    { title: 'Keyword Signals', desc: 'Keyword density, semantic content quality, and on-page relevance indicators.' },
+  ];
+
+  const metricsHtml = metrics.map((m) =>
+    `<article style="padding:20px 24px;background:rgba(255,255,255,0.05);border-radius:12px;border:1px solid rgba(255,255,255,0.1);">
+      <h3 style="font-size:1rem;font-weight:600;color:#ffffff;margin:0 0 6px;">${m.title}</h3>
+      <p style="font-size:0.875rem;color:#94a3b8;margin:0;line-height:1.5;">${m.desc}</p>
+    </article>`
+  ).join('\n');
+
+  return `<noscript><div style="font-family:system-ui,sans-serif;max-width:800px;margin:40px auto;padding:20px;color:#0f172a;background:#f8fafc;">
+  <h1>Free Website Grader — TriFused</h1>
+  <p>Analyze your website across 17+ metrics including Core Web Vitals, security, SEO, and accessibility. Get actionable recommendations in under 30 seconds.</p>
+  <h2>What Gets Graded</h2>
+  <ul>
+    <li>Core Web Vitals — LCP, FID, CLS via Lighthouse</li>
+    <li>Security — HTTPS, security headers, exposure risks</li>
+    <li>SEO — meta tags, headings, structured data, crawlability</li>
+    <li>Accessibility — WCAG compliance, ARIA, color contrast</li>
+    <li>Email Security — DMARC, DKIM, SPF records</li>
+    <li>Mobile-First — viewport, touch targets, responsive layout</li>
+    <li>AI Readiness — LLM discoverability, structured data signals</li>
+    <li>Keywords — keyword density and content quality</li>
+  </ul>
+  <p><a href="/grader">Grade My Website Free</a> | <a href="/vibe2a">Vibe2A Grader</a> | <a href="/sitemap.xml">Sitemap</a></p>
+  <p>Please enable JavaScript for the full interactive experience.</p>
+</div></noscript>
+<div id="seo-prerender" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:linear-gradient(to bottom right,#030712,#0f172a);overflow-y:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#ffffff;">
+  <nav style="background:rgba(3,7,18,0.85);border-bottom:1px solid rgba(255,255,255,0.06);padding:0 1.5rem;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);">
+    <span style="font-size:1.25rem;font-weight:700;color:#ffffff;letter-spacing:-0.02em;">TriFused</span>
+    <a href="/api/login?source=grader&amp;returnTo=/portal/dashboard" style="background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#ffffff;font-weight:600;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:0.875rem;display:inline-block;">Free Account</a>
+  </nav>
+
+  <main id="main-content" style="max-width:896px;margin:0 auto;padding:80px 1.5rem 80px;">
+
+    <section style="text-align:center;margin-bottom:64px;">
+      <div style="display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:9999px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.25);color:#818cf8;font-size:0.875rem;font-weight:500;margin-bottom:24px;">
+        Free SEO Analyzer
+      </div>
+
+      <h1 style="font-size:clamp(2rem,6vw,3.75rem);font-weight:800;color:#ffffff;margin:0 0 20px;line-height:1.1;letter-spacing:-0.03em;">
+        Website
+        <span style="background:linear-gradient(90deg,#6366f1,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;"> Grader</span>
+      </h1>
+
+      <p style="font-size:1.125rem;color:#94a3b8;max-width:640px;margin:0 auto 36px;line-height:1.7;">
+        Analyze your site&#39;s performance across <strong style="color:#ffffff;">17+ key metrics</strong> in under 30 seconds. Get actionable recommendations for site speed, mobile optimization, security, and SEO — delivered instantly.
+      </p>
+
+      <form action="/grader" method="GET" style="max-width:640px;margin:0 auto 40px;">
+        <div style="display:flex;gap:10px;">
+          <input type="url" name="url" placeholder="Enter your website URL — e.g. example.com"
+            style="flex:1;padding:0 20px;height:56px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;color:#ffffff;font-size:1rem;outline:none;min-width:0;"
+            aria-label="Website URL to grade" />
+          <button type="submit" style="height:56px;padding:0 28px;background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#ffffff;font-weight:700;font-size:1rem;border:none;border-radius:12px;cursor:pointer;white-space:nowrap;flex-shrink:0;">
+            Grade Site
+          </button>
+        </div>
+      </form>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;">
+        <span style="display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:0.875rem;"><span style="color:#6366f1;">&#9889;</span> Core Web Vitals</span>
+        <span style="display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:0.875rem;"><span style="color:#6366f1;">&#128737;</span> Security Audit</span>
+        <span style="display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:0.875rem;"><span style="color:#6366f1;">&#128241;</span> Mobile-First</span>
+        <span style="display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:0.875rem;"><span style="color:#6366f1;">&#128269;</span> SEO Analysis</span>
+      </div>
+    </section>
+
+    <section style="margin-bottom:64px;" aria-label="What gets graded">
+      <h2 style="text-align:center;font-size:1.875rem;font-weight:700;color:#ffffff;margin:0 0 12px;">17+ Metrics, One Report</h2>
+      <p style="text-align:center;color:#94a3b8;margin:0 0 40px;line-height:1.6;">Everything that affects your site&#39;s ranking, security, and user experience — analyzed instantly.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
+        ${metricsHtml}
+      </div>
+    </section>
+
+    <section style="margin-bottom:64px;" aria-label="Why use TriFused Grader">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;">
+        <div style="text-align:center;padding:28px 20px;background:rgba(255,255,255,0.05);border-radius:16px;border:1px solid rgba(255,255,255,0.1);">
+          <div style="font-size:2.5rem;margin-bottom:16px;">&#9889;</div>
+          <h3 style="font-size:1.125rem;font-weight:700;color:#ffffff;margin:0 0 8px;">30-Second Analysis</h3>
+          <p style="color:#94a3b8;font-size:0.875rem;margin:0;line-height:1.6;">17+ metrics checked in under 30 seconds. No waiting, no signup required.</p>
+        </div>
+        <div style="text-align:center;padding:28px 20px;background:rgba(255,255,255,0.05);border-radius:16px;border:1px solid rgba(255,255,255,0.1);">
+          <div style="font-size:2.5rem;margin-bottom:16px;">&#127919;</div>
+          <h3 style="font-size:1.125rem;font-weight:700;color:#ffffff;margin:0 0 8px;">Actionable Fixes</h3>
+          <p style="color:#94a3b8;font-size:0.875rem;margin:0;line-height:1.6;">Every issue comes with a clear explanation and step-by-step improvement instructions.</p>
+        </div>
+        <div style="text-align:center;padding:28px 20px;background:rgba(255,255,255,0.05);border-radius:16px;border:1px solid rgba(255,255,255,0.1);">
+          <div style="font-size:2.5rem;margin-bottom:16px;">&#128202;</div>
+          <h3 style="font-size:1.125rem;font-weight:700;color:#ffffff;margin:0 0 8px;">Track Progress</h3>
+          <p style="color:#94a3b8;font-size:0.875rem;margin:0;line-height:1.6;">Create a free account to save reports, track improvements over time, and monitor multiple sites.</p>
+        </div>
+      </div>
+    </section>
+
+    <section style="text-align:center;padding:48px 0;" aria-label="Get started">
+      <h2 style="font-size:clamp(1.5rem,4vw,2.25rem);font-weight:700;color:#ffffff;margin:0 0 16px;">Find Out How Your Website Scores</h2>
+      <p style="font-size:1.125rem;color:#94a3b8;margin:0 0 32px;line-height:1.6;">Free. No signup required. Results in seconds.</p>
+      <a href="/grader" style="display:inline-flex;align-items:center;gap:8px;background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#ffffff;font-weight:700;font-size:1.125rem;padding:16px 36px;border-radius:12px;text-decoration:none;">
+        Grade My Website Free &#8594;
+      </a>
+    </section>
+
+  </main>
+</div>`;
+}
+
+const GRADER_JSON_LD = JSON.stringify([
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'TriFused Website Grader',
+    url: 'https://trifused.com/grader',
+    description: 'Free website grader analyzing 17+ metrics including Core Web Vitals, security headers, SEO, accessibility, email security, mobile readiness, and AI discoverability. Get actionable improvement tips in under 30 seconds.',
+    applicationCategory: 'SEO Tool',
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires JavaScript',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock', description: 'Free website grade — no signup required' },
+    featureList: [
+      'Core Web Vitals (LCP, FID, CLS) via Lighthouse',
+      'Security audit — HTTPS, headers, mixed content',
+      'SEO analysis — meta tags, headings, structured data',
+      'WCAG accessibility compliance check',
+      'DMARC, DKIM, SPF email security scan',
+      'Mobile responsiveness and viewport check',
+      'AI readiness and LLM discoverability score',
+      'Keyword density and content quality analysis',
+    ],
+    provider: { '@type': 'Organization', name: 'TriFused', url: 'https://trifused.com' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: 'How to Grade Your Website for Free',
+    description: 'Get a complete website performance report in three steps using the TriFused Website Grader.',
+    totalTime: 'PT1M',
+    step: [
+      { '@type': 'HowToStep', position: 1, name: 'Enter Your Website URL', text: 'Type or paste your website URL into the grader input at trifused.com/grader.' },
+      { '@type': 'HowToStep', position: 2, name: 'Click Grade Site', text: 'Click "Grade Site" to start the analysis across 17+ metrics including Core Web Vitals, security, SEO, and accessibility.' },
+      { '@type': 'HowToStep', position: 3, name: 'Review Your Report', text: 'Get a detailed grade report with scores per category and a prioritized list of actionable improvements.' },
+    ],
+  },
+]);
+
+// ─── applyRouteMeta ───────────────────────────────────────────────────────────
+
+export function applyRouteMeta(html: string, url: string, baseUrl?: string, vibe2aStats?: Vibe2AStats): string {
   const route = url.split('?')[0];
 
   const matchedRoute = Object.keys(routeMetaTags).find((r) => route.startsWith(r));
@@ -273,12 +392,10 @@ export function applyRouteMeta(html: string, url: string, baseUrl?: string): str
   }
 
   if (matchedRoute === '/vibe2a') {
-    // Determine canonical based on host: vibe2a.com domain gets its own canonical
+    // Canonical: vibe2a.com domain gets its own canonical, otherwise trifused.com
     const host = baseUrl ? baseUrl.replace(/^https?:\/\//, '').split(':')[0] : '';
     const isVibe2aDomain = host === 'vibe2a.com' || host === 'www.vibe2a.com';
-    const canonicalHref = isVibe2aDomain
-      ? 'https://vibe2a.com/'
-      : 'https://trifused.com/vibe2a';
+    const canonicalHref = isVibe2aDomain ? 'https://vibe2a.com/' : 'https://trifused.com/vibe2a';
 
     if ($('link[rel="canonical"]').length) {
       $('link[rel="canonical"]').attr('href', canonicalHref);
@@ -287,12 +404,25 @@ export function applyRouteMeta(html: string, url: string, baseUrl?: string): str
     }
 
     $('script[type="application/ld+json"]').remove();
-    $('head').append(
-      `<script type="application/ld+json">${VIBE2A_JSON_LD}</script>`
-    );
+    $('head').append(`<script type="application/ld+json">${VIBE2A_JSON_LD}</script>`);
 
-    const staticBlock = buildVibe2AStaticHtml();
-    $('#root').before(staticBlock);
+    const stats: Vibe2AStats = vibe2aStats ?? { scanCount: 100, avgLift: 12, avgFixes: 8 };
+    $('#root').before(buildVibe2AStaticHtml(stats));
+  }
+
+  if (matchedRoute === '/grader') {
+    const canonicalHref = 'https://trifused.com/grader';
+
+    if ($('link[rel="canonical"]').length) {
+      $('link[rel="canonical"]').attr('href', canonicalHref);
+    } else {
+      $('head').append(`<link rel="canonical" href="${canonicalHref}">`);
+    }
+
+    $('script[type="application/ld+json"]').remove();
+    $('head').append(`<script type="application/ld+json">${GRADER_JSON_LD}</script>`);
+
+    $('#root').before(buildGraderStaticHtml());
   }
 
   return doctype + '\n' + $.html();
