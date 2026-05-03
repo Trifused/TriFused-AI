@@ -1461,7 +1461,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
               </div>
               
               <p className="text-center text-xs text-slate-500 mt-6">
-                Products are managed in the Stripe Dashboard. Click "Sync from Stripe" to update the local cache.
+                Powered by Stripe
               </p>
               </>
             )}
