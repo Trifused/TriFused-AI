@@ -134,6 +134,16 @@ function ageColor(date: Date, now: Date): string {
   return diffHours < 1 ? '#22d3ee' : '#64748b';
 }
 
+function escapeHtml(value: string | null | undefined): string {
+  if (value == null) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 function generateLeadReportHtml(
   data: LeadReportData, 
   usageStats: UsageStats,
@@ -155,11 +165,14 @@ function generateLeadReportHtml(
     const contactDate = new Date(contact.createdAt);
     const contactAge = formatAge(contactDate, now);
     const contactAgeColor = ageColor(contactDate, now);
+    const safeName = escapeHtml(contact.name);
+    const safeEmail = escapeHtml(contact.email);
+    const safeCompany = escapeHtml(contact.company) || '-';
     contactRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-        <td style="padding: 12px; color: #cbd5e1;">${contact.name}</td>
-        <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${contact.email}" style="color: #22d3ee;">${contact.email}</a></td>
-        <td style="padding: 12px; color: #94a3b8;">${contact.company || '-'}</td>
+        <td style="padding: 12px; color: #cbd5e1;">${safeName}</td>
+        <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${safeEmail}" style="color: #22d3ee;">${safeEmail}</a></td>
+        <td style="padding: 12px; color: #94a3b8;">${safeCompany}</td>
         <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(contactDate, 'MMM d, h:mm a')} · <span style="color: ${contactAgeColor};">${contactAge}</span></td>
       </tr>
     `;
@@ -170,11 +183,16 @@ function generateLeadReportHtml(
     const chatDate = new Date(lead.createdAt);
     const chatAge = formatAge(chatDate, now);
     const chatAgeColor = ageColor(chatDate, now);
+    const safeName = escapeHtml(lead.name) || '-';
+    const safeContactMethod = escapeHtml(lead.contactMethod);
+    const safeContactValue = escapeHtml(lead.contactValue);
+    const rawInquiry = lead.inquiry || '';
+    const safeInquiry = escapeHtml(rawInquiry.slice(0, 50)) + (rawInquiry.length > 50 ? '...' : '');
     chatLeadRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-        <td style="padding: 12px; color: #cbd5e1;">${lead.name || '-'}</td>
-        <td style="padding: 12px; color: #22d3ee;">${lead.contactMethod}: ${lead.contactValue}</td>
-        <td style="padding: 12px; color: #94a3b8;">${lead.inquiry.slice(0, 50)}${lead.inquiry.length > 50 ? '...' : ''}</td>
+        <td style="padding: 12px; color: #cbd5e1;">${safeName}</td>
+        <td style="padding: 12px; color: #22d3ee;">${safeContactMethod}: ${safeContactValue}</td>
+        <td style="padding: 12px; color: #94a3b8;">${safeInquiry}</td>
         <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(chatDate, 'MMM d, h:mm a')} · <span style="color: ${chatAgeColor};">${chatAge}</span></td>
       </tr>
     `;
@@ -182,15 +200,17 @@ function generateLeadReportHtml(
 
   let serviceLeadRows = '';
   for (const lead of data.serviceLeads.slice(0, 20)) {
-    const services = lead.serviceInterests?.join(', ') || '-';
+    const rawServices = lead.serviceInterests?.map(s => escapeHtml(s)).join(', ') || '-';
     const serviceDate = new Date(lead.createdAt);
     const serviceAge = formatAge(serviceDate, now);
     const serviceAgeColor = ageColor(serviceDate, now);
+    const safeBusinessName = escapeHtml(lead.businessName) || '-';
+    const safeEmail = escapeHtml(lead.email);
     serviceLeadRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-        <td style="padding: 12px; color: #cbd5e1;">${lead.businessName || '-'}</td>
-        <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${lead.email}" style="color: #22d3ee;">${lead.email}</a></td>
-        <td style="padding: 12px; color: #94a3b8;">${services}</td>
+        <td style="padding: 12px; color: #cbd5e1;">${safeBusinessName}</td>
+        <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${safeEmail}" style="color: #22d3ee;">${safeEmail}</a></td>
+        <td style="padding: 12px; color: #94a3b8;">${rawServices}</td>
         <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(serviceDate, 'MMM d, h:mm a')} · <span style="color: ${serviceAgeColor};">${serviceAge}</span></td>
       </tr>
     `;
@@ -201,9 +221,10 @@ function generateLeadReportHtml(
     const subDate = new Date(sub.subscribedAt);
     const subAge = formatAge(subDate, now);
     const subAgeColor = ageColor(subDate, now);
+    const safeEmail = escapeHtml(sub.email);
     subscriberRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-        <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${sub.email}" style="color: #22d3ee;">${sub.email}</a></td>
+        <td style="padding: 12px; color: #22d3ee;"><a href="mailto:${safeEmail}" style="color: #22d3ee;">${safeEmail}</a></td>
         <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(subDate, 'MMM d, h:mm a')} · <span style="color: ${subAgeColor};">${subAge}</span></td>
       </tr>
     `;
@@ -214,9 +235,10 @@ function generateLeadReportHtml(
     const gradeDate = new Date(grade.createdAt);
     const gradeAge = formatAge(gradeDate, now);
     const gradeAgeColor = ageColor(gradeDate, now);
+    const safeUrl = escapeHtml(grade.url);
     graderRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-        <td style="padding: 12px; color: #22d3ee;">${grade.url}</td>
+        <td style="padding: 12px; color: #22d3ee;">${safeUrl}</td>
         <td style="padding: 12px; color: #cbd5e1;">${grade.overallScore || '-'}</td>
         <td style="padding: 12px; color: #64748b; font-size: 12px;">${format(gradeDate, 'MMM d, h:mm a')} · <span style="color: ${gradeAgeColor};">${gradeAge}</span></td>
       </tr>
@@ -226,9 +248,10 @@ function generateLeadReportHtml(
   let chatSessionRows = '';
   for (const session of usageStats.chatSessions.recent.slice(0, 10)) {
     const lastMsg = session.lastMessageAt ? format(new Date(session.lastMessageAt), 'MMM d, h:mm a') : '-';
+    const safeSessionId = escapeHtml(session.sessionId.slice(0, 12));
     chatSessionRows += `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-        <td style="padding: 12px; color: #22d3ee; font-family: monospace; font-size: 11px;">${session.sessionId.slice(0, 12)}...</td>
+        <td style="padding: 12px; color: #22d3ee; font-family: monospace; font-size: 11px;">${safeSessionId}...</td>
         <td style="padding: 12px; color: #cbd5e1;">${session.messageCount}</td>
         <td style="padding: 12px; color: ${session.hasLead ? '#10b981' : '#64748b'};">${session.hasLead ? 'Yes' : 'No'}</td>
         <td style="padding: 12px; color: #64748b; font-size: 12px;">${lastMsg}</td>
