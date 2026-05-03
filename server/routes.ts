@@ -77,9 +77,24 @@ async function detectFdicWithVision(url: string): Promise<{ found: boolean; conf
     // Intercept every navigation request and re-validate against SSRF policy.
     // This catches HTTP redirects and JS-driven navigations that could rebind
     // to an internal address after the initial validateUrlForSSRF check.
+    // Cross-origin document redirects (different hostname from the original
+    // target) are blocked entirely — the purpose here is to screenshot the
+    // submitted URL, not to follow arbitrary redirect chains.
+    const targetHostname = new URL(url).hostname;
     await page.setRequestInterception(true);
     page.on('request', (req) => {
       if (req.resourceType() === 'document') {
+        try {
+          const reqHostname = new URL(req.url()).hostname;
+          if (reqHostname !== targetHostname) {
+            // Cross-origin navigation: block to eliminate per-hop TOCTOU window
+            req.abort('addressunreachable').catch(() => {});
+            return;
+          }
+        } catch {
+          req.abort('failed').catch(() => {});
+          return;
+        }
         validateUrlForSSRF(req.url())
           .then((check) => {
             if (!check.valid) {
