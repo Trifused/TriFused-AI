@@ -246,3 +246,125 @@ export function pinnedFetch(
     req.end();
   });
 }
+
+/**
+ * Response-like object returned by pinnedFetchFull.
+ */
+export interface PinnedResponse {
+  status: number;
+  ok: boolean;
+  headers: Record<string, string>;
+  location: string | null;
+  text(): Promise<string>;
+  json<T = unknown>(): Promise<T>;
+}
+
+/**
+ * Makes a full HTTP request to `urlStr` by opening a TCP connection directly
+ * to `pinnedIp`, preventing DNS-rebinding attacks.  The hostname is used for
+ * the Host header, SNI, and TLS certificate verification so the connection is
+ * fully authenticated despite bypassing the OS resolver.
+ *
+ * Use this instead of raw `fetch()` when you need the response body and you
+ * already have a validated IP from `validateUrlForSSRF`.
+ */
+export function pinnedFetchFull(
+  urlStr: string,
+  pinnedIp: string,
+  options: {
+    headers?: Record<string, string>;
+    method?: string;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  } = {}
+): Promise<PinnedResponse> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlStr);
+    const protocol = parsed.protocol === "https:" ? "https" : "http";
+    const hostname = parsed.hostname;
+    const port = parsed.port
+      ? parseInt(parsed.port, 10)
+      : protocol === "https"
+      ? 443
+      : 80;
+    const path = parsed.pathname + parsed.search;
+    const method = options.method ?? "GET";
+    const timeoutMs = options.timeoutMs ?? 30000;
+
+    const reqHeaders: Record<string, string> = {
+      Host: hostname,
+      ...(options.headers ?? {}),
+    };
+
+    function onResponse(res: http.IncomingMessage) {
+      clearTimeout(timer);
+
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("end", () => {
+        const body = Buffer.concat(chunks).toString("utf8");
+        const headers: Record<string, string> = {};
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (typeof v === "string") headers[k.toLowerCase()] = v;
+          else if (Array.isArray(v)) headers[k.toLowerCase()] = v.join(", ");
+        }
+        const status = res.statusCode ?? 0;
+        resolve({
+          status,
+          ok: status >= 200 && status < 300,
+          headers,
+          location: headers["location"] ?? null,
+          text: async () => body,
+          json: async () => JSON.parse(body),
+        });
+      });
+      res.on("error", onError);
+    }
+
+    function onError(err: Error) {
+      clearTimeout(timer);
+      reject(err);
+    }
+
+    let req: http.ClientRequest;
+    if (protocol === "https") {
+      req = https.request(
+        {
+          hostname: pinnedIp,
+          port,
+          servername: hostname,
+          path,
+          method,
+          headers: reqHeaders,
+        },
+        onResponse
+      );
+    } else {
+      req = http.request(
+        {
+          hostname: pinnedIp,
+          port,
+          path,
+          method,
+          headers: reqHeaders,
+        },
+        onResponse
+      );
+    }
+
+    req.on("error", onError);
+
+    const timer = setTimeout(
+      () => req.destroy(new Error("pinnedFetchFull timed out")),
+      timeoutMs
+    );
+
+    if (options.signal) {
+      options.signal.addEventListener("abort", () => {
+        req.destroy(new Error("pinnedFetchFull aborted"));
+      });
+    }
+
+    req.end();
+  });
+}

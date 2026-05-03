@@ -21,7 +21,7 @@ import QRCode from "qrcode";
 import puppeteer from "puppeteer";
 import { stripeService } from "./stripeService";
 import { apiService } from "./apiService";
-import { validateUrlForSSRF, safeFetch } from "./utils/ssrfProtection";
+import { validateUrlForSSRF, safeFetch, pinnedFetchFull } from "./utils/ssrfProtection";
 import { gtmetrixService } from "./gtmetrixService";
 import { lighthouseService } from "./lighthouseService";
 import { runSecurityScan, type SecurityScanResult } from "./securityScanner";
@@ -3283,7 +3283,7 @@ Your primary goal is to help users AND capture their contact information natural
     return validateUrlForSSRF(urlStr);
   }
 
-  app.post("/api/grade", async (req: Request, res: Response) => {
+  app.post("/api/grade", optionalApiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
     const graderStart = Date.now();
     const requestId = Math.random().toString(36).substring(7);
     console.log(`[Grader:${requestId}] START: ${req.body?.url}`);
@@ -3293,11 +3293,12 @@ Your primary goal is to help users AND capture their contact information natural
       
       // SSRF protection: validate URL before fetching
       console.log(`[Grader:${requestId}] Validating URL...`);
-      const urlValidation = await validateUrl(url);
+      const urlValidation = await validateUrlForSSRF(url);
       if (!urlValidation.valid) {
         console.log(`[Grader:${requestId}] FAILED: URL validation failed - ${urlValidation.error}`);
         return res.status(400).json({ error: urlValidation.error });
       }
+      let resolvedIp = urlValidation.resolvedIp!;
       console.log(`[Grader:${requestId}] URL validated in ${Date.now() - graderStart}ms`);
       
       // Check for cached result
@@ -3390,11 +3391,11 @@ Your primary goal is to help users AND capture their contact information natural
       let ttfbMs = 0; // Time to First Byte for SEO Card scoring
       console.log(`[Grader:${requestId}] Fetching website...`);
       
-      const browserHeaders = {
+      // Omit Accept-Encoding so pinnedFetchFull (http module) receives plain text, not compressed data
+      const browserHeaders: Record<string, string> = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Accept-Encoding': 'gzip, deflate, br',
         'Cache-Control': 'no-cache',
         'Pragma': 'no-cache',
       };
@@ -3402,29 +3403,32 @@ Your primary goal is to help users AND capture their contact information natural
       try {
         let finalUrl = url;
         const fetchStart = Date.now();
-        let response = await fetch(url, {
-          signal: controller.signal,
+        // Use pinnedFetchFull to pin the TCP connection to the pre-validated IP,
+        // preventing DNS-rebinding between the SSRF validation lookup and the actual request.
+        let response = await pinnedFetchFull(url, resolvedIp, {
           headers: browserHeaders,
-          redirect: 'manual',
+          signal: controller.signal,
+          timeoutMs: FETCH_TIMEOUT,
         });
         ttfbMs = Date.now() - fetchStart; // Capture TTFB from initial request
         
         // Handle redirects safely (up to 5 redirects)
         while (response.status >= 300 && response.status < 400 && redirectCount < 5) {
-          const redirectUrl = response.headers.get('location');
+          const redirectUrl = response.location;
           if (!redirectUrl) break;
           
           finalUrl = new URL(redirectUrl, finalUrl).href;
-          const redirectValidation = await validateUrl(finalUrl);
+          const redirectValidation = await validateUrlForSSRF(finalUrl);
           if (!redirectValidation.valid) {
             clearTimeout(timeout);
             return res.status(400).json({ error: "Redirect leads to an invalid destination" });
           }
+          resolvedIp = redirectValidation.resolvedIp!;
           
-          response = await fetch(finalUrl, {
-            signal: controller.signal,
+          response = await pinnedFetchFull(finalUrl, resolvedIp, {
             headers: browserHeaders,
-            redirect: 'manual',
+            signal: controller.signal,
+            timeoutMs: FETCH_TIMEOUT,
           });
           redirectCount++;
         }
@@ -3432,7 +3436,7 @@ Your primary goal is to help users AND capture their contact information natural
         clearTimeout(timeout);
         
         html = await response.text();
-        response.headers.forEach((value, key) => {
+        Object.entries(response.headers).forEach(([key, value]) => {
           responseHeaders[key.toLowerCase()] = value;
         });
         

@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { validateUrlForSSRF, safeFetch } from './utils/ssrfProtection';
+import { validateUrlForSSRF, safeFetch, pinnedFetchFull } from './utils/ssrfProtection';
 
 export interface SecretFinding {
   type: string;
@@ -187,21 +187,19 @@ const EXPOSED_FILE_PATHS = [
   { path: '/docker-compose.yml', type: 'Docker', severity: 'medium' as const, description: 'Docker compose may contain environment variables' },
 ];
 
-async function fetchWithTimeout(url: string, timeout = 5000): Promise<Response | null> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeout);
-  
+async function fetchWithTimeout(url: string, timeout = 5000): Promise<import('./utils/ssrfProtection').PinnedResponse | null> {
   try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'TriFused Security Scanner/1.0',
-      },
+    // Validate URL for SSRF and obtain the pre-resolved IP to pin the TCP
+    // connection, preventing DNS-rebinding between validation and request.
+    const ssrfCheck = await validateUrlForSSRF(url);
+    if (!ssrfCheck.valid || !ssrfCheck.resolvedIp) {
+      return null;
+    }
+    return await pinnedFetchFull(url, ssrfCheck.resolvedIp, {
+      headers: { 'User-Agent': 'TriFused Security Scanner/1.0' },
+      timeoutMs: timeout,
     });
-    clearTimeout(timeoutId);
-    return response;
   } catch {
-    clearTimeout(timeoutId);
     return null;
   }
 }
@@ -320,8 +318,8 @@ export async function scanForExposedFiles(baseUrl: string): Promise<ExposedFileF
       if (!response) return null;
       
       if (response.status === 200) {
-        const contentType = response.headers.get('content-type') || '';
-        const contentLength = parseInt(response.headers.get('content-length') || '0', 10);
+        const contentType = response.headers['content-type'] || '';
+        const contentLength = parseInt(response.headers['content-length'] || '0', 10);
         
         if (contentType.includes('text/html') && contentLength > 1000) {
           return null;
@@ -367,7 +365,7 @@ export async function scanForExposedFiles(baseUrl: string): Promise<ExposedFileF
     for (const mapPath of sourceMapPatterns) {
       const response = await fetchWithTimeout(origin + mapPath, 2000);
       if (response && response.status === 200) {
-        const contentType = response.headers.get('content-type') || '';
+        const contentType = response.headers['content-type'] || '';
         if (contentType.includes('json') || contentType.includes('octet-stream')) {
           findings.push({
             path: mapPath,

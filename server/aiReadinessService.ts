@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { validateUrlForSSRF, pinnedFetchFull } from './utils/ssrfProtection';
 
 export interface AIReadinessFinding {
   category: 'ai-readiness';
@@ -289,12 +290,19 @@ export async function getServerSideProps() {
   
   let hasMcpEndpoint = false;
   let hasLlmsTxt = false;
-  
+
+  // Validate the base URL for SSRF and pin the TCP connection to the
+  // pre-resolved IP for all secondary fetches. This eliminates the DNS-rebinding
+  // window that exists when validation and fetch use independent DNS lookups.
+  const baseValidation = await validateUrlForSSRF(baseUrl);
+  const baseResolvedIp = baseValidation.valid ? baseValidation.resolvedIp : undefined;
+
   try {
-    const mcpResponse = await fetch(`${baseUrl}/.well-known/mcp`, {
+    if (!baseResolvedIp) throw new Error('baseUrl SSRF validation failed');
+    const mcpResponse = await pinnedFetchFull(`${baseUrl}/.well-known/mcp`, baseResolvedIp, {
       method: 'GET',
       headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(5000),
+      timeoutMs: 5000,
     });
     
     if (mcpResponse.ok) {
@@ -359,9 +367,10 @@ export async function getServerSideProps() {
   }
 
   try {
-    const llmsResponse = await fetch(`${baseUrl}/llms.txt`, {
+    if (!baseResolvedIp) throw new Error('baseUrl SSRF validation failed');
+    const llmsResponse = await pinnedFetchFull(`${baseUrl}/llms.txt`, baseResolvedIp, {
       method: 'GET',
-      signal: AbortSignal.timeout(5000),
+      timeoutMs: 5000,
     });
     
     if (llmsResponse.ok) {
@@ -420,9 +429,10 @@ email: hello@yoursite.com`,
   }
 
   try {
-    const robotsResponse = await fetch(`${baseUrl}/robots.txt`, {
+    if (!baseResolvedIp) throw new Error('baseUrl SSRF validation failed');
+    const robotsResponse = await pinnedFetchFull(`${baseUrl}/robots.txt`, baseResolvedIp, {
       method: 'GET',
-      signal: AbortSignal.timeout(5000),
+      timeoutMs: 5000,
     });
     
     if (robotsResponse.ok) {
