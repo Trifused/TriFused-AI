@@ -5420,7 +5420,6 @@ Your primary goal is to help users AND capture their contact information natural
         });
       }
 
-      const grade = grades[0]; // Most recent
       const passThreshold = threshold ? parseInt(threshold as string, 10) : 70;
 
       const getGradeLetter = (score: number): string => {
@@ -5437,115 +5436,129 @@ Your primary goal is to help users AND capture their contact information natural
         return "fail";
       };
 
-      // Build CI/CD-friendly response
+      // Authenticated callers: enforce ownership — query only this user's scans
+      // at the DB level to guarantee correctness regardless of global scan volume.
+      // Unauthenticated callers: receive only a minimal aggregate response (no
+      // per-category or detailed data) to prevent cross-tenant enumeration.
+      if (apiKeyUserId) {
+        const ownedGrades = await storage.getWebsiteGradesByUrlForUser(normalizedUrl, apiKeyUserId, 1);
+        const ownedGrade = ownedGrades[0];
+        if (!ownedGrade) {
+          return res.status(403).json({
+            error: "No scan found for this URL under your account. You can only retrieve results for scans you initiated.",
+          });
+        }
+
+        // Build full CI/CD-friendly response for the authenticated owner
+        const report = {
+          status: getStatus(ownedGrade.overallScore),
+          passed: ownedGrade.overallScore >= passThreshold,
+          url: ownedGrade.url,
+          domain: ownedGrade.domain,
+          overallScore: ownedGrade.overallScore,
+          grade: getGradeLetter(ownedGrade.overallScore),
+          threshold: passThreshold,
+          scores: {
+            seo: { score: ownedGrade.seoScore, grade: getGradeLetter(ownedGrade.seoScore), status: getStatus(ownedGrade.seoScore) },
+            security: { score: ownedGrade.securityScore, grade: getGradeLetter(ownedGrade.securityScore), status: getStatus(ownedGrade.securityScore) },
+            performance: { score: ownedGrade.performanceScore, grade: getGradeLetter(ownedGrade.performanceScore), status: getStatus(ownedGrade.performanceScore) },
+            accessibility: { score: ownedGrade.accessibilityScore || 0, grade: getGradeLetter(ownedGrade.accessibilityScore || 0), status: getStatus(ownedGrade.accessibilityScore || 0) },
+            mobile: { score: ownedGrade.mobileScore || 0, grade: getGradeLetter(ownedGrade.mobileScore || 0), status: getStatus(ownedGrade.mobileScore || 0) },
+            emailSecurity: { score: ownedGrade.emailSecurityScore || 0, grade: getGradeLetter(ownedGrade.emailSecurityScore || 0), status: getStatus(ownedGrade.emailSecurityScore || 0) },
+          },
+          compliance: {
+            fdic: ownedGrade.fdicScore !== null ? { score: ownedGrade.fdicScore, status: getStatus(ownedGrade.fdicScore) } : null,
+            sec: ownedGrade.secScore !== null ? { score: ownedGrade.secScore, status: getStatus(ownedGrade.secScore) } : null,
+            ada: ownedGrade.adaScore !== null ? { score: ownedGrade.adaScore, status: getStatus(ownedGrade.adaScore) } : null,
+            pci: ownedGrade.pciScore !== null ? { score: ownedGrade.pciScore, status: getStatus(ownedGrade.pciScore) } : null,
+            fca: ownedGrade.fcaScore !== null ? { score: ownedGrade.fcaScore, status: getStatus(ownedGrade.fcaScore) } : null,
+            gdpr: ownedGrade.gdprScore !== null ? { score: ownedGrade.gdprScore, status: getStatus(ownedGrade.gdprScore) } : null,
+          },
+          issues: {
+            critical: (ownedGrade.findings as any[])?.filter((f: any) => f.priority === "critical" && !f.passed).length || 0,
+            high: (ownedGrade.findings as any[])?.filter((f: any) => f.priority === "high" && !f.passed).length || 0,
+            medium: (ownedGrade.findings as any[])?.filter((f: any) => f.priority === "medium" && !f.passed).length || 0,
+            low: (ownedGrade.findings as any[])?.filter((f: any) => f.priority === "low" && !f.passed).length || 0,
+            total: (ownedGrade.findings as any[])?.filter((f: any) => !f.passed).length || 0,
+          },
+          findings: (ownedGrade.findings as any[])?.filter((f: any) => !f.passed).map((f: any) => ({
+            category: f.category,
+            issue: f.issue,
+            impact: f.impact,
+            priority: f.priority,
+            howToFix: f.howToFix,
+          })) || [],
+          meta: {
+            scanId: ownedGrade.id,
+            shareToken: ownedGrade.shareToken,
+            reportUrl: ownedGrade.shareToken ? `${req.protocol}://${req.get("host")}/report/${ownedGrade.shareToken}` : null,
+            hostInfo: {
+              ip: ownedGrade.hostIp,
+              country: ownedGrade.hostCountry,
+              provider: ownedGrade.hostProvider,
+            },
+            scannedAt: ownedGrade.createdAt,
+          },
+          exitCode: ownedGrade.overallScore >= passThreshold ? 0 : 1,
+        };
+
+        const statusCode = ownedGrade.overallScore >= passThreshold ? 200 : 422;
+        const responseTime = Date.now() - startTime;
+
+        if (apiKeyId) {
+          const consumeResult = await apiService.consumeApiCall(
+            apiKeyUserId,
+            apiKeyId,
+            "/api/v1/score",
+            "GET",
+            statusCode,
+            responseTime,
+            req.ip || undefined,
+            req.headers["user-agent"] as string | undefined,
+            {
+              gradeId: ownedGrade.id,
+              shareToken: ownedGrade.shareToken || undefined,
+              url: normalizedUrl,
+              score: ownedGrade.overallScore,
+            }
+          );
+          if (!consumeResult.success) {
+            return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
+          }
+        }
+
+        return res.status(statusCode).json(report);
+      }
+
+      // Unauthenticated caller — return minimal aggregate only (no per-category
+      // scores, compliance, findings, or timestamps that could leak scan intelligence)
+      const grade = grades[0];
       const report = {
-        // Summary for quick CI/CD check
         status: getStatus(grade.overallScore),
         passed: grade.overallScore >= passThreshold,
-        
-        // Core metrics
         url: grade.url,
         domain: grade.domain,
         overallScore: grade.overallScore,
         grade: getGradeLetter(grade.overallScore),
         threshold: passThreshold,
-        
-        // Category scores
-        scores: {
-          seo: { score: grade.seoScore, grade: getGradeLetter(grade.seoScore), status: getStatus(grade.seoScore) },
-          security: { score: grade.securityScore, grade: getGradeLetter(grade.securityScore), status: getStatus(grade.securityScore) },
-          performance: { score: grade.performanceScore, grade: getGradeLetter(grade.performanceScore), status: getStatus(grade.performanceScore) },
-          accessibility: { score: grade.accessibilityScore || 0, grade: getGradeLetter(grade.accessibilityScore || 0), status: getStatus(grade.accessibilityScore || 0) },
-          mobile: { score: grade.mobileScore || 0, grade: getGradeLetter(grade.mobileScore || 0), status: getStatus(grade.mobileScore || 0) },
-          emailSecurity: { score: grade.emailSecurityScore || 0, grade: getGradeLetter(grade.emailSecurityScore || 0), status: getStatus(grade.emailSecurityScore || 0) },
-        },
-        
-        // Compliance scores (if available)
-        compliance: {
-          fdic: grade.fdicScore !== null ? { score: grade.fdicScore, status: getStatus(grade.fdicScore) } : null,
-          sec: grade.secScore !== null ? { score: grade.secScore, status: getStatus(grade.secScore) } : null,
-          ada: grade.adaScore !== null ? { score: grade.adaScore, status: getStatus(grade.adaScore) } : null,
-          pci: grade.pciScore !== null ? { score: grade.pciScore, status: getStatus(grade.pciScore) } : null,
-          fca: grade.fcaScore !== null ? { score: grade.fcaScore, status: getStatus(grade.fcaScore) } : null,
-          gdpr: grade.gdprScore !== null ? { score: grade.gdprScore, status: getStatus(grade.gdprScore) } : null,
-        },
-        
-        // Issue summary for CI logs
-        issues: {
-          critical: (grade.findings as any[])?.filter((f: any) => f.priority === "critical" && !f.passed).length || 0,
-          high: (grade.findings as any[])?.filter((f: any) => f.priority === "high" && !f.passed).length || 0,
-          medium: (grade.findings as any[])?.filter((f: any) => f.priority === "medium" && !f.passed).length || 0,
-          low: (grade.findings as any[])?.filter((f: any) => f.priority === "low" && !f.passed).length || 0,
-          total: (grade.findings as any[])?.filter((f: any) => !f.passed).length || 0,
-        },
-        
-        // Detailed findings for verbose mode
-        findings: (grade.findings as any[])?.filter((f: any) => !f.passed).map((f: any) => ({
-          category: f.category,
-          issue: f.issue,
-          impact: f.impact,
-          priority: f.priority,
-          howToFix: f.howToFix,
-        })) || [],
-        
-        // Metadata
-        meta: {
-          ...(apiKeyUserId && grade.userId === apiKeyUserId ? {
-            scanId: grade.id,
-            shareToken: grade.shareToken,
-            reportUrl: grade.shareToken ? `${req.protocol}://${req.get("host")}/report/${grade.shareToken}` : null,
-            hostInfo: {
-              ip: grade.hostIp,
-              country: grade.hostCountry,
-              provider: grade.hostProvider,
-            },
-          } : {}),
-          scannedAt: grade.createdAt,
-        },
-        
-        // CI/CD exit code suggestion
         exitCode: grade.overallScore >= passThreshold ? 0 : 1,
       };
 
-      // Set appropriate status code for CI/CD
+      // Unauthenticated path — log and return minimal aggregate
       const statusCode = grade.overallScore >= passThreshold ? 200 : 422;
-      
       const responseTime = Date.now() - startTime;
 
-      const callerOwnsGrade = apiKeyUserId && grade.userId === apiKeyUserId;
-      if (apiKeyUserId && apiKeyId) {
-        const consumeResult = await apiService.consumeApiCall(
-          apiKeyUserId,
-          apiKeyId,
-          "/api/v1/score",
-          "GET",
-          statusCode,
-          responseTime,
-          req.ip || undefined,
-          req.headers["user-agent"] as string | undefined,
-          {
-            gradeId: grade.id,
-            ...(callerOwnsGrade ? { shareToken: grade.shareToken || undefined } : {}),
-            url: normalizedUrl,
-            score: grade.overallScore,
-          }
-        );
-        if (!consumeResult.success) {
-          return res.status(403).json({ error: "API quota exceeded. Please purchase more calls.", quotaExceeded: true });
-        }
-      } else {
-        apiService.logApiCall(
-          "/api/v1/score",
-          "GET",
-          statusCode,
-          responseTime,
-          null,
-          null,
-          req.ip || undefined,
-          req.headers["user-agent"] as string | undefined,
-          { url: normalizedUrl, score: grade.overallScore }
-        );
-      }
+      apiService.logApiCall(
+        "/api/v1/score",
+        "GET",
+        statusCode,
+        responseTime,
+        null,
+        null,
+        req.ip || undefined,
+        req.headers["user-agent"] as string | undefined,
+        { url: normalizedUrl, score: grade.overallScore }
+      );
       
       res.status(statusCode).json(report);
     } catch (error) {
@@ -5733,7 +5746,7 @@ Your primary goal is to help users AND capture their contact information natural
   });
 
   // Track report events (views, downloads)
-  app.post("/api/report/:shareToken/events", async (req: Request, res: Response) => {
+  app.post("/api/report/:shareToken/events", generalApiRateLimit, async (req: Request, res: Response) => {
     try {
       const { shareToken } = req.params;
       const grade = await storage.getWebsiteGradeByShareToken(shareToken);
