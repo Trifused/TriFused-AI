@@ -198,6 +198,17 @@ export class Vibe2AService {
         };
       }
 
+      // Reject non-HTML content types early to avoid reading binary blobs or
+      // large non-text assets into memory.
+      const contentType = response.headers.get('content-type') ?? '';
+      if (contentType && !contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
+        return {
+          success: false,
+          error: "Response is not HTML",
+          code: "URL_UNREACHABLE",
+        };
+      }
+
       // Enforce a 10 MB cap — checked via Content-Length first, then streamed
       // with a running byte counter to avoid buffering oversized bodies.
       const HTML_MAX_BYTES = 10 * 1024 * 1024;

@@ -30,7 +30,7 @@ import { db } from "../db";
 import { sql, eq } from "drizzle-orm";
 
 import { getReportSettings, updateReportSettings, sendLeadReport } from "./leadReportScheduler";
-import { apiKeyAuth, optionalApiKeyAuth, apiRateLimit, generalApiRateLimit, strictRateLimit, getTierLimits } from "./rateLimitMiddleware";
+import { apiKeyAuth, optionalApiKeyAuth, apiRateLimit, generalApiRateLimit, strictRateLimit, expensiveOperationRateLimit, getTierLimits } from "./rateLimitMiddleware";
 import { tokenService } from "./tokenService";
 import { getRateLimitStats, getActiveOverrides, createOverride, deactivateOverride, sendHourlyRateLimitReport } from "./rateLimitReportService";
 import { sendInstantReport, startWebsiteReportScheduler } from "./websiteReportScheduler";
@@ -3506,7 +3506,19 @@ Your primary goal is to help users AND capture their contact information natural
         }
         
         clearTimeout(timeout);
-        
+
+        // Reject responses whose Content-Length header exceeds the same 10 MB
+        // cap that pinnedFetchFull enforces during streaming — this provides an
+        // early, low-cost rejection before any body bytes are buffered.
+        const GRADER_MAX_BODY_BYTES = 10 * 1024 * 1024;
+        const responseCl = response.headers["content-length"];
+        if (responseCl) {
+          const clNum = parseInt(responseCl, 10);
+          if (!isNaN(clNum) && clNum > GRADER_MAX_BODY_BYTES) {
+            return res.status(413).json({ error: "Response body too large (> 10 MB)" });
+          }
+        }
+
         html = await response.text();
         Object.entries(response.headers).forEach(([key, value]) => {
           responseHeaders[key.toLowerCase()] = value;
@@ -7155,7 +7167,9 @@ Your primary goal is to help users AND capture their contact information natural
   const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
 
   // POST /api/v1/vibe2a/analyze - Main analysis endpoint for external tools
-  app.post("/api/v1/vibe2a/analyze", apiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
+  // expensiveOperationRateLimit (5 req/min) caps resource use on top of
+  // apiKeyAuth so no single API key can flood the server with analysis work.
+  app.post("/api/v1/vibe2a/analyze", apiKeyAuth, expensiveOperationRateLimit, apiRateLimit, async (req: Request, res: Response) => {
     try {
       const parseResult = Vibe2AAnalyzeRequestSchema.safeParse(req.body);
       

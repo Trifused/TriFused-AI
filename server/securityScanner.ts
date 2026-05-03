@@ -261,9 +261,37 @@ export async function scanForSecrets(url: string, html: string): Promise<SecretF
         clearTimeout(scriptTimeout);
       }
       if (response && response.ok) {
-        const content = await response.text();
-        if (content.length < 500000) {
-          scripts.push(content);
+        // Stream with a hard 500 KB cap — previously the full body was buffered
+        // via response.text() before the length check, which could exhaust
+        // memory when an attacker-controlled server returns a huge response.
+        const SCRIPT_MAX_BYTES = 500 * 1024;
+        const clRaw = response.headers.get('content-length');
+        if (clRaw) {
+          const cl = parseInt(clRaw, 10);
+          if (!isNaN(cl) && cl > SCRIPT_MAX_BYTES) {
+            continue;
+          }
+        }
+        if (response.body) {
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let totalBytes = 0;
+          let tooLarge = false;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            totalBytes += value.length;
+            if (totalBytes > SCRIPT_MAX_BYTES) {
+              reader.cancel();
+              tooLarge = true;
+              break;
+            }
+            chunks.push(value);
+          }
+          if (!tooLarge) {
+            const content = Buffer.concat(chunks.map(c => Buffer.from(c))).toString('utf-8');
+            scripts.push(content);
+          }
         }
       }
     } catch {

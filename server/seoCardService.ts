@@ -71,7 +71,36 @@ async function fetchImageDimensions(imageUrl: string): Promise<{ width: number; 
       clearTimeout(getTimeout);
       
       if (imgResponse.ok) {
-        const buffer = await imgResponse.arrayBuffer();
+        // Enforce a 2 MB cap before buffering — a malicious server could
+        // return a huge body even for an "image" URL, exhausting memory.
+        const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+        const clRaw = imgResponse.headers.get('content-length');
+        if (clRaw) {
+          const cl = parseInt(clRaw, 10);
+          if (!isNaN(cl) && cl > IMAGE_MAX_BYTES) {
+            return null;
+          }
+        }
+        if (!imgResponse.body) {
+          return null;
+        }
+        const reader = imgResponse.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        let tooLarge = false;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.length;
+          if (totalBytes > IMAGE_MAX_BYTES) {
+            reader.cancel();
+            tooLarge = true;
+            break;
+          }
+          chunks.push(value);
+        }
+        if (tooLarge) return null;
+        const buffer = Buffer.concat(chunks.map(c => Buffer.from(c)));
         // Parse image dimensions from buffer (simple check for common formats)
         const dimensions = parseImageDimensions(new Uint8Array(buffer));
         return dimensions;

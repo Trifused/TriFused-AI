@@ -69,6 +69,13 @@ class LighthouseService {
       // that HTTP redirects and JS navigations are re-validated against SSRF
       // policy — closing the DNS-rebinding window that --host-resolver-rules
       // alone cannot fully cover (it only pins the initial hostname).
+      //
+      // Cross-host document redirects are blocked entirely (same pattern as
+      // the FDIC vision path) so that a redirect chain cannot steer the
+      // browser to a hostname whose DNS answer was not pinned.  SSRF
+      // validation still runs on same-host navigations to catch rebinding
+      // attempts on the original hostname.
+      const auditHostname = new URL(url).hostname;
       browser.on('targetcreated', async (target) => {
         try {
           const newPage = await target.page();
@@ -76,6 +83,21 @@ class LighthouseService {
           await newPage.setRequestInterception(true);
           newPage.on('request', (req) => {
             if (req.resourceType() === 'document') {
+              let reqHostname: string;
+              try {
+                reqHostname = new URL(req.url()).hostname;
+              } catch {
+                req.abort('failed').catch(() => {});
+                return;
+              }
+              // Block cross-host document navigations to eliminate per-hop
+              // TOCTOU / DNS-rebinding window on redirect targets.
+              if (reqHostname !== auditHostname) {
+                req.abort('addressunreachable').catch(() => {});
+                return;
+              }
+              // Re-validate same-host navigations against full SSRF policy
+              // (DNS resolution) to catch rebinding on the pinned hostname.
               validateUrlForSSRF(req.url())
                 .then((check) => {
                   if (!check.valid) {
@@ -99,7 +121,11 @@ class LighthouseService {
       const wsUrl = new URL(browser.wsEndpoint());
       const port = parseInt(wsUrl.port, 10);
       
-      const result = await lighthouse(url, {
+      // Cap the entire Lighthouse audit at 120 s to prevent a slow or
+      // adversarially throttled target from holding a Chromium process open
+      // indefinitely and exhausting server resources.
+      const LIGHTHOUSE_TIMEOUT_MS = 120_000;
+      const lighthousePromise = lighthouse(url, {
         port,
         output: 'json',
         logLevel: 'error',
@@ -121,6 +147,15 @@ class LighthouseService {
           uploadThroughputKbps: 0,
         },
       });
+
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error(`Lighthouse audit timed out after ${LIGHTHOUSE_TIMEOUT_MS / 1000}s`)),
+          LIGHTHOUSE_TIMEOUT_MS
+        )
+      );
+
+      const result = await Promise.race([lighthousePromise, timeoutPromise]);
 
       if (!result || !result.lhr) {
         throw new Error('Lighthouse audit failed - no result returned');

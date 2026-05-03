@@ -261,6 +261,25 @@ export const strictRateLimit = rateLimit({
   }
 });
 
+/**
+ * Tight rate limit for endpoints that perform expensive server-side work
+ * (outbound HTTP fetching, AI calls, headless-browser audits).  Applied on
+ * top of API-key authentication so that even authenticated callers cannot
+ * trivially exhaust server resources through rapid repeated submissions.
+ * 5 requests per minute per identifier.
+ */
+export const expensiveOperationRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Rate limit exceeded',
+    message: 'Too many analysis requests. Please wait a minute before trying again.',
+    hint: 'Use exponential backoff: wait 1s, then 2s, then 4s between retries',
+  }
+});
+
 setInterval(() => {
   const now = Date.now();
   const keysToDelete: string[] = [];

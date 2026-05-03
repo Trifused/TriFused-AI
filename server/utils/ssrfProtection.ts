@@ -134,26 +134,49 @@ export async function validateUrlForSSRF(
 const MAX_REDIRECT_HOPS = 5;
 
 /**
+ * Default maximum response body size enforced by safeFetch when the caller
+ * passes a maxBodyBytes option.  Individual callers may override this.
+ */
+export const SAFE_FETCH_DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+
+/**
  * A fetch wrapper that follows redirects only after re-validating each hop
  * with SSRF protection. Use this instead of raw `fetch` for user-supplied URLs.
+ *
+ * Pass `maxBodyBytes` to reject responses whose Content-Length header exceeds
+ * the limit before any body bytes are read.  Callers that need streaming byte
+ * caps beyond the Content-Length check should read the response body themselves
+ * with a running counter (see pinnedFetchFull for the pattern).
  */
 export async function safeFetch(
   url: string,
-  options: RequestInit = {},
+  options: RequestInit & { maxBodyBytes?: number } = {},
   signal?: AbortSignal
 ): Promise<Response> {
+  const { maxBodyBytes, ...fetchOptions } = options;
   let currentUrl = url;
   let hops = 0;
 
   while (hops < MAX_REDIRECT_HOPS) {
     const response = await fetch(currentUrl, {
-      ...options,
+      ...fetchOptions,
       redirect: "manual",
       signal,
     });
 
-    // Not a redirect — return as-is
+    // Not a redirect — enforce Content-Length cap then return
     if (response.status < 300 || response.status >= 400) {
+      if (maxBodyBytes !== undefined) {
+        const clRaw = response.headers.get("content-length");
+        if (clRaw) {
+          const cl = parseInt(clRaw, 10);
+          if (!isNaN(cl) && cl > maxBodyBytes) {
+            throw new Error(
+              `safeFetch: response Content-Length ${cl} exceeds limit of ${maxBodyBytes} bytes`
+            );
+          }
+        }
+      }
       return response;
     }
 
