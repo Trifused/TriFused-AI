@@ -50,6 +50,11 @@ function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, 
 
 // AI Vision helper for FDIC badge detection
 async function detectFdicWithVision(url: string): Promise<{ found: boolean; confidence: string; location: string | null }> {
+  // SSRF validation before launching headless browser to prevent DNS-rebinding
+  const ssrfCheck = await validateUrlForSSRF(url);
+  if (!ssrfCheck.valid) {
+    throw new Error(`SSRF protection: ${ssrfCheck.error ?? "URL not allowed"}`);
+  }
   let browser = null;
   try {
     browser = await puppeteer.launch({
@@ -1217,11 +1222,36 @@ export async function registerRoutes(
         return res.status(400).json({ error: "URL does not point to an image" });
       }
 
-      // Stream the image to the client
-      const arrayBuffer = await response.arrayBuffer();
+      // Enforce a 5 MB size cap to prevent memory exhaustion
+      const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+      const contentLengthRaw = response.headers.get('content-length');
+      if (contentLengthRaw) {
+        const cl = parseInt(contentLengthRaw, 10);
+        if (!isNaN(cl) && cl > IMAGE_MAX_BYTES) {
+          return res.status(413).json({ error: "Image too large (> 5 MB)" });
+        }
+      }
+
+      // Stream the image with a byte cap
+      if (!response.body) {
+        return res.status(502).json({ error: "No response body" });
+      }
+      const reader = (response.body as any).getReader();
+      const imgChunks: Uint8Array[] = [];
+      let imgTotalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        imgTotalBytes += value.length;
+        if (imgTotalBytes > IMAGE_MAX_BYTES) {
+          reader.cancel();
+          return res.status(413).json({ error: "Image too large (> 5 MB)" });
+        }
+        imgChunks.push(value);
+      }
       res.setHeader('Content-Type', contentType);
       res.setHeader('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
-      res.send(Buffer.from(arrayBuffer));
+      res.send(Buffer.concat(imgChunks.map(c => Buffer.from(c))));
     } catch (error: any) {
       if (error?.message?.startsWith("SSRF protection")) {
         return res.status(400).json({ error: "URL not allowed" });
@@ -2101,32 +2131,18 @@ export async function registerRoutes(
         return res.status(400).json({ error: "URL is required" });
       }
 
-      // Validate URL format
+      // Validate URL format then perform full DNS-resolving SSRF check
       let targetUrl: string;
       try {
         targetUrl = url.startsWith('http') ? url : `https://${url}`;
-        const parsedUrl = new URL(targetUrl);
-        
-        // Block internal/private network access (SSRF protection)
-        const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1', 'internal'];
-        const blockedPatterns = [/^10\./, /^172\.(1[6-9]|2[0-9]|3[01])\./, /^192\.168\./, /\.local$/, /\.internal$/];
-        
-        if (blockedHosts.includes(parsedUrl.hostname.toLowerCase())) {
-          return res.status(400).json({ error: "Cannot scan internal/localhost URLs" });
-        }
-        
-        for (const pattern of blockedPatterns) {
-          if (pattern.test(parsedUrl.hostname)) {
-            return res.status(400).json({ error: "Cannot scan internal network URLs" });
-          }
-        }
-        
-        // Must be http or https
-        if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-          return res.status(400).json({ error: "Only HTTP/HTTPS URLs are allowed" });
-        }
+        new URL(targetUrl); // throws if malformed
       } catch {
         return res.status(400).json({ error: "Invalid URL format" });
+      }
+
+      const ssrfCheck = await validateUrlForSSRF(targetUrl);
+      if (!ssrfCheck.valid) {
+        return res.status(400).json({ error: ssrfCheck.error ?? "URL not allowed" });
       }
 
       const result = await lighthouseService.runAudit(targetUrl);
@@ -7093,7 +7109,7 @@ Your primary goal is to help users AND capture their contact information natural
   const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
 
   // POST /api/v1/vibe2a/analyze - Main analysis endpoint for external tools
-  app.post("/api/v1/vibe2a/analyze", generalApiRateLimit, async (req: Request, res: Response) => {
+  app.post("/api/v1/vibe2a/analyze", optionalApiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
     try {
       const parseResult = Vibe2AAnalyzeRequestSchema.safeParse(req.body);
       

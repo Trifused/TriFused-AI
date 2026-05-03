@@ -103,6 +103,7 @@ export const Vibe2AErrorSchema = z.object({
     "RATE_LIMITED",
     "INTERNAL_ERROR",
     "BLOCKED_URL",
+    "RESPONSE_TOO_LARGE",
   ]),
   message: z.string(),
 });

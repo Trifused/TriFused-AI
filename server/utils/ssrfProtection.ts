@@ -268,6 +268,9 @@ export interface PinnedResponse {
  * Use this instead of raw `fetch()` when you need the response body and you
  * already have a validated IP from `validateUrlForSSRF`.
  */
+/** Maximum response body size (10 MB) enforced by pinnedFetchFull. */
+const PINNED_FETCH_MAX_BODY_BYTES = 10 * 1024 * 1024;
+
 export function pinnedFetchFull(
   urlStr: string,
   pinnedIp: string,
@@ -276,6 +279,7 @@ export function pinnedFetchFull(
     method?: string;
     signal?: AbortSignal;
     timeoutMs?: number;
+    maxBodyBytes?: number;
   } = {}
 ): Promise<PinnedResponse> {
   return new Promise((resolve, reject) => {
@@ -290,6 +294,7 @@ export function pinnedFetchFull(
     const path = parsed.pathname + parsed.search;
     const method = options.method ?? "GET";
     const timeoutMs = options.timeoutMs ?? 30000;
+    const maxBodyBytes = options.maxBodyBytes ?? PINNED_FETCH_MAX_BODY_BYTES;
 
     const reqHeaders: Record<string, string> = {
       Host: hostname,
@@ -300,7 +305,15 @@ export function pinnedFetchFull(
       clearTimeout(timer);
 
       const chunks: Buffer[] = [];
-      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      let bytesReceived = 0;
+      res.on("data", (chunk: Buffer) => {
+        bytesReceived += chunk.length;
+        if (bytesReceived > maxBodyBytes) {
+          req.destroy(new Error(`pinnedFetchFull: response body exceeds ${maxBodyBytes} byte limit`));
+          return;
+        }
+        chunks.push(chunk);
+      });
       res.on("end", () => {
         const body = Buffer.concat(chunks).toString("utf8");
         const headers: Record<string, string> = {};

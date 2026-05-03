@@ -173,7 +173,7 @@ export class Vibe2AService {
     headers?: Record<string, string>;
     renderedHtml?: string | null;
     error?: string;
-    code?: "URL_UNREACHABLE" | "TIMEOUT";
+    code?: "URL_UNREACHABLE" | "TIMEOUT" | "RESPONSE_TOO_LARGE";
   }> {
     try {
       const controller = new AbortController();
@@ -198,7 +198,27 @@ export class Vibe2AService {
         };
       }
 
+      // Enforce a 10 MB cap to prevent memory exhaustion from large responses
+      const HTML_MAX_BYTES = 10 * 1024 * 1024;
+      const contentLengthRaw = response.headers.get('content-length');
+      if (contentLengthRaw) {
+        const cl = parseInt(contentLengthRaw, 10);
+        if (!isNaN(cl) && cl > HTML_MAX_BYTES) {
+          return {
+            success: false,
+            error: "Response too large (> 10 MB)",
+            code: "RESPONSE_TOO_LARGE",
+          };
+        }
+      }
       const html = await response.text();
+      if (html.length > HTML_MAX_BYTES) {
+        return {
+          success: false,
+          error: "Response too large (> 10 MB)",
+          code: "RESPONSE_TOO_LARGE",
+        };
+      }
       const headers: Record<string, string> = {};
       response.headers.forEach((value, key) => {
         headers[key.toLowerCase()] = value;
