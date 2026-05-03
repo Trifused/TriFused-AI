@@ -26,12 +26,17 @@ interface LighthouseResult {
 
 class LighthouseService {
   async runAudit(url: string): Promise<LighthouseResult> {
-    // Full DNS-resolving SSRF validation before launching browser
+    // Full DNS-resolving SSRF validation before launching browser.
+    // The resolved IP is pinned via --host-resolver-rules so Chromium does not
+    // perform a second DNS lookup that could be poisoned (DNS-rebinding).
     const ssrfCheck = await validateUrlForSSRF(url);
     if (!ssrfCheck.valid) {
       throw new Error(ssrfCheck.error ?? 'URL not allowed');
     }
-    
+    const hostname = new URL(url).hostname;
+    const resolvedIp = ssrfCheck.resolvedIp!;
+    const hostResolverRule = `MAP ${hostname} ${resolvedIp}`;
+
     let browser: Browser | null = null;
     
     try {
@@ -56,6 +61,7 @@ class LighthouseService {
           '--no-first-run',
           '--no-zygote',
           '--single-process',
+          `--host-resolver-rules=${hostResolverRule}`,
         ],
       });
 

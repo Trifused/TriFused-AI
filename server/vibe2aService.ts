@@ -198,7 +198,8 @@ export class Vibe2AService {
         };
       }
 
-      // Enforce a 10 MB cap to prevent memory exhaustion from large responses
+      // Enforce a 10 MB cap — checked via Content-Length first, then streamed
+      // with a running byte counter to avoid buffering oversized bodies.
       const HTML_MAX_BYTES = 10 * 1024 * 1024;
       const contentLengthRaw = response.headers.get('content-length');
       if (contentLengthRaw) {
@@ -211,14 +212,34 @@ export class Vibe2AService {
           };
         }
       }
-      const html = await response.text();
-      if (html.length > HTML_MAX_BYTES) {
+
+      if (!response.body) {
         return {
           success: false,
-          error: "Response too large (> 10 MB)",
-          code: "RESPONSE_TOO_LARGE",
+          error: "No response body",
+          code: "URL_UNREACHABLE",
         };
       }
+
+      const reader = response.body.getReader();
+      const htmlChunks: Uint8Array[] = [];
+      let htmlTotalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        htmlTotalBytes += value.length;
+        if (htmlTotalBytes > HTML_MAX_BYTES) {
+          reader.cancel();
+          return {
+            success: false,
+            error: "Response too large (> 10 MB)",
+            code: "RESPONSE_TOO_LARGE",
+          };
+        }
+        htmlChunks.push(value);
+      }
+      const html = Buffer.concat(htmlChunks.map(c => Buffer.from(c))).toString('utf-8');
+
       const headers: Record<string, string> = {};
       response.headers.forEach((value, key) => {
         headers[key.toLowerCase()] = value;

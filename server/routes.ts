@@ -50,16 +50,26 @@ function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, 
 
 // AI Vision helper for FDIC badge detection
 async function detectFdicWithVision(url: string): Promise<{ found: boolean; confidence: string; location: string | null }> {
-  // SSRF validation before launching headless browser to prevent DNS-rebinding
+  // SSRF validation before launching headless browser to prevent DNS-rebinding.
+  // The resolved IP is passed via --host-resolver-rules to pin Chromium's DNS
+  // to the same pre-validated address, eliminating the DNS-rebinding window.
   const ssrfCheck = await validateUrlForSSRF(url);
   if (!ssrfCheck.valid) {
     throw new Error(`SSRF protection: ${ssrfCheck.error ?? "URL not allowed"}`);
   }
+  const hostname = new URL(url).hostname;
+  const resolvedIp = ssrfCheck.resolvedIp!;
+  const hostResolverRule = `MAP ${hostname} ${resolvedIp}`;
   let browser = null;
   try {
     browser = await puppeteer.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        `--host-resolver-rules=${hostResolverRule}`,
+      ],
     });
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 1024 });
@@ -1236,7 +1246,7 @@ export async function registerRoutes(
       if (!response.body) {
         return res.status(502).json({ error: "No response body" });
       }
-      const reader = (response.body as any).getReader();
+      const reader = response.body.getReader();
       const imgChunks: Uint8Array[] = [];
       let imgTotalBytes = 0;
       while (true) {
@@ -7109,7 +7119,7 @@ Your primary goal is to help users AND capture their contact information natural
   const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
 
   // POST /api/v1/vibe2a/analyze - Main analysis endpoint for external tools
-  app.post("/api/v1/vibe2a/analyze", optionalApiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
+  app.post("/api/v1/vibe2a/analyze", apiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
     try {
       const parseResult = Vibe2AAnalyzeRequestSchema.safeParse(req.body);
       
