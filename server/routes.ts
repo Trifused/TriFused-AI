@@ -3040,7 +3040,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  app.get("/api/calendar/events", isAuthenticated, async (req: any, res) => {
+  app.get("/api/calendar/events", isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
       const maxResults = parseInt(req.query.maxResults as string) || 10;
       const events = await getCalendarEvents(maxResults);
@@ -3054,7 +3054,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  app.get("/api/gmail/messages", isAuthenticated, async (req: any, res) => {
+  app.get("/api/gmail/messages", isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
       const maxResults = parseInt(req.query.maxResults as string) || 10;
       const messages = await getInboxMessages(maxResults);
