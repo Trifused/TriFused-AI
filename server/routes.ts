@@ -966,8 +966,22 @@ export async function registerRoutes(
       if (!result.success) {
         return res.status(401).json({ error: result.error });
       }
-      (req.session as any).localUser = result.user;
-      res.json({ success: true, user: result.user });
+      const user = result.user;
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "Login failed" });
+        }
+        (req.session as any).localUser = user;
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
+            return res.status(500).json({ error: "Login failed" });
+          }
+          res.json({ success: true, user });
+        });
+      });
+      return;
     } catch (error: any) {
       console.error("Login error:", error);
       res.status(500).json({ error: "Login failed" });
@@ -1094,8 +1108,22 @@ export async function registerRoutes(
       if (!result.success) {
         return res.status(400).json({ error: result.error });
       }
-      (req.session as any).localUser = result.user;
-      res.json({ success: true, user: result.user });
+      const user = result.user;
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "Login failed" });
+        }
+        (req.session as any).localUser = user;
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
+            return res.status(500).json({ error: "Login failed" });
+          }
+          res.json({ success: true, user });
+        });
+      });
+      return;
     } catch (error: any) {
       console.error("Magic link verification error:", error);
       res.status(500).json({ error: "Login failed" });
@@ -8690,7 +8718,9 @@ Your primary goal is to help users AND capture their contact information natural
       if (!isQuickBooksConfigured()) {
         return res.status(400).json({ error: "QuickBooks credentials not configured" });
       }
-      const url = getAuthorizationUrl();
+      const state = crypto.randomBytes(32).toString('hex');
+      (req.session as any).quickbooksOAuthState = state;
+      const url = getAuthorizationUrl(state);
       res.json({ url });
     } catch (error: any) {
       console.error("QuickBooks auth URL error:", error);
@@ -8698,8 +8728,14 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  app.get("/api/quickbooks/callback", async (req: Request, res: Response) => {
+  app.get("/api/quickbooks/callback", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
+      const { state } = req.query;
+      const expectedState = (req.session as any).quickbooksOAuthState;
+      if (!expectedState || typeof state !== 'string' || state !== expectedState) {
+        return res.redirect(`/portal?qb_error=${encodeURIComponent('Invalid OAuth state parameter')}`);
+      }
+      delete (req.session as any).quickbooksOAuthState;
       const { handleCallback } = await import('./quickbooksService');
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
       const result = await handleCallback(fullUrl);

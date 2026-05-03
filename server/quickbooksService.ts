@@ -29,11 +29,11 @@ export function isQuickBooksConfigured(): boolean {
   return !!(QUICKBOOKS_CLIENT_ID && QUICKBOOKS_CLIENT_SECRET);
 }
 
-export function getAuthorizationUrl(state?: string): string {
+export function getAuthorizationUrl(state: string): string {
   const client = getOAuthClient();
   return client.authorizeUri({
     scope: [OAuthClient.scopes.Accounting, OAuthClient.scopes.OpenId],
-    state: state || 'trifused-qb-auth',
+    state,
   });
 }
 
