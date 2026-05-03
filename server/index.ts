@@ -130,7 +130,22 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        const redactSensitiveFields = (obj: unknown): unknown => {
+          if (Array.isArray(obj)) {
+            return obj.map(redactSensitiveFields);
+          }
+          if (typeof obj === "object" && obj !== null) {
+            const record = obj as Record<string, unknown>;
+            const result: Record<string, unknown> = {};
+            for (const key of Object.keys(record)) {
+              if (key === "passwordHash") continue;
+              result[key] = redactSensitiveFields(record[key]);
+            }
+            return result;
+          }
+          return obj;
+        };
+        logLine += ` :: ${JSON.stringify(redactSensitiveFields(capturedJsonResponse))}`;
       }
 
       log(logLine);

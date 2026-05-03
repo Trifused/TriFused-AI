@@ -28,6 +28,7 @@ import { runSecurityScan, type SecurityScanResult } from "./securityScanner";
 import { getStripePublishableKey, getUncachableStripeClient } from "./stripeClient";
 import { db } from "../db";
 import { sql, eq } from "drizzle-orm";
+
 import { getReportSettings, updateReportSettings, sendLeadReport } from "./leadReportScheduler";
 import { apiKeyAuth, optionalApiKeyAuth, apiRateLimit, generalApiRateLimit, strictRateLimit, getTierLimits } from "./rateLimitMiddleware";
 import { tokenService } from "./tokenService";
@@ -41,6 +42,11 @@ import { validateSEOCard, type SEOCardResult } from "./seoCardService";
 import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSignupNotification } from "./emailService";
 import { runReconnaissance, type ReconResult } from "./reconService";
 import { fetchAINews, formatNewsForAI } from "./aiNewsService";
+
+function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, "passwordHash"> {
+  const { passwordHash: _omitted, ...safe } = user;
+  return safe;
+}
 
 // AI Vision helper for FDIC badge detection
 async function detectFdicWithVision(url: string): Promise<{ found: boolean; confidence: string; location: string | null }> {
@@ -497,13 +503,17 @@ export async function registerRoutes(
         realUser = await storage.updateUserRole(realUser.id, "superuser") || realUser;
       }
       
+      if (!realUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
       // Check for impersonation
       const impersonatingUserId = req.session?.impersonatingUserId;
-      if (impersonatingUserId && realUser?.role === "superuser") {
+      if (impersonatingUserId && realUser.role === "superuser") {
         const impersonatedUser = await storage.getUser(impersonatingUserId);
         if (impersonatedUser) {
           return res.json({
-            ...impersonatedUser,
+            ...safeUser(impersonatedUser),
             isImpersonating: true,
             originalUser: {
               id: realUser.id,
@@ -516,7 +526,7 @@ export async function registerRoutes(
         }
       }
       
-      res.json(realUser);
+      res.json(safeUser(realUser));
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
@@ -600,7 +610,7 @@ export async function registerRoutes(
       res.json({ 
         success: true, 
         message: "Stopped impersonating",
-        user: realUser,
+        user: realUser ? safeUser(realUser) : null,
       });
     } catch (error) {
       console.error("Error stopping impersonation:", error);
@@ -611,7 +621,7 @@ export async function registerRoutes(
   app.get('/api/admin/users', isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
       const users = await storage.getAllUsers();
-      res.json(users);
+      res.json(users.map(safeUser));
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ message: "Failed to fetch users" });
@@ -626,7 +636,7 @@ export async function registerRoutes(
       const search = req.query.search as string;
       
       const result = await storage.getUsersPaginated(page, limit, status, search);
-      res.json(result);
+      res.json({ ...result, users: result.users.map(safeUser) });
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ message: "Failed to fetch users" });
@@ -697,7 +707,7 @@ export async function registerRoutes(
         userAgent: req.headers['user-agent']
       });
       
-      res.json(user);
+      res.json(safeUser(user));
     } catch (error: any) {
       console.error("Error updating user role:", error);
       res.status(400).json({ message: error.message || "Failed to update user role" });
@@ -728,7 +738,7 @@ export async function registerRoutes(
         userAgent: req.headers['user-agent']
       });
       
-      res.json(user);
+      res.json(safeUser(user));
     } catch (error: any) {
       console.error("Error updating user status:", error);
       res.status(400).json({ message: error.message || "Failed to update user status" });
@@ -762,7 +772,7 @@ export async function registerRoutes(
         userAgent: req.headers['user-agent']
       });
       
-      res.json(user);
+      res.json(safeUser(user));
     } catch (error: any) {
       console.error("Error updating user:", error);
       res.status(400).json({ message: error.message || "Failed to update user" });
@@ -978,7 +988,7 @@ export async function registerRoutes(
             console.error("Session save error:", saveErr);
             return res.status(500).json({ error: "Login failed" });
           }
-          res.json({ success: true, user });
+          res.json({ success: true, user: safeUser(user) });
         });
       });
       return;
@@ -1120,7 +1130,7 @@ export async function registerRoutes(
             console.error("Session save error:", saveErr);
             return res.status(500).json({ error: "Login failed" });
           }
-          res.json({ success: true, user });
+          res.json({ success: true, user: safeUser(user) });
         });
       });
       return;
@@ -1644,7 +1654,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "User not found" });
       }
       
-      res.json(user);
+      res.json(safeUser(user));
     } catch (error: any) {
       console.error("Error updating user FTP access:", error);
       res.status(400).json({ message: error.message || "Failed to update FTP access" });
