@@ -377,7 +377,7 @@ export function generateWebsiteReportEmailHtml(data: WebsiteReportEmailData): st
         </div>
         
         <h2 style="color: #ffffff; font-size: 20px; margin-bottom: 8px; text-align: center;">
-          ${data.websiteUrl}
+          ${escapeHtml(data.websiteUrl)}
         </h2>
         <p style="color: #64748b; font-size: 14px; text-align: center; margin-bottom: 24px;">
           Report generated on ${formattedDate}
@@ -408,7 +408,7 @@ export function generateWebsiteReportEmailHtml(data: WebsiteReportEmailData): st
         </table>
         
         <div style="text-align: center; margin: 32px 0;">
-          <a href="${data.viewReportLink}" style="display: inline-block; background: linear-gradient(135deg, #22d3ee 0%, #0891b2 100%); color: #0a0a0f; font-weight: 600; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 16px;">
+          <a href="${escapeHtml(data.viewReportLink)}" style="display: inline-block; background: linear-gradient(135deg, #22d3ee 0%, #0891b2 100%); color: #0a0a0f; font-weight: 600; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 16px;">
             View Full Report
           </a>
         </div>
