@@ -65,6 +65,35 @@ class LighthouseService {
         ],
       });
 
+      // Intercept document navigations on every target Lighthouse creates so
+      // that HTTP redirects and JS navigations are re-validated against SSRF
+      // policy — closing the DNS-rebinding window that --host-resolver-rules
+      // alone cannot fully cover (it only pins the initial hostname).
+      browser.on('targetcreated', async (target) => {
+        try {
+          const newPage = await target.page();
+          if (!newPage) return;
+          await newPage.setRequestInterception(true);
+          newPage.on('request', (req) => {
+            if (req.resourceType() === 'document') {
+              validateUrlForSSRF(req.url())
+                .then((check) => {
+                  if (!check.valid) {
+                    req.abort('addressunreachable').catch(() => {});
+                  } else {
+                    req.continue().catch(() => {});
+                  }
+                })
+                .catch(() => req.abort('failed').catch(() => {}));
+            } else {
+              req.continue().catch(() => {});
+            }
+          });
+        } catch {
+          // Ignore races where Lighthouse has already closed the target
+        }
+      });
+
       const { default: lighthouse } = await import('lighthouse');
       
       const wsUrl = new URL(browser.wsEndpoint());

@@ -73,6 +73,27 @@ async function detectFdicWithVision(url: string): Promise<{ found: boolean; conf
     });
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 1024 });
+
+    // Intercept every navigation request and re-validate against SSRF policy.
+    // This catches HTTP redirects and JS-driven navigations that could rebind
+    // to an internal address after the initial validateUrlForSSRF check.
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      if (req.resourceType() === 'document') {
+        validateUrlForSSRF(req.url())
+          .then((check) => {
+            if (!check.valid) {
+              req.abort('addressunreachable').catch(() => {});
+            } else {
+              req.continue().catch(() => {});
+            }
+          })
+          .catch(() => req.abort('failed').catch(() => {}));
+      } else {
+        req.continue().catch(() => {});
+      }
+    });
+
     await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
     
     // Take a full-page screenshot
