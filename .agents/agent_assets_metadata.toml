@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "NtM2PGmgldF6sTkJH6fd-"
+uri = "file://attached_assets/generated_videos/vibe2a-marketing.mp4"
+type = "video"
+title = "Vibe2A Marketing Video"

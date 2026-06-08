@@ -576,6 +576,27 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
             </div>
           </motion.div>
 
+          {!result && !gradeMutation.isPending && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.25 }}
+              className="max-w-4xl mx-auto mb-10"
+            >
+              <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-cyan-500/10">
+                <video
+                  src="/vibe2a-marketing.mp4"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  className="w-full aspect-video object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 via-transparent to-transparent pointer-events-none" />
+              </div>
+            </motion.div>
+          )}
+
           <motion.form
             onSubmit={handleSubmit}
             initial={{ opacity: 0, y: 20 }}
