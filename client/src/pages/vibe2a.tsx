@@ -586,10 +586,12 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
               <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-cyan-500/10">
                 <video
                   src="/vibe2a-marketing.mp4"
+                  poster="/vibe2a-poster.jpg"
                   autoPlay
                   muted
                   loop
                   playsInline
+                  preload="auto"
                   className="w-full aspect-video object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 via-transparent to-transparent pointer-events-none" />
