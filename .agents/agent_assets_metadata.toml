@@ -6,3 +6,9 @@ id = "NtM2PGmgldF6sTkJH6fd-"
 uri = "file://attached_assets/generated_videos/vibe2a-marketing.mp4"
 type = "video"
 title = "Vibe2A Marketing Video"
+
+[[outputs]]
+id = "MRYDZBuyP5bH6X9MpFH93"
+uri = "file://attached_assets/generated_videos/vibe2a-marketing-720p.mp4"
+type = "video"
+title = "Vibe2A Marketing Video (720p)"
