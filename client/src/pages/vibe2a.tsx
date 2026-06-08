@@ -712,6 +712,44 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
           </motion.form>
         </section>
 
+        {/* See it in action — marketing video */}
+        <motion.section
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.3 }}
+          className="container mx-auto px-4 mb-16"
+        >
+          <div className="max-w-3xl mx-auto">
+            <div className="text-center mb-6">
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-sm font-medium">
+                <Sparkles className="w-4 h-4" />
+                See it in action
+              </span>
+            </div>
+            <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-cyan-500/5 bg-slate-900/60">
+              {/* glow ring */}
+              <div className="absolute inset-0 rounded-2xl pointer-events-none ring-1 ring-inset ring-white/5" />
+              <video
+                src="/vibe2a-marketing.mp4"
+                autoPlay
+                muted
+                loop
+                playsInline
+                className="w-full h-auto block"
+                data-testid="video-marketing"
+              >
+                <p className="text-slate-400 text-sm text-center p-8">
+                  Your browser doesn&apos;t support HTML5 video.{" "}
+                  <a href="/vibe2a-marketing.mp4" className="text-cyan-400 underline">
+                    Download the video
+                  </a>{" "}
+                  to watch it.
+                </p>
+              </video>
+            </div>
+          </div>
+        </motion.section>
+
         <AnimatePresence mode="wait">
           {gradeMutation.isPending && (
             <motion.section
