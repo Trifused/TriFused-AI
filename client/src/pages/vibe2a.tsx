@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
@@ -165,6 +165,8 @@ interface Vibe2AOffer {
 export default function Vibe2A() {
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<GradeResult | null>(null);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   // Remove the server-injected static prerender block once React has mounted.
   // This prevents content duplication for JS-enabled users while keeping the
   // static HTML visible to search engine crawlers on the initial HTML response.
@@ -583,16 +585,39 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
               transition={{ duration: 0.6, delay: 0.25 }}
               className="max-w-4xl mx-auto mb-10"
             >
-              <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-cyan-500/10">
+              <div
+                className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-cyan-500/10 cursor-pointer group"
+                onClick={() => {
+                  if (!videoPlaying) {
+                    setVideoPlaying(true);
+                    setTimeout(() => videoRef.current?.play(), 50);
+                  }
+                }}
+              >
+                {!videoPlaying && (
+                  <>
+                    <img
+                      src="/vibe2a-poster.jpg"
+                      alt="Vibe2A AI scanner preview"
+                      className="w-full aspect-video object-cover"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/30 group-hover:bg-slate-950/20 transition-colors">
+                      <div className="w-16 h-16 rounded-full bg-cyan-500/90 flex items-center justify-center shadow-lg shadow-cyan-500/40 group-hover:scale-110 transition-transform">
+                        <svg className="w-7 h-7 text-slate-900 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      </div>
+                    </div>
+                  </>
+                )}
                 <video
-                  src="/vibe2a-marketing.mp4"
-                  poster="/vibe2a-poster.jpg"
-                  autoPlay
+                  ref={videoRef}
+                  src={videoPlaying ? "/vibe2a-marketing.mp4" : undefined}
                   muted
                   loop
                   playsInline
-                  preload="auto"
-                  className="w-full aspect-video object-cover"
+                  preload="none"
+                  className={`w-full aspect-video object-cover ${videoPlaying ? "block" : "hidden"}`}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 via-transparent to-transparent pointer-events-none" />
               </div>
