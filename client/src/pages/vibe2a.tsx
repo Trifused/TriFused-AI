@@ -76,6 +76,7 @@ interface GradeResult {
   mobileScore: number;
   aiReadinessScore?: number;
   seoCardScore?: number | null;
+  canonicalizationScore?: number | null;
   findings: Finding[];
   shareToken: string | null;
   createdAt: string;
@@ -180,6 +181,7 @@ export default function Vibe2A() {
   const [useAiReadiness, setUseAiReadiness] = useState(false);
   const [useSeoCard, setUseSeoCard] = useState(false);
   const [forceRefresh, setForceRefresh] = useState(false);
+  const [useCanonicalCheck, setUseCanonicalCheck] = useState(false);
   const [selectedNiche, setSelectedNiche] = useState<string | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<Vibe2AOffer | null>(null);
   const { getSessionData } = useSessionTracking();
@@ -453,7 +455,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
         const response = await fetch("/api/grade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: websiteUrl, useLighthouse, useAiReadiness, useSeoCard, forceRefresh }),
+          body: JSON.stringify({ url: websiteUrl, useLighthouse, useAiReadiness, useSeoCard, forceRefresh, useCanonicalCheck }),
         });
         if (!response.ok) {
           const errorData = await response.json();
@@ -723,6 +725,20 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 <span>{t('vibe2a.force_refresh')}</span>
                 {forceRefresh && <CheckCircle2 className="w-4 h-4" />}
               </button>
+              <button
+                type="button"
+                onClick={() => setUseCanonicalCheck(!useCanonicalCheck)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-all ${
+                  useCanonicalCheck
+                    ? 'bg-yellow-500/20 border border-yellow-500/50 text-yellow-400'
+                    : 'bg-white/5 border border-white/10 text-slate-400 hover:border-white/20'
+                }`}
+                data-testid="checkbox-canonical-check"
+              >
+                <Globe className="w-4 h-4" />
+                <span>Redirect Health</span>
+                {useCanonicalCheck && <CheckCircle2 className="w-4 h-4" />}
+              </button>
             </div>
             <p className="text-xs text-slate-500 text-center mt-2">
               {useLighthouse && useAiReadiness && useSeoCard ? "Full scan with all checks enabled" : 
@@ -892,6 +908,9 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                   )}
                   {result.seoCardScore != null && (
                     <ScoreCircle score={result.seoCardScore} label="Card" icon={ExternalLink} />
+                  )}
+                  {result.canonicalizationScore != null && (
+                    <ScoreCircle score={result.canonicalizationScore} label="Redirects" icon={RefreshCw} />
                   )}
                 </div>
 

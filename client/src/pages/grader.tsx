@@ -119,6 +119,7 @@ interface GradeResult {
   emailSecurityScore: number;
   mobileScore: number;
   aiReadinessScore?: number;
+  canonicalizationScore?: number | null;
   aiReadinessBreakdown?: {
     contentAccessibility: number;
     structuredData: number;
@@ -343,6 +344,7 @@ export default function Grader() {
   const [useLighthouse, setUseLighthouse] = useState(false);
   const [useAiReadiness, setUseAiReadiness] = useState(false);
   const [useRecon, setUseRecon] = useState(false);
+  const [useCanonicalCheck, setUseCanonicalCheck] = useState(false);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [websiteAdded, setWebsiteAdded] = useState(false);
@@ -459,7 +461,7 @@ export default function Grader() {
         const response = await fetch("/api/grade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: websiteUrl, complianceChecks, forceRefresh, useLighthouse, useAiReadiness, useRecon }),
+          body: JSON.stringify({ url: websiteUrl, complianceChecks, forceRefresh, useLighthouse, useAiReadiness, useRecon, useCanonicalCheck }),
         });
         if (!response.ok) {
           const errorData = await response.json();
@@ -808,6 +810,20 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                       <span className="text-xs bg-primary/20 text-primary px-1.5 py-0.5 rounded">PRO</span>
                     )}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setUseCanonicalCheck(!useCanonicalCheck)}
+                    className={`min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                      useCanonicalCheck
+                        ? "bg-yellow-500/20 border-yellow-500 text-yellow-400"
+                        : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/30"
+                    }`}
+                    data-testid="checkbox-canonical-check"
+                  >
+                    <Globe className="w-4 h-4" />
+                    <span>Redirect Health</span>
+                  </button>
                   
                   {premiumFeatures.map((feature) => (
                     <div
@@ -1043,6 +1059,9 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                         <ScoreCircle score={result.mobileScore || 0} label="Mobile" icon={Smartphone} />
                         {result.aiReadinessScore != null && (
                           <ScoreCircle score={result.aiReadinessScore} label="AI Ready" icon={Bot} />
+                        )}
+                        {result.canonicalizationScore != null && (
+                          <ScoreCircle score={result.canonicalizationScore} label="Redirects" icon={Globe} />
                         )}
                         {result.reconScore != null && (
                           <ScoreCircle score={result.reconScore} label="Recon" icon={Radar} />

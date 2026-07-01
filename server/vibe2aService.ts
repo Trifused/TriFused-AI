@@ -1,4 +1,5 @@
 import { validateAIReadiness, AIReadinessResult } from "./aiReadinessService";
+import { analyzeCanonicalization, CanonicalCheckResult } from "./canonicalizationService";
 import { 
   Vibe2AResult, 
   Vibe2AFinding, 
@@ -18,6 +19,7 @@ export interface Vibe2AServiceOptions {
   includeSecurityScan?: boolean;
   forceRefresh?: boolean;
   timeout?: number;
+  includeCanonicalCheck?: boolean;
 }
 
 const DEFAULT_OPTIONS: Vibe2AServiceOptions = {
@@ -74,6 +76,16 @@ export class Vibe2AService {
         aiReadinessResult = await validateAIReadiness(url, html, renderedHtml, headers);
       }
 
+      let canonicalResult: CanonicalCheckResult | null = null;
+      if (mergedOptions.includeCanonicalCheck) {
+        const canonicalTagHref = $('link[rel="canonical"]').attr('href') || null;
+        try {
+          canonicalResult = await analyzeCanonicalization(url, canonicalTagHref);
+        } catch {
+          // Non-fatal; treat as unavailable
+        }
+      }
+
       const allFindings: Vibe2AFinding[] = [
         ...seoAnalysis.findings,
         ...structureAnalysis.findings,
@@ -93,6 +105,38 @@ export class Vibe2AService {
         })));
       }
 
+      if (canonicalResult) {
+        const c = canonicalResult.checks;
+        if (!c.canonicalTagExists) {
+          allFindings.push({ category: "canonicalization", issue: "No canonical tag found", impact: "Search engines may index duplicate versions of your page", priority: "important", howToFix: 'Add <link rel="canonical" href="your-url"> to your HTML head', passed: false });
+        } else {
+          allFindings.push({ category: "canonicalization", issue: "Canonical tag present", impact: "Canonical tag helps prevent duplicate content indexing", priority: "optional", howToFix: "", passed: true });
+        }
+        if (c.canonicalTagExists && !c.canonicalTagValid) {
+          allFindings.push({ category: "canonicalization", issue: "Canonical tag href is not a valid URL", impact: "Invalid canonical tags are ignored by search engines", priority: "important", howToFix: "Ensure the canonical href is a fully-qualified absolute URL", passed: false });
+        }
+        if (c.canonicalTagExists && c.canonicalTagValid && !c.canonicalIsSelfReferencing) {
+          allFindings.push({ category: "canonicalization", issue: "Canonical tag points to a different URL", impact: "Cross-page canonicals can signal to search engines that another page is preferred", priority: "important", howToFix: "Verify the canonical points to the intended canonical version", passed: false });
+        }
+        if (!c.httpToHttpsRedirect) {
+          allFindings.push({ category: "canonicalization", issue: "HTTP does not redirect to HTTPS", impact: "Unsecured HTTP traffic is a security risk and SEO signal", priority: "critical", howToFix: "Configure your server to issue a 301 redirect from http:// to https://", passed: false });
+        } else {
+          allFindings.push({ category: "canonicalization", issue: "HTTPS redirect in place", impact: "Secure redirect confirmed", priority: "optional", howToFix: "", passed: true });
+        }
+        if (!c.wwwConsolidated) {
+          allFindings.push({ category: "canonicalization", issue: "WWW and non-WWW versions not consolidated", impact: "Duplicate content signals reduce ranking strength", priority: "important", howToFix: "Pick one canonical version (www or non-www) and redirect the other with a 301", passed: false });
+        }
+        if (!c.redirectHopsAcceptable) {
+          allFindings.push({ category: "canonicalization", issue: `Redirect chain has ${canonicalResult.details.redirectHops} hops (limit: 2)`, impact: "Long redirect chains slow page load and dilute link equity", priority: "important", howToFix: "Consolidate redirects to a single hop where possible", passed: false });
+        }
+        if (!c.noRedirectLoop) {
+          allFindings.push({ category: "canonicalization", issue: "Redirect loop detected", impact: "Browsers and crawlers cannot reach your page", priority: "critical", howToFix: "Audit your server redirect rules and remove circular references", passed: false });
+        }
+        if (c.canonicalTagExists && c.canonicalTagValid && !c.canonicalMatchesFinalUrl) {
+          allFindings.push({ category: "canonicalization", issue: "Canonical URL does not match final redirect destination", impact: "Conflicting signals between canonical and redirect destination confuse crawlers", priority: "important", howToFix: "Align the canonical tag value with the final landing URL after all redirects", passed: false });
+        }
+      }
+
       const priorityOrder = { critical: 0, important: 1, optional: 2 };
       allFindings.sort((a, b) => {
         if (a.passed !== b.passed) return a.passed ? 1 : -1;
@@ -104,6 +148,7 @@ export class Vibe2AService {
         aiReadiness: aiReadinessResult?.score ?? 70,
         structure: structureAnalysis.score,
         performance: performanceAnalysis.score,
+        ...(canonicalResult !== null ? { canonicalization: canonicalResult.score } : {}),
       };
 
       const overallScore = Math.round(

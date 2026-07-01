@@ -25,6 +25,7 @@ import { validateUrlForSSRF, safeFetch, pinnedFetchFull } from "./utils/ssrfProt
 import { gtmetrixService } from "./gtmetrixService";
 import { lighthouseService } from "./lighthouseService";
 import { runSecurityScan, type SecurityScanResult } from "./securityScanner";
+import { analyzeCanonicalization } from "./canonicalizationService";
 import { getStripePublishableKey, getUncachableStripeClient } from "./stripeClient";
 import { db } from "../db";
 import { sql, eq } from "drizzle-orm";
@@ -3313,6 +3314,7 @@ Your primary goal is to help users AND capture their contact information natural
     useAiReadiness: z.boolean().optional().default(false),
     useSeoCard: z.boolean().optional().default(false),
     useRecon: z.boolean().optional().default(false),
+    useCanonicalCheck: z.boolean().optional().default(false),
   });
 
   interface Finding {
@@ -3361,7 +3363,7 @@ Your primary goal is to help users AND capture their contact information natural
     console.log(`[Grader:${requestId}] START: ${req.body?.url}`);
     
     try {
-      const { url, email, complianceChecks, forceRefresh, blind, useLighthouse, useSecurityScan, useAiReadiness, useSeoCard, useRecon } = gradeUrlSchema.parse(req.body);
+      const { url, email, complianceChecks, forceRefresh, blind, useLighthouse, useSecurityScan, useAiReadiness, useSeoCard, useRecon, useCanonicalCheck } = gradeUrlSchema.parse(req.body);
       
       // SSRF protection: validate URL before fetching
       console.log(`[Grader:${requestId}] Validating URL...`);
@@ -4604,15 +4606,19 @@ Your primary goal is to help users AND capture their contact information natural
       }
       
       const canUseRecon = useRecon && isPremiumUser;
-      
-      // Get hosting geo info, email security, blacklist status, AI readiness, SEO card, and recon in parallel
-      const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard, reconResult] = await Promise.all([
+
+      // Extract canonical tag href for canonical check (if enabled)
+      const canonicalTagHref = useCanonicalCheck ? ($('link[rel="canonical"]').attr('href') || null) : null;
+
+      // Get hosting geo info, email security, blacklist status, AI readiness, SEO card, recon, and canonical check in parallel
+      const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard, reconResult, canonicalResult] = await Promise.all([
         getHostingGeoInfo(parsedDomain),
         getEmailSecurityRecords(parsedDomain),
         getHostingGeoInfo(parsedDomain).then(geo => checkBlacklists(geo.hostIp)),
         useAiReadiness ? validateAIReadiness(url, html, null, responseHeaders) : Promise.resolve({ score: 0, findings: [], breakdown: {} }),
         useSeoCard ? validateSEOCard(url, html, ttfbMs) : Promise.resolve({ score: 0, findings: [], breakdown: {}, metadata: {} }),
         canUseRecon ? runReconnaissance(url, html) : Promise.resolve(null as ReconResult | null),
+        useCanonicalCheck ? analyzeCanonicalization(url, canonicalTagHref).catch(() => null) : Promise.resolve(null),
       ]);
 
       // Add email security findings to main findings
@@ -5181,6 +5187,7 @@ Your primary goal is to help users AND capture their contact information natural
           aiReadinessBreakdown: useAiReadiness ? aiReadiness.breakdown : null,
           seoCardScore: useSeoCard ? seoCard.score : null,
           seoCardBreakdown: useSeoCard ? seoCard.breakdown : null,
+          canonicalizationScore: canonicalResult ? canonicalResult.score : null,
           reconEnabled: reconResult ? 1 : 0,
           reconScore: reconResult?.reconScore || null,
           subdomains: reconResult?.subdomains || null,
@@ -5268,6 +5275,7 @@ Your primary goal is to help users AND capture their contact information natural
         coreWebVitals,
         seoCardScore: useSeoCard ? seoCard.score : null,
         seoCardBreakdown: useSeoCard ? seoCard.breakdown : null,
+        canonicalizationScore: canonicalResult ? canonicalResult.score : null,
         reconEnabled: reconResult ? 1 : 0,
         reconScore: reconResult?.reconScore || null,
         subdomains: reconResult?.subdomains || null,
@@ -7191,6 +7199,7 @@ Your primary goal is to help users AND capture their contact information natural
         includeLighthouse: options?.includeLighthouse ?? false,
         includeSecurityScan: options?.includeSecurityScan ?? false,
         forceRefresh: options?.forceRefresh ?? false,
+        includeCanonicalCheck: options?.includeCanonicalCheck ?? false,
       });
 
       if (!result.success) {
