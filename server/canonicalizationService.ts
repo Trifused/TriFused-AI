@@ -22,15 +22,17 @@ export interface CanonicalCheckResult {
 }
 
 const MAX_HOPS = 5;
-const HOP_TIMEOUT_MS = 8000;
+const HOP_TIMEOUT_MS = 10000;
 
-async function followRedirects(startUrl: string): Promise<{
+interface HopResult {
   finalUrl: string;
   hops: number;
   chain: string[];
   loop: boolean;
   error?: string;
-}> {
+}
+
+async function followRedirects(startUrl: string): Promise<HopResult> {
   const chain: string[] = [startUrl];
   let currentUrl = startUrl;
 
@@ -96,29 +98,62 @@ export async function analyzeCanonicalization(
 
   try {
     const parsedInput = new URL(url);
-    const isHttps = parsedInput.protocol === "https:";
-    const hasWww = parsedInput.hostname.startsWith("www.");
+    const inputHostname = parsedInput.hostname;
+    const hasWww = inputHostname.startsWith("www.");
 
-    const redirectResult = await followRedirects(url);
-    details.finalUrl = redirectResult.finalUrl;
-    details.redirectHops = redirectResult.hops;
-    details.redirectChain = redirectResult.chain;
-    if (redirectResult.error) details.error = redirectResult.error;
+    // Follow the primary URL redirect chain
+    const primaryResult = await followRedirects(url);
+    details.finalUrl = primaryResult.finalUrl;
+    details.redirectHops = primaryResult.hops;
+    details.redirectChain = primaryResult.chain;
+    if (primaryResult.error) details.error = primaryResult.error;
 
-    checks.noRedirectLoop = !redirectResult.loop;
-    checks.redirectHopsAcceptable = redirectResult.hops <= 2;
+    checks.noRedirectLoop = !primaryResult.loop;
+    checks.redirectHopsAcceptable = primaryResult.hops <= 2;
 
-    if (details.finalUrl) {
-      const finalParsed = new URL(details.finalUrl);
-      checks.httpToHttpsRedirect = isHttps || finalParsed.protocol === "https:";
-
-      const finalHasWww = finalParsed.hostname.startsWith("www.");
-      checks.wwwConsolidated = hasWww === finalHasWww || (redirectResult.hops > 0);
-    } else {
-      checks.httpToHttpsRedirect = isHttps;
-      checks.wwwConsolidated = true;
+    // Check 1: HTTP → HTTPS
+    // Probe the http:// variant regardless of input protocol, and see if it lands on https://
+    try {
+      const httpVariantUrl = new URL(url);
+      httpVariantUrl.protocol = "http:";
+      const httpResult = await followRedirects(httpVariantUrl.toString());
+      if (httpResult.finalUrl) {
+        const finalParsed = new URL(httpResult.finalUrl);
+        checks.httpToHttpsRedirect = finalParsed.protocol === "https:";
+      }
+    } catch {
+      // If probing fails, fall back to checking the primary result
+      if (details.finalUrl) {
+        checks.httpToHttpsRedirect = new URL(details.finalUrl).protocol === "https:";
+      }
     }
 
+    // Check 2: WWW consolidation
+    // Probe the opposite www/non-www variant and verify both converge to the same canonical host
+    try {
+      let oppositeUrl: string;
+      if (hasWww) {
+        oppositeUrl = url.replace(/^(https?:\/\/)www\./, "$1");
+      } else {
+        const parsed = new URL(url);
+        parsed.hostname = "www." + parsed.hostname;
+        oppositeUrl = parsed.toString();
+      }
+      const oppositeResult = await followRedirects(oppositeUrl);
+      if (oppositeResult.finalUrl && details.finalUrl) {
+        const oppFinal = new URL(oppositeResult.finalUrl);
+        const priFinal = new URL(details.finalUrl);
+        // Both should converge to the same hostname (modulo www prefix)
+        checks.wwwConsolidated =
+          oppFinal.hostname.replace(/^www\./, "") === priFinal.hostname.replace(/^www\./, "");
+      } else {
+        checks.wwwConsolidated = false;
+      }
+    } catch {
+      checks.wwwConsolidated = false;
+    }
+
+    // Canonical tag checks
     if (canonicalTagHref && canonicalTagHref.trim() !== "") {
       checks.canonicalTagExists = true;
 
@@ -127,33 +162,41 @@ export async function analyzeCanonicalization(
         const canonStr = canonUrl.toString();
         checks.canonicalTagValid = true;
 
+        // Self-referencing: canonical hostname and path match the input URL
         const inputNorm = new URL(url);
         const canonNorm = new URL(canonStr);
-        const sameHost = inputNorm.hostname === canonNorm.hostname || canonNorm.hostname.replace(/^www\./, "") === inputNorm.hostname.replace(/^www\./, "");
-        const samePath = inputNorm.pathname === canonNorm.pathname || canonNorm.pathname === "/" || inputNorm.pathname === "/";
+        const sameHost =
+          canonNorm.hostname.replace(/^www\./, "") === inputNorm.hostname.replace(/^www\./, "");
+        const samePath =
+          (canonNorm.pathname || "/") === (inputNorm.pathname || "/") ||
+          canonNorm.pathname === "/" ||
+          inputNorm.pathname === "/";
         checks.canonicalIsSelfReferencing = sameHost && samePath;
 
+        // Canonical matches final URL after redirects
         if (details.finalUrl) {
           const finalParsed = new URL(details.finalUrl);
           checks.canonicalMatchesFinalUrl =
-            canonNorm.hostname.replace(/^www\./, "") === finalParsed.hostname.replace(/^www\./, "") &&
-            (canonNorm.pathname === finalParsed.pathname || canonNorm.pathname === "/" && finalParsed.pathname === "/");
+            canonNorm.hostname.replace(/^www\./, "") ===
+              finalParsed.hostname.replace(/^www\./, "") &&
+            (canonNorm.pathname || "/") === (finalParsed.pathname || "/");
         } else {
           checks.canonicalMatchesFinalUrl = checks.canonicalIsSelfReferencing;
         }
       } catch {
         checks.canonicalTagValid = false;
+        checks.canonicalIsSelfReferencing = false;
+        checks.canonicalMatchesFinalUrl = false;
       }
-    } else {
-      checks.canonicalTagExists = false;
     }
   } catch (err: any) {
     details.error = err?.message || "Analysis failed";
+    // Partial results; keep defaults (false) for unchecked items
     checks.noRedirectLoop = true;
     checks.redirectHopsAcceptable = true;
   }
 
-  const weights = {
+  const weights: Record<keyof typeof checks, number> = {
     canonicalTagExists: 10,
     canonicalTagValid: 10,
     canonicalIsSelfReferencing: 20,

@@ -11,7 +11,8 @@ export const Vibe2ACategory = z.enum([
   "security",
   "accessibility",
   "mobile",
-  "email"
+  "email",
+  "canonicalization"
 ]);
 export type Vibe2ACategory = z.infer<typeof Vibe2ACategory>;
 
