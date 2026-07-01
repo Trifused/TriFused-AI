@@ -4665,52 +4665,39 @@ Your primary goal is to help users AND capture their contact information natural
         const c = canonicalResult.checks;
         const hops = canonicalResult.details.redirectHops;
 
-        if (!c.canonicalTagExists) {
-          findings.push({ category: "canonicalization" as any, issue: "No canonical tag found", impact: "Search engines may index duplicate versions of your page", priority: "important", howToFix: 'Add <link rel="canonical" href="your-url"> to your HTML head', passed: false });
-        } else {
-          findings.push({ category: "canonicalization" as any, issue: "Canonical tag present", impact: "Canonical tag helps prevent duplicate content indexing", priority: "optional", howToFix: "", passed: true });
-        }
-        if (c.canonicalTagExists) {
-          if (!c.canonicalTagValid) {
-            findings.push({ category: "canonicalization" as any, issue: "Canonical tag href is not a valid URL", impact: "Invalid canonical tags are ignored by search engines", priority: "important", howToFix: "Ensure the canonical href is a fully-qualified absolute URL", passed: false });
-          } else {
-            findings.push({ category: "canonicalization" as any, issue: "Canonical tag href is a valid URL", impact: "Well-formed canonical tag", priority: "optional", howToFix: "", passed: true });
-          }
-        }
-        if (c.canonicalTagExists && c.canonicalTagValid) {
-          if (!c.canonicalIsSelfReferencing) {
-            findings.push({ category: "canonicalization" as any, issue: "Canonical tag points to a different URL", impact: "Cross-page canonicals can signal to search engines that another page is preferred", priority: "important", howToFix: "Verify the canonical points to the intended canonical version", passed: false });
-          } else {
-            findings.push({ category: "canonicalization" as any, issue: "Canonical tag is self-referencing", impact: "Correct self-referencing canonical confirms this is the preferred URL", priority: "optional", howToFix: "", passed: true });
-          }
-        }
-        if (!c.httpToHttpsRedirect) {
-          findings.push({ category: "canonicalization" as any, issue: "HTTP version does not redirect to HTTPS", impact: "Unsecured HTTP traffic is a security risk and negative SEO signal", priority: "critical", howToFix: "Configure your server to issue a 301 redirect from http:// to https://", passed: false });
-        } else {
-          findings.push({ category: "canonicalization" as any, issue: "HTTP redirects to HTTPS", impact: "Secure redirect is in place", priority: "optional", howToFix: "", passed: true });
-        }
-        if (!c.wwwConsolidated) {
-          findings.push({ category: "canonicalization" as any, issue: "WWW and non-WWW versions not consolidated", impact: "Duplicate content signals reduce ranking strength", priority: "important", howToFix: "Pick one canonical version (www or non-www) and redirect the other with a 301", passed: false });
-        } else {
-          findings.push({ category: "canonicalization" as any, issue: "WWW and non-WWW versions consolidated", impact: "Single canonical version helps concentrate ranking signals", priority: "optional", howToFix: "", passed: true });
-        }
-        if (!c.redirectHopsAcceptable) {
-          findings.push({ category: "canonicalization" as any, issue: `Redirect chain has ${hops} hops (recommended: ≤2)`, impact: "Long redirect chains slow page load and dilute link equity", priority: "important", howToFix: "Consolidate redirects to a single hop where possible", passed: false });
-        } else {
-          findings.push({ category: "canonicalization" as any, issue: `Redirect chain is ${hops} hop${hops === 1 ? '' : 's'} (acceptable)`, impact: "Short redirect chain minimises latency", priority: "optional", howToFix: "", passed: true });
-        }
-        if (!c.noRedirectLoop) {
-          findings.push({ category: "canonicalization" as any, issue: "Redirect loop detected", impact: "Browsers and crawlers cannot reach your page", priority: "critical", howToFix: "Audit your server redirect rules and remove circular references", passed: false });
-        } else {
-          findings.push({ category: "canonicalization" as any, issue: "No redirect loop detected", impact: "Redirect chain terminates correctly", priority: "optional", howToFix: "", passed: true });
-        }
-        if (c.canonicalTagExists && c.canonicalTagValid) {
-          if (!c.canonicalMatchesFinalUrl) {
-            findings.push({ category: "canonicalization" as any, issue: "Canonical URL does not match final redirect destination", impact: "Conflicting signals between canonical and redirect destination confuse crawlers", priority: "important", howToFix: "Align the canonical tag value with the final landing URL after all redirects", passed: false });
-          } else {
-            findings.push({ category: "canonicalization" as any, issue: "Canonical URL matches final redirect destination", impact: "Consistent canonical and redirect signals", priority: "optional", howToFix: "", passed: true });
-          }
-        }
+        // Always emit all 8 pass/fail findings
+        // Check 1: canonical tag exists
+        findings.push(c.canonicalTagExists
+          ? { category: "canonicalization" as any, issue: "Canonical tag present", impact: "Canonical tag helps prevent duplicate content indexing", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "No canonical tag found", impact: "Search engines may index duplicate versions of your page", priority: "important", howToFix: 'Add <link rel="canonical" href="your-url"> to your HTML head', passed: false });
+        // Check 2: canonical tag is a valid URL
+        findings.push(c.canonicalTagValid
+          ? { category: "canonicalization" as any, issue: "Canonical tag href is a valid URL", impact: "Well-formed canonical tag", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "Canonical tag href is missing or not a valid URL", impact: "Invalid canonical tags are ignored by search engines", priority: "important", howToFix: "Ensure the canonical href is a fully-qualified absolute URL", passed: false });
+        // Check 3: canonical is self-referencing (against final URL)
+        findings.push(c.canonicalIsSelfReferencing
+          ? { category: "canonicalization" as any, issue: "Canonical tag is self-referencing", impact: "Correct self-referencing canonical confirms this is the preferred URL", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "Canonical tag does not self-reference the final URL", impact: "Cross-page or missing canonicals can signal to search engines that another page is preferred", priority: "important", howToFix: "Verify the canonical href points to this page's final URL", passed: false });
+        // Check 4: HTTP → HTTPS (actual redirect probe)
+        findings.push(c.httpToHttpsRedirect
+          ? { category: "canonicalization" as any, issue: "HTTP redirects to HTTPS (301/302 confirmed)", impact: "Secure redirect is in place", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "HTTP version does not redirect to HTTPS", impact: "Unsecured HTTP traffic is a security risk and negative SEO signal", priority: "critical", howToFix: "Configure your server to issue a 301 redirect from http:// to https://", passed: false });
+        // Check 5: WWW consolidation (actual redirect probe)
+        findings.push(c.wwwConsolidated
+          ? { category: "canonicalization" as any, issue: "WWW and non-WWW versions consolidated via redirect", impact: "Single canonical version concentrates ranking signals", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "WWW and non-WWW versions not consolidated", impact: "Duplicate content signals reduce ranking strength", priority: "important", howToFix: "Pick one canonical version (www or non-www) and redirect the other with a 301", passed: false });
+        // Check 6: redirect hops ≤ 2
+        findings.push(c.redirectHopsAcceptable
+          ? { category: "canonicalization" as any, issue: `Redirect chain is ${hops} hop${hops === 1 ? '' : 's'} (acceptable)`, impact: "Short redirect chain minimises latency", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: `Redirect chain has ${hops} hops (recommended: ≤2)`, impact: "Long redirect chains slow page load and dilute link equity", priority: "important", howToFix: "Consolidate redirects to a single hop where possible", passed: false });
+        // Check 7: no redirect loop
+        findings.push(c.noRedirectLoop
+          ? { category: "canonicalization" as any, issue: "No redirect loop detected", impact: "Redirect chain terminates correctly", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "Redirect loop detected", impact: "Browsers and crawlers cannot reach your page", priority: "critical", howToFix: "Audit your server redirect rules and remove circular references", passed: false });
+        // Check 8: canonical matches final URL
+        findings.push(c.canonicalMatchesFinalUrl
+          ? { category: "canonicalization" as any, issue: "Canonical URL matches final redirect destination", impact: "Consistent canonical and redirect signals", priority: "optional", howToFix: "", passed: true }
+          : { category: "canonicalization" as any, issue: "Canonical URL does not match final redirect destination", impact: "Conflicting signals between canonical and redirect destination confuse crawlers", priority: "important", howToFix: "Align the canonical href with the final landing URL after all redirects", passed: false });
       }
 
       // Add blacklist finding if listed

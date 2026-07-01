@@ -29,6 +29,7 @@ interface HopResult {
   hops: number;
   chain: string[];
   loop: boolean;
+  ssrfBlocked: boolean;
   error?: string;
 }
 
@@ -39,14 +40,14 @@ async function followRedirects(startUrl: string): Promise<HopResult> {
   for (let i = 0; i < MAX_HOPS; i++) {
     const validation = await validateUrlForSSRF(currentUrl);
     if (!validation.valid) {
-      return { finalUrl: currentUrl, hops: i, chain, loop: false, error: "SSRF blocked: " + validation.error };
+      return { finalUrl: currentUrl, hops: i, chain, loop: false, ssrfBlocked: true, error: "SSRF blocked: " + validation.error };
     }
 
     const parsed = new URL(currentUrl);
     const protocol = parsed.protocol === "https:" ? "https" : "http";
     const hostname = parsed.hostname;
     const pinnedIp = validation.resolvedIp || hostname;
-    const path = parsed.pathname + parsed.search || "/";
+    const path = (parsed.pathname + parsed.search) || "/";
 
     let status: number;
     let location: string | null;
@@ -56,29 +57,90 @@ async function followRedirects(startUrl: string): Promise<HopResult> {
       status = resp.status;
       location = resp.location;
     } catch {
-      return { finalUrl: currentUrl, hops: i, chain, loop: false, error: "Hop failed" };
+      return { finalUrl: currentUrl, hops: i, chain, loop: false, ssrfBlocked: false, error: "Hop failed" };
     }
 
     if (status >= 300 && status < 400 && location) {
       const nextUrl = new URL(location, currentUrl).toString();
       if (chain.includes(nextUrl)) {
-        return { finalUrl: nextUrl, hops: i + 1, chain: [...chain, nextUrl], loop: true };
+        return { finalUrl: nextUrl, hops: i + 1, chain: [...chain, nextUrl], loop: true, ssrfBlocked: false };
       }
       chain.push(nextUrl);
       currentUrl = nextUrl;
     } else {
-      return { finalUrl: currentUrl, hops: i, chain, loop: false };
+      return { finalUrl: currentUrl, hops: i, chain, loop: false, ssrfBlocked: false };
     }
   }
 
-  return { finalUrl: currentUrl, hops: MAX_HOPS, chain, loop: false, error: "Too many redirects" };
+  return { finalUrl: currentUrl, hops: MAX_HOPS, chain, loop: false, ssrfBlocked: false, error: "Too many redirects" };
+}
+
+/**
+ * Probes the http:// variant of the URL (single HEAD request) and checks whether
+ * the server responds with a 3xx redirect whose Location points to https://.
+ */
+async function probeHttpToHttps(url: string): Promise<boolean> {
+  try {
+    const parsed = new URL(url);
+    parsed.protocol = "http:";
+    const httpUrl = parsed.toString();
+    const validation = await validateUrlForSSRF(httpUrl);
+    if (!validation.valid) return false;
+    const hostname = parsed.hostname;
+    const pinnedIp = validation.resolvedIp || hostname;
+    const path = (parsed.pathname + parsed.search) || "/";
+    const resp = await pinnedFetch(hostname, pinnedIp, "http", HOP_TIMEOUT_MS, path, "HEAD");
+    if (resp.status >= 300 && resp.status < 400 && resp.location) {
+      const locationUrl = new URL(resp.location, httpUrl);
+      return locationUrl.protocol === "https:";
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Probes the opposite www/non-www variant (single HEAD request) and checks whether
+ * the server responds with a 3xx redirect that resolves to the same root hostname.
+ */
+async function probeWwwConsolidation(url: string): Promise<boolean> {
+  try {
+    const parsed = new URL(url);
+    const hasWww = parsed.hostname.startsWith("www.");
+    const oppositeHostname = hasWww
+      ? parsed.hostname.slice(4)
+      : "www." + parsed.hostname;
+
+    const oppositeUrl = new URL(url);
+    oppositeUrl.hostname = oppositeHostname;
+    const oppositeStr = oppositeUrl.toString();
+
+    const validation = await validateUrlForSSRF(oppositeStr);
+    if (!validation.valid) return false;
+
+    const pinnedIp = validation.resolvedIp || oppositeHostname;
+    const protocol = parsed.protocol === "https:" ? "https" : "http";
+    const path = (parsed.pathname + parsed.search) || "/";
+
+    const resp = await pinnedFetch(oppositeHostname, pinnedIp, protocol, HOP_TIMEOUT_MS, path, "HEAD");
+    if (resp.status >= 300 && resp.status < 400 && resp.location) {
+      const locationUrl = new URL(resp.location, oppositeStr);
+      // Both root hostnames (stripped of www.) should match
+      return locationUrl.hostname.replace(/^www\./, "") === parsed.hostname.replace(/^www\./, "");
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export async function analyzeCanonicalization(
   url: string,
   canonicalTagHref: string | null
 ): Promise<CanonicalCheckResult> {
-  const checks = {
+  // Default all checks to false — ensures SSRF-blocked paths don't award points
+  const checks: CanonicalCheckResult["checks"] = {
     canonicalTagExists: false,
     canonicalTagValid: false,
     canonicalIsSelfReferencing: false,
@@ -97,63 +159,27 @@ export async function analyzeCanonicalization(
   };
 
   try {
-    const parsedInput = new URL(url);
-    const inputHostname = parsedInput.hostname;
-    const hasWww = inputHostname.startsWith("www.");
-
-    // Follow the primary URL redirect chain
+    // --- Primary redirect chain ---
     const primaryResult = await followRedirects(url);
     details.finalUrl = primaryResult.finalUrl;
     details.redirectHops = primaryResult.hops;
     details.redirectChain = primaryResult.chain;
     if (primaryResult.error) details.error = primaryResult.error;
 
-    checks.noRedirectLoop = !primaryResult.loop;
-    checks.redirectHopsAcceptable = primaryResult.hops <= 2;
-
-    // Check 1: HTTP → HTTPS
-    // Probe the http:// variant regardless of input protocol, and see if it lands on https://
-    try {
-      const httpVariantUrl = new URL(url);
-      httpVariantUrl.protocol = "http:";
-      const httpResult = await followRedirects(httpVariantUrl.toString());
-      if (httpResult.finalUrl) {
-        const finalParsed = new URL(httpResult.finalUrl);
-        checks.httpToHttpsRedirect = finalParsed.protocol === "https:";
-      }
-    } catch {
-      // If probing fails, fall back to checking the primary result
-      if (details.finalUrl) {
-        checks.httpToHttpsRedirect = new URL(details.finalUrl).protocol === "https:";
-      }
+    // SSRF-blocked: neither loop nor hop-count checks can be trusted → leave as false
+    if (!primaryResult.ssrfBlocked) {
+      checks.noRedirectLoop = !primaryResult.loop;
+      // Only award "acceptable hops" if chain fully resolved without being SSRF-blocked or erroring
+      checks.redirectHopsAcceptable = !primaryResult.error && primaryResult.hops <= 2;
     }
 
-    // Check 2: WWW consolidation
-    // Probe the opposite www/non-www variant and verify both converge to the same canonical host
-    try {
-      let oppositeUrl: string;
-      if (hasWww) {
-        oppositeUrl = url.replace(/^(https?:\/\/)www\./, "$1");
-      } else {
-        const parsed = new URL(url);
-        parsed.hostname = "www." + parsed.hostname;
-        oppositeUrl = parsed.toString();
-      }
-      const oppositeResult = await followRedirects(oppositeUrl);
-      if (oppositeResult.finalUrl && details.finalUrl) {
-        const oppFinal = new URL(oppositeResult.finalUrl);
-        const priFinal = new URL(details.finalUrl);
-        // Both should converge to the same hostname (modulo www prefix)
-        checks.wwwConsolidated =
-          oppFinal.hostname.replace(/^www\./, "") === priFinal.hostname.replace(/^www\./, "");
-      } else {
-        checks.wwwConsolidated = false;
-      }
-    } catch {
-      checks.wwwConsolidated = false;
-    }
+    // --- HTTP → HTTPS (actual redirect check) ---
+    checks.httpToHttpsRedirect = await probeHttpToHttps(url);
 
-    // Canonical tag checks
+    // --- WWW consolidation (actual redirect check) ---
+    checks.wwwConsolidated = await probeWwwConsolidation(url);
+
+    // --- Canonical tag checks ---
     if (canonicalTagHref && canonicalTagHref.trim() !== "") {
       checks.canonicalTagExists = true;
 
@@ -162,41 +188,33 @@ export async function analyzeCanonicalization(
         const canonStr = canonUrl.toString();
         checks.canonicalTagValid = true;
 
-        // Self-referencing: canonical hostname and path match the input URL
-        const inputNorm = new URL(url);
+        // Self-referencing: compare canonical against the FINAL URL (after redirects)
+        const compareAgainst = details.finalUrl || url;
+        const finalNorm = new URL(compareAgainst);
         const canonNorm = new URL(canonStr);
+
         const sameHost =
-          canonNorm.hostname.replace(/^www\./, "") === inputNorm.hostname.replace(/^www\./, "");
+          canonNorm.hostname.replace(/^www\./, "") === finalNorm.hostname.replace(/^www\./, "");
         const samePath =
-          (canonNorm.pathname || "/") === (inputNorm.pathname || "/") ||
-          canonNorm.pathname === "/" ||
-          inputNorm.pathname === "/";
+          (canonNorm.pathname || "/") === (finalNorm.pathname || "/");
         checks.canonicalIsSelfReferencing = sameHost && samePath;
 
-        // Canonical matches final URL after redirects
-        if (details.finalUrl) {
-          const finalParsed = new URL(details.finalUrl);
-          checks.canonicalMatchesFinalUrl =
-            canonNorm.hostname.replace(/^www\./, "") ===
-              finalParsed.hostname.replace(/^www\./, "") &&
-            (canonNorm.pathname || "/") === (finalParsed.pathname || "/");
-        } else {
-          checks.canonicalMatchesFinalUrl = checks.canonicalIsSelfReferencing;
-        }
+        // Canonical matches final URL
+        checks.canonicalMatchesFinalUrl =
+          canonNorm.hostname.replace(/^www\./, "") === finalNorm.hostname.replace(/^www\./, "") &&
+          (canonNorm.pathname || "/") === (finalNorm.pathname || "/");
       } catch {
-        checks.canonicalTagValid = false;
-        checks.canonicalIsSelfReferencing = false;
-        checks.canonicalMatchesFinalUrl = false;
+        // canonical href is not a parseable URL — checks 2/3/8 stay false
       }
     }
+    // When canonicalTagHref is absent/empty: checks 1/2/3/8 stay false (no canonical)
+
   } catch (err: any) {
     details.error = err?.message || "Analysis failed";
-    // Partial results; keep defaults (false) for unchecked items
-    checks.noRedirectLoop = true;
-    checks.redirectHopsAcceptable = true;
+    // All checks stay false (fail-closed)
   }
 
-  const weights: Record<keyof typeof checks, number> = {
+  const weights: Record<keyof CanonicalCheckResult["checks"], number> = {
     canonicalTagExists: 10,
     canonicalTagValid: 10,
     canonicalIsSelfReferencing: 20,
