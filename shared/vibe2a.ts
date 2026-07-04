@@ -12,7 +12,8 @@ export const Vibe2ACategory = z.enum([
   "accessibility",
   "mobile",
   "email",
-  "canonicalization"
+  "canonicalization",
+  "aeo"
 ]);
 export type Vibe2ACategory = z.infer<typeof Vibe2ACategory>;
 
@@ -38,6 +39,7 @@ export const Vibe2ACategoryScoresSchema = z.object({
   mobile: z.number().min(0).max(100).optional(),
   email: z.number().min(0).max(100).optional(),
   canonicalization: z.number().min(0).max(100).optional(),
+  aeo: z.number().min(0).max(100).optional(),
 });
 export type Vibe2ACategoryScores = z.infer<typeof Vibe2ACategoryScoresSchema>;
 
@@ -92,6 +94,7 @@ export const Vibe2AAnalyzeRequestSchema = z.object({
     includeSecurityScan: z.boolean().default(false),
     forceRefresh: z.boolean().default(false),
     includeCanonicalCheck: z.boolean().default(false),
+    includeAEOCheck: z.boolean().default(false),
   }).optional(),
 });
 export type Vibe2AAnalyzeRequest = z.infer<typeof Vibe2AAnalyzeRequestSchema>;

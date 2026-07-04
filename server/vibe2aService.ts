@@ -1,5 +1,6 @@
 import { validateAIReadiness, AIReadinessResult } from "./aiReadinessService";
 import { analyzeCanonicalization, CanonicalCheckResult } from "./canonicalizationService";
+import { analyzeAEOReadiness, AEOReadinessResult } from "./aeoReadinessService";
 import { 
   Vibe2AResult, 
   Vibe2AFinding, 
@@ -20,6 +21,7 @@ export interface Vibe2AServiceOptions {
   forceRefresh?: boolean;
   timeout?: number;
   includeCanonicalCheck?: boolean;
+  includeAEOCheck?: boolean;
 }
 
 const DEFAULT_OPTIONS: Vibe2AServiceOptions = {
@@ -86,6 +88,15 @@ export class Vibe2AService {
         }
       }
 
+      let aeoResult: AEOReadinessResult | null = null;
+      if (mergedOptions.includeAEOCheck) {
+        try {
+          aeoResult = analyzeAEOReadiness(html);
+        } catch {
+          // Non-fatal; treat as unavailable
+        }
+      }
+
       const allFindings: Vibe2AFinding[] = [
         ...seoAnalysis.findings,
         ...structureAnalysis.findings,
@@ -144,6 +155,34 @@ export class Vibe2AService {
           : { category: "canonicalization", issue: "Canonical URL does not match final redirect destination", impact: "Conflicting signals between canonical and redirect destination confuse crawlers", priority: "important", howToFix: "Align the canonical href with the final landing URL after all redirects", passed: false });
       }
 
+      if (aeoResult) {
+        const a = aeoResult.checks;
+        allFindings.push(a.hasFAQPageSchema
+          ? { category: "aeo", issue: "FAQPage schema detected", impact: "FAQ structured data signals Q&A content to AI answer engines", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "No FAQPage schema found", impact: "FAQ schema is one of the most cited schema types in AI-generated answers", priority: "important", howToFix: 'Add <script type="application/ld+json"> with @type: FAQPage and a mainEntity array of Q&A pairs', passed: false });
+        allFindings.push(a.hasHowToSchema
+          ? { category: "aeo", issue: "HowTo schema detected", impact: "Step-by-step HowTo schema helps AI engines cite instructional content", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "No HowTo schema found", impact: "HowTo schema increases citation likelihood for instructional pages", priority: "important", howToFix: 'Add <script type="application/ld+json"> with @type: HowTo and a step array', passed: false });
+        allFindings.push(a.hasArticleSchema
+          ? { category: "aeo", issue: "Article schema has headline and description", impact: "Complete Article schema helps AI engines accurately attribute and cite content", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "Article schema missing or incomplete (needs headline + description)", impact: "Incomplete Article schema reduces AI citation accuracy", priority: "important", howToFix: "Add or complete Article/BlogPosting JSON-LD with both headline and description fields", passed: false });
+        allFindings.push(a.hasRecentDateModified
+          ? { category: "aeo", issue: "Content updated within the last 12 months (dateModified)", impact: "Freshness is a strong signal for AI answer engine citation", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "No recent dateModified in structured data (or older than 12 months)", impact: "AI engines strongly prefer recently updated content — most citations come from pages updated within 6–12 months", priority: "important", howToFix: "Add or update the dateModified field in your Article/WebPage JSON-LD to reflect the last meaningful content update", passed: false });
+        allFindings.push(a.hasDatePublished
+          ? { category: "aeo", issue: "datePublished present in structured data", impact: "Publication date helps AI engines assess content credibility and recency", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "No datePublished in structured data", impact: "Missing publication date weakens content authority signals", priority: "important", howToFix: "Add a datePublished field to your Article or WebPage JSON-LD block", passed: false });
+        allFindings.push(a.directAnswerNearTop
+          ? { category: "aeo", issue: "Direct answer appears near the top of the page", impact: "Leading with the answer matches the extract pattern used by AI answer engines", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "No concise direct answer found near the top of the page", impact: "AI engines extract answers from the first substantive paragraph — burying the answer reduces citation likelihood", priority: "important", howToFix: "Open the main content with a short, declarative paragraph (≤120 words) that directly answers the page's core question", passed: false });
+        allFindings.push(a.questionFormHeadings
+          ? { category: "aeo", issue: "Question-form headings detected (H2/H3)", impact: "Question headings match natural language queries used by AI answer engines", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "No question-form headings found (H2/H3)", impact: "Headings phrased as questions align page structure with how AI engines retrieve answers", priority: "important", howToFix: "Rephrase at least one H2 or H3 heading as a question (e.g. 'How does X work?' or 'What is Y?')", passed: false });
+        allFindings.push(a.independentlyCitableSections
+          ? { category: "aeo", issue: "Each H2 section has sufficient independent content (≥40 words)", impact: "Self-contained sections are easier for AI engines to extract and cite individually", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo", issue: "Some H2 sections have too little standalone content (<40 words)", impact: "Thin sections cannot be cited independently — AI engines skip them", priority: "important", howToFix: "Ensure each H2 section contains at least 40 words of body text before the next heading", passed: false });
+      }
+
       const priorityOrder = { critical: 0, important: 1, optional: 2 };
       allFindings.sort((a, b) => {
         if (a.passed !== b.passed) return a.passed ? 1 : -1;
@@ -156,6 +195,7 @@ export class Vibe2AService {
         structure: structureAnalysis.score,
         performance: performanceAnalysis.score,
         ...(canonicalResult !== null ? { canonicalization: canonicalResult.score } : {}),
+        ...(aeoResult !== null ? { aeo: aeoResult.score } : {}),
       };
 
       const overallScore = Math.round(

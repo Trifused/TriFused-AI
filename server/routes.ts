@@ -26,6 +26,7 @@ import { gtmetrixService } from "./gtmetrixService";
 import { lighthouseService } from "./lighthouseService";
 import { runSecurityScan, type SecurityScanResult } from "./securityScanner";
 import { analyzeCanonicalization } from "./canonicalizationService";
+import { analyzeAEOReadiness, AEOReadinessResult } from "./aeoReadinessService";
 import { getStripePublishableKey, getUncachableStripeClient } from "./stripeClient";
 import { db } from "../db";
 import { sql, eq } from "drizzle-orm";
@@ -3315,10 +3316,11 @@ Your primary goal is to help users AND capture their contact information natural
     useSeoCard: z.boolean().optional().default(false),
     useRecon: z.boolean().optional().default(false),
     useCanonicalCheck: z.boolean().optional().default(false),
+    useAEOCheck: z.boolean().optional().default(false),
   });
 
   interface Finding {
-    category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr" | "secrets" | "exposedFiles" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "seo-card" | "reconnaissance";
+    category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr" | "secrets" | "exposedFiles" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "seo-card" | "reconnaissance" | "canonicalization" | "aeo";
     issue: string;
     impact: string;
     priority: "critical" | "important" | "optional";
@@ -3363,7 +3365,7 @@ Your primary goal is to help users AND capture their contact information natural
     console.log(`[Grader:${requestId}] START: ${req.body?.url}`);
     
     try {
-      const { url, email, complianceChecks, forceRefresh, blind, useLighthouse, useSecurityScan, useAiReadiness, useSeoCard, useRecon, useCanonicalCheck } = gradeUrlSchema.parse(req.body);
+      const { url, email, complianceChecks, forceRefresh, blind, useLighthouse, useSecurityScan, useAiReadiness, useSeoCard, useRecon, useCanonicalCheck, useAEOCheck } = gradeUrlSchema.parse(req.body);
       
       // SSRF protection: validate URL before fetching
       console.log(`[Grader:${requestId}] Validating URL...`);
@@ -3381,7 +3383,7 @@ Your primary goal is to help users AND capture their contact information natural
       // Lighthouse and AI Readiness scans bypass cache since they provide fresh data
       // Blind mode always bypasses cache to get fresh results
       const hasComplianceChecks = complianceChecks && Object.values(complianceChecks).some(v => v);
-      if (!hasComplianceChecks && !forceRefresh && !useLighthouse && !useAiReadiness && !blind && !useCanonicalCheck) {
+      if (!hasComplianceChecks && !forceRefresh && !useLighthouse && !useAiReadiness && !blind && !useCanonicalCheck && !useAEOCheck) {
         const cached = await storage.getRecentGradeForUrl(url);
         // Only use cached result if it has reasonable performance data
         // Skip cache if performanceScore is 0 (likely from failed Lighthouse scan)
@@ -4610,8 +4612,8 @@ Your primary goal is to help users AND capture their contact information natural
       // Extract canonical tag href for canonical check (if enabled)
       const canonicalTagHref = useCanonicalCheck ? ($('link[rel="canonical"]').attr('href') || null) : null;
 
-      // Get hosting geo info, email security, blacklist status, AI readiness, SEO card, recon, and canonical check in parallel
-      const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard, reconResult, canonicalResult] = await Promise.all([
+      // Get hosting geo info, email security, blacklist status, AI readiness, SEO card, recon, canonical check, and AEO check in parallel
+      const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard, reconResult, canonicalResult, aeoResult] = await Promise.all([
         getHostingGeoInfo(parsedDomain),
         getEmailSecurityRecords(parsedDomain),
         getHostingGeoInfo(parsedDomain).then(geo => checkBlacklists(geo.hostIp)),
@@ -4619,6 +4621,7 @@ Your primary goal is to help users AND capture their contact information natural
         useSeoCard ? validateSEOCard(url, html, ttfbMs) : Promise.resolve({ score: 0, findings: [], breakdown: {}, metadata: {} }),
         canUseRecon ? runReconnaissance(url, html) : Promise.resolve(null as ReconResult | null),
         useCanonicalCheck ? analyzeCanonicalization(url, canonicalTagHref).catch(() => null) : Promise.resolve(null),
+        useAEOCheck ? Promise.resolve(analyzeAEOReadiness(html)) : Promise.resolve(null as AEOReadinessResult | null),
       ]);
 
       // Add email security findings to main findings
@@ -4698,6 +4701,35 @@ Your primary goal is to help users AND capture their contact information natural
         findings.push(c.canonicalMatchesFinalUrl
           ? { category: "canonicalization" as any, issue: "Canonical URL matches final redirect destination", impact: "Consistent canonical and redirect signals", priority: "optional", howToFix: "", passed: true }
           : { category: "canonicalization" as any, issue: "Canonical URL does not match final redirect destination", impact: "Conflicting signals between canonical and redirect destination confuse crawlers", priority: "important", howToFix: "Align the canonical href with the final landing URL after all redirects", passed: false });
+      }
+
+      // Add AEO findings (always 8 pass/fail when enabled)
+      if (aeoResult) {
+        const a = aeoResult.checks;
+        findings.push(a.hasFAQPageSchema
+          ? { category: "aeo" as any, issue: "FAQPage schema detected", impact: "FAQ structured data signals Q&A content to AI answer engines", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "No FAQPage schema found", impact: "FAQ schema is one of the most cited schema types in AI-generated answers", priority: "important", howToFix: 'Add <script type="application/ld+json"> with @type: FAQPage and a mainEntity array of Q&A pairs', passed: false });
+        findings.push(a.hasHowToSchema
+          ? { category: "aeo" as any, issue: "HowTo schema detected", impact: "Step-by-step HowTo schema helps AI engines cite instructional content", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "No HowTo schema found", impact: "HowTo schema increases citation likelihood for instructional pages", priority: "important", howToFix: 'Add <script type="application/ld+json"> with @type: HowTo and a step array', passed: false });
+        findings.push(a.hasArticleSchema
+          ? { category: "aeo" as any, issue: "Article schema has headline and description", impact: "Complete Article schema helps AI engines accurately attribute and cite content", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "Article schema missing or incomplete (needs headline + description)", impact: "Incomplete Article schema reduces AI citation accuracy", priority: "important", howToFix: "Add or complete Article/BlogPosting JSON-LD with both headline and description fields", passed: false });
+        findings.push(a.hasRecentDateModified
+          ? { category: "aeo" as any, issue: "Content updated within the last 12 months (dateModified)", impact: "Freshness is a strong signal for AI answer engine citation", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "No recent dateModified in structured data (or older than 12 months)", impact: "AI engines strongly prefer recently updated content — most citations come from pages updated within 6–12 months", priority: "important", howToFix: "Add or update the dateModified field in your Article/WebPage JSON-LD to reflect the last meaningful content update", passed: false });
+        findings.push(a.hasDatePublished
+          ? { category: "aeo" as any, issue: "datePublished present in structured data", impact: "Publication date helps AI engines assess content credibility and recency", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "No datePublished in structured data", impact: "Missing publication date weakens content authority signals", priority: "important", howToFix: "Add a datePublished field to your Article or WebPage JSON-LD block", passed: false });
+        findings.push(a.directAnswerNearTop
+          ? { category: "aeo" as any, issue: "Direct answer appears near the top of the page", impact: "Leading with the answer matches the extract pattern used by AI answer engines", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "No concise direct answer found near the top of the page", impact: "AI engines extract answers from the first substantive paragraph — burying the answer reduces citation likelihood", priority: "important", howToFix: "Open the main content with a short, declarative paragraph (≤120 words) that directly answers the page's core question", passed: false });
+        findings.push(a.questionFormHeadings
+          ? { category: "aeo" as any, issue: "Question-form headings detected (H2/H3)", impact: "Question headings match natural language queries used by AI answer engines", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "No question-form headings found (H2/H3)", impact: "Headings phrased as questions align page structure with how AI engines retrieve answers", priority: "important", howToFix: "Rephrase at least one H2 or H3 heading as a question (e.g. 'How does X work?' or 'What is Y?')", passed: false });
+        findings.push(a.independentlyCitableSections
+          ? { category: "aeo" as any, issue: "Each H2 section has sufficient independent content (≥40 words)", impact: "Self-contained sections are easier for AI engines to extract and cite individually", priority: "optional", howToFix: "", passed: true }
+          : { category: "aeo" as any, issue: "Some H2 sections have too little standalone content (<40 words)", impact: "Thin sections cannot be cited independently — AI engines skip them", priority: "important", howToFix: "Ensure each H2 section contains at least 40 words of body text before the next heading", passed: false });
       }
 
       // Add blacklist finding if listed
@@ -5228,6 +5260,7 @@ Your primary goal is to help users AND capture their contact information natural
           seoCardScore: useSeoCard ? seoCard.score : null,
           seoCardBreakdown: useSeoCard ? seoCard.breakdown : null,
           canonicalizationScore: canonicalResult ? canonicalResult.score : null,
+          aeoScore: aeoResult ? aeoResult.score : null,
           reconEnabled: reconResult ? 1 : 0,
           reconScore: reconResult?.reconScore || null,
           subdomains: reconResult?.subdomains || null,
@@ -5316,6 +5349,7 @@ Your primary goal is to help users AND capture their contact information natural
         seoCardScore: useSeoCard ? seoCard.score : null,
         seoCardBreakdown: useSeoCard ? seoCard.breakdown : null,
         canonicalizationScore: canonicalResult ? canonicalResult.score : null,
+        aeoScore: aeoResult ? aeoResult.score : null,
         reconEnabled: reconResult ? 1 : 0,
         reconScore: reconResult?.reconScore || null,
         subdomains: reconResult?.subdomains || null,
@@ -7240,6 +7274,7 @@ Your primary goal is to help users AND capture their contact information natural
         includeSecurityScan: options?.includeSecurityScan ?? false,
         forceRefresh: options?.forceRefresh ?? false,
         includeCanonicalCheck: options?.includeCanonicalCheck ?? false,
+        includeAEOCheck: options?.includeAEOCheck ?? false,
       });
 
       if (!result.success) {

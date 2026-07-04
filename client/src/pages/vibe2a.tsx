@@ -77,6 +77,7 @@ interface GradeResult {
   aiReadinessScore?: number;
   seoCardScore?: number | null;
   canonicalizationScore?: number | null;
+  aeoScore?: number | null;
   findings: Finding[];
   shareToken: string | null;
   createdAt: string;
@@ -182,6 +183,7 @@ export default function Vibe2A() {
   const [useSeoCard, setUseSeoCard] = useState(false);
   const [forceRefresh, setForceRefresh] = useState(false);
   const [useCanonicalCheck, setUseCanonicalCheck] = useState(false);
+  const [useAEOCheck, setUseAEOCheck] = useState(false);
   const [selectedNiche, setSelectedNiche] = useState<string | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<Vibe2AOffer | null>(null);
   const { getSessionData } = useSessionTracking();
@@ -455,7 +457,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
         const response = await fetch("/api/grade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: websiteUrl, useLighthouse, useAiReadiness, useSeoCard, forceRefresh, useCanonicalCheck }),
+          body: JSON.stringify({ url: websiteUrl, useLighthouse, useAiReadiness, useSeoCard, forceRefresh, useCanonicalCheck, useAEOCheck }),
         });
         if (!response.ok) {
           const errorData = await response.json();
@@ -739,6 +741,20 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 <span>Redirect Health</span>
                 {useCanonicalCheck && <CheckCircle2 className="w-4 h-4" />}
               </button>
+              <button
+                type="button"
+                onClick={() => setUseAEOCheck(!useAEOCheck)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-all ${
+                  useAEOCheck
+                    ? 'bg-purple-500/20 border border-purple-500/50 text-purple-400'
+                    : 'bg-white/5 border border-white/10 text-slate-400 hover:border-white/20'
+                }`}
+                data-testid="checkbox-aeo-check"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>AEO Readiness · Beta</span>
+                {useAEOCheck && <CheckCircle2 className="w-4 h-4" />}
+              </button>
             </div>
             <p className="text-xs text-slate-500 text-center mt-2">
               {useLighthouse && useAiReadiness && useSeoCard ? "Full scan with all checks enabled" : 
@@ -911,6 +927,9 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                   )}
                   {result.canonicalizationScore != null && (
                     <ScoreCircle score={result.canonicalizationScore} label="Redirects" icon={RefreshCw} />
+                  )}
+                  {result.aeoScore != null && (
+                    <ScoreCircle score={result.aeoScore} label="AEO · Beta" icon={Sparkles} />
                   )}
                 </div>
 

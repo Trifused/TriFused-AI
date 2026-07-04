@@ -120,6 +120,7 @@ interface GradeResult {
   mobileScore: number;
   aiReadinessScore?: number;
   canonicalizationScore?: number | null;
+  aeoScore?: number | null;
   aiReadinessBreakdown?: {
     contentAccessibility: number;
     structuredData: number;
@@ -345,6 +346,7 @@ export default function Grader() {
   const [useAiReadiness, setUseAiReadiness] = useState(false);
   const [useRecon, setUseRecon] = useState(false);
   const [useCanonicalCheck, setUseCanonicalCheck] = useState(false);
+  const [useAEOCheck, setUseAEOCheck] = useState(false);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [websiteAdded, setWebsiteAdded] = useState(false);
@@ -461,7 +463,7 @@ export default function Grader() {
         const response = await fetch("/api/grade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: websiteUrl, complianceChecks, forceRefresh, useLighthouse, useAiReadiness, useRecon, useCanonicalCheck }),
+          body: JSON.stringify({ url: websiteUrl, complianceChecks, forceRefresh, useLighthouse, useAiReadiness, useRecon, useCanonicalCheck, useAEOCheck }),
         });
         if (!response.ok) {
           const errorData = await response.json();
@@ -824,6 +826,20 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                     <Globe className="w-4 h-4" />
                     <span>Redirect Health</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setUseAEOCheck(!useAEOCheck)}
+                    className={`min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                      useAEOCheck
+                        ? "bg-purple-500/20 border-purple-500 text-purple-400"
+                        : "bg-white/5 border-white/10 text-muted-foreground hover:border-white/30"
+                    }`}
+                    data-testid="checkbox-aeo-check"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>AEO Readiness · Beta</span>
+                  </button>
                   
                   {premiumFeatures.map((feature) => (
                     <div
@@ -1062,6 +1078,9 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                         )}
                         {result.canonicalizationScore != null && (
                           <ScoreCircle score={result.canonicalizationScore} label="Redirects" icon={Globe} />
+                        )}
+                        {result.aeoScore != null && (
+                          <ScoreCircle score={result.aeoScore} label="AEO · Beta" icon={Sparkles} />
                         )}
                         {result.reconScore != null && (
                           <ScoreCircle score={result.reconScore} label="Recon" icon={Radar} />
