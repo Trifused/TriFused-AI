@@ -53,7 +53,7 @@ import { SocialPreviewCard } from "@/components/ui/social-preview-card";
 import { Fireworks } from "@/components/ui/fireworks";
 
 interface Finding {
-  category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "ai-readiness" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr";
+  category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "ai-readiness" | "content-accessibility" | "structured-data" | "mcp-compliance" | "webmcp" | "llms-txt" | "crawlability" | "agent-accessibility" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr";
   issue: string;
   impact: string;
   priority: "critical" | "important" | "optional";
@@ -126,6 +126,8 @@ interface GradeResult {
     structuredData: number;
     mcpCompliance: number;
     crawlability: number;
+    webmcp?: number;
+    agentAccessibility?: number;
   };
   reconEnabled?: number;
   reconScore?: number;

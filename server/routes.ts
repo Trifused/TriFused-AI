@@ -3320,7 +3320,7 @@ Your primary goal is to help users AND capture their contact information natural
   });
 
   interface Finding {
-    category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr" | "secrets" | "exposedFiles" | "content-accessibility" | "structured-data" | "mcp-compliance" | "llms-txt" | "crawlability" | "seo-card" | "reconnaissance" | "canonicalization" | "aeo";
+    category: "seo" | "security" | "performance" | "keywords" | "accessibility" | "email" | "mobile" | "fdic" | "sec" | "ada" | "pci" | "fca" | "gdpr" | "secrets" | "exposedFiles" | "content-accessibility" | "structured-data" | "mcp-compliance" | "webmcp" | "llms-txt" | "crawlability" | "agent-accessibility" | "seo-card" | "reconnaissance" | "canonicalization" | "aeo";
     issue: string;
     impact: string;
     priority: "critical" | "important" | "optional";
@@ -7344,7 +7344,7 @@ Your primary goal is to help users AND capture their contact information natural
                           includeAiReadiness: {
                             type: "boolean",
                             default: true,
-                            description: "Include AI readiness analysis (SSR detection, JSON-LD, llms.txt, MCP)",
+                            description: "Include AI readiness analysis (SSR detection, JSON-LD, llms.txt, MCP, WebMCP, agent-accessibility)",
                           },
                           forceRefresh: {
                             type: "boolean",
@@ -7557,7 +7557,7 @@ Your primary goal is to help users AND capture their contact information natural
         },
         aiReadiness: {
           weight: 0.30,
-          checks: ["SSR detection", "JSON-LD", "OpenGraph", "llms.txt", "MCP endpoint", "robots.txt"],
+          checks: ["SSR detection", "JSON-LD", "OpenGraph", "llms.txt", "MCP endpoint", "WebMCP endpoint", "agent-accessibility landmarks", "robots.txt"],
         },
         structure: {
           weight: 0.25,

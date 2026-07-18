@@ -750,7 +750,7 @@ export class MCPHealthCheckService {
     }
 
     const aiFindings = (grade.findings as any[])?.filter((f: any) => 
-      ['content-accessibility', 'structured-data', 'mcp-compliance', 'llms-txt', 'crawlability'].includes(f.category)
+      ['content-accessibility', 'structured-data', 'mcp-compliance', 'webmcp', 'llms-txt', 'crawlability', 'agent-accessibility'].includes(f.category)
     ) || [];
 
     const breakdown = grade.aiReadinessBreakdown as any || {
