@@ -491,8 +491,11 @@ export async function getServerSideProps() {
       try {
         const webMcpData = JSON.parse(webMcpText);
         const hasTools = Array.isArray(webMcpData?.tools) && webMcpData.tools.length > 0;
+        const hasName = typeof webMcpData?.name === 'string' && webMcpData.name.trim().length > 0;
+        const hasDescription = typeof webMcpData?.description === 'string' && webMcpData.description.trim().length > 0;
+        const isSchemaValid = hasTools && hasName && hasDescription;
         hasWebMcpEndpoint = true;
-        if (hasTools) {
+        if (isSchemaValid) {
           findings.push({
             category: 'ai-readiness',
             subcategory: 'webmcp',
@@ -503,17 +506,23 @@ export async function getServerSideProps() {
             passed: true,
           });
           webmcpScore += 10;
-          mcpComplianceScore += 5;
+          crawlabilityScore += 5;
         } else {
+          const missingFields: string[] = [];
+          if (!hasName) missingFields.push('"name"');
+          if (!hasDescription) missingFields.push('"description"');
+          if (!hasTools) missingFields.push('"tools" array with at least one entry');
           findings.push({
             category: 'ai-readiness',
             subcategory: 'webmcp',
-            issue: '/.well-known/webmcp found but contains no tools array',
-            impact: 'Lighthouse webmcp-registered-tools audit will fail — the tools array is required',
+            issue: `/.well-known/webmcp found but schema is incomplete (missing: ${missingFields.join(', ')})`,
+            impact: 'Lighthouse webmcp-registered-tools audit may fail — the tools array, name, and description are required',
             priority: 'important',
-            howToFix: 'Add a "tools" array to your /.well-known/webmcp response',
+            howToFix: 'Ensure your /.well-known/webmcp response includes name, description, and a tools array',
             codeExample: `// /.well-known/webmcp
 {
+  "name": "your-site",
+  "description": "Your site description",
   "tools": [
     { "name": "search", "description": "Search your site content" }
   ]
@@ -589,7 +598,7 @@ export async function getServerSideProps() {
       const hasLinks = /https?:\/\//.test(llmsContent) || /\[.+?\]\(https?:\/\/.+?\)/.test(llmsContent);
       const hasMinLength = llmsContent.trim().length >= 100;
 
-      if (hasH1 && hasLinks && hasMinLength) {
+      if (hasH1 && hasLinks) {
         findings.push({
           category: 'ai-readiness',
           subcategory: 'llms-txt',
@@ -600,6 +609,18 @@ export async function getServerSideProps() {
           passed: true,
         });
         crawlabilityScore += 10;
+        // Soft/optional: length is a nice-to-have, not a Lighthouse blocker
+        if (!hasMinLength) {
+          findings.push({
+            category: 'ai-readiness',
+            subcategory: 'llms-txt',
+            issue: 'llms.txt is quite short (< 100 characters) — consider expanding it',
+            impact: 'More content helps LLMs understand your site comprehensively',
+            priority: 'optional',
+            howToFix: 'Add more detail about your services, team, and key pages',
+            passed: false,
+          });
+        }
       } else {
         if (!hasH1) {
           findings.push({
@@ -633,7 +654,7 @@ export async function getServerSideProps() {
             subcategory: 'llms-txt',
             issue: 'llms.txt file is too short (< 100 characters)',
             impact: 'Limited information for AI crawlers',
-            priority: 'important',
+            priority: 'optional',
             howToFix: 'Add comprehensive content to llms.txt describing your services and linking to key pages',
             passed: false,
           });
@@ -788,15 +809,15 @@ https://yoursite.com/contact`,
   agentAccessibilityScore = Math.max(0, Math.min(100, agentAccessibilityScore));
   webmcpScore = Math.max(0, Math.min(110, webmcpScore));
 
-  // Blend agent-accessibility (10%) into contentAccessibility, WebMCP (5%) into mcpCompliance
+  // Blend agent-accessibility (10%) into contentAccessibility; WebMCP (10%) into crawlability (dominant category)
   const blendedContentAccessibility = Math.round((contentAccessibilityScore * 0.90) + (agentAccessibilityScore * 0.10));
-  const blendedMcpCompliance = Math.round((mcpComplianceScore * 0.95) + (Math.min(100, webmcpScore) * 0.05));
+  const blendedCrawlability = Math.round((crawlabilityScore * 0.90) + (Math.min(100, webmcpScore) * 0.10));
 
   const overallScore = Math.round(
     (blendedContentAccessibility * 0.30) +
     (structuredDataScore * 0.25) +
-    (blendedMcpCompliance * 0.20) +
-    (crawlabilityScore * 0.25)
+    (mcpComplianceScore * 0.20) +
+    (blendedCrawlability * 0.25)
   );
 
   return {
@@ -804,8 +825,8 @@ https://yoursite.com/contact`,
     breakdown: {
       contentAccessibility: blendedContentAccessibility,
       structuredData: structuredDataScore,
-      mcpCompliance: blendedMcpCompliance,
-      crawlability: crawlabilityScore,
+      mcpCompliance: mcpComplianceScore,
+      crawlability: blendedCrawlability,
       webmcp: Math.min(100, webmcpScore),
       agentAccessibility: agentAccessibilityScore,
     },

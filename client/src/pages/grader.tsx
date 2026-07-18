@@ -1078,6 +1078,12 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                         {result.aiReadinessScore != null && (
                           <ScoreCircle score={result.aiReadinessScore} label="AI Ready" icon={Bot} />
                         )}
+                        {result.aiReadinessBreakdown?.webmcp != null && (
+                          <ScoreCircle score={result.aiReadinessBreakdown.webmcp} label="WebMCP" icon={Bot} />
+                        )}
+                        {result.aiReadinessBreakdown?.agentAccessibility != null && (
+                          <ScoreCircle score={result.aiReadinessBreakdown.agentAccessibility} label="Agent A11y" icon={Accessibility} />
+                        )}
                         {result.canonicalizationScore != null && (
                           <ScoreCircle score={result.canonicalizationScore} label="Redirects" icon={Globe} />
                         )}
@@ -1106,6 +1112,34 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                           <ScoreCircle score={result.gdprScore} label="GDPR" icon={Cookie} />
                         )}
                       </div>
+
+                      {result.aiReadinessBreakdown && (
+                        <div className="mt-4 p-4 bg-gradient-to-br from-green-500/10 to-cyan-500/10 rounded-lg border border-green-500/20">
+                          <div className="flex items-center gap-2 text-sm mb-3">
+                            <Bot className="w-4 h-4 text-green-400" />
+                            <span className="font-medium text-white">AI Readiness Breakdown</span>
+                            <span className="text-xs text-muted-foreground">(Lighthouse Agentic Browsing)</span>
+                          </div>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                            {[
+                              { label: "Content Access.", score: result.aiReadinessBreakdown.contentAccessibility, desc: "SSR / semantic HTML" },
+                              { label: "Structured Data", score: result.aiReadinessBreakdown.structuredData, desc: "JSON-LD / OpenGraph" },
+                              { label: "MCP Compliance", score: result.aiReadinessBreakdown.mcpCompliance, desc: "/.well-known/mcp" },
+                              { label: "Crawlability", score: result.aiReadinessBreakdown.crawlability, desc: "robots.txt / llms.txt" },
+                              ...(result.aiReadinessBreakdown.webmcp != null ? [{ label: "WebMCP", score: result.aiReadinessBreakdown.webmcp, desc: "/.well-known/webmcp" }] : []),
+                              ...(result.aiReadinessBreakdown.agentAccessibility != null ? [{ label: "Agent Access.", score: result.aiReadinessBreakdown.agentAccessibility, desc: "ARIA landmarks / alt text" }] : []),
+                            ].map(({ label, score, desc }) => (
+                              <div key={label} className="p-2 bg-black/30 rounded-lg">
+                                <div className="flex items-center justify-between mb-1">
+                                  <p className="text-xs text-muted-foreground truncate">{label}</p>
+                                  <span className={`text-sm font-bold ml-1 ${score >= 80 ? 'text-green-400' : score >= 60 ? 'text-yellow-400' : 'text-red-400'}`}>{score}</span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">{desc}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {(result.ogImage || result.ogTitle || result.ogDescription) && (
                         <div className="mt-4">

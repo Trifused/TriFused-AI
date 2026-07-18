@@ -805,7 +805,7 @@ export class MCPHealthCheckService {
         'accessibility': ['accessibility'],
         'mobile': ['mobile'],
         'email': ['email'],
-        'ai-readiness': ['content-accessibility', 'structured-data', 'mcp-compliance', 'llms-txt', 'crawlability'],
+        'ai-readiness': ['content-accessibility', 'structured-data', 'mcp-compliance', 'webmcp', 'llms-txt', 'crawlability', 'agent-accessibility'],
       };
       const cats = categoryMap[category.toLowerCase()] || [category];
       findings = findings.filter((f: any) => cats.includes(f.category));
