@@ -7281,6 +7281,25 @@ Your primary goal is to help users AND capture their contact information natural
         return res.status(400).json(result);
       }
 
+      // Persist a lightweight scan record so daily reports can count Vibe2a usage
+      try {
+        const { storage } = await import('./storage');
+        await storage.createWebsiteGrade({
+          url,
+          overallScore: result.overallScore ?? 0,
+          seoScore: result.categoryScores?.seo ?? 0,
+          securityScore: 0,
+          performanceScore: result.categoryScores?.performance ?? 0,
+          keywordsScore: 0,
+          accessibilityScore: 0,
+          findings: [],
+          source: 'vibe2a',
+        } as any);
+      } catch (persistErr) {
+        // Non-fatal — log and continue
+        console.warn('[Vibe2A API v1] Failed to persist scan record:', persistErr);
+      }
+
       res.json(result);
     } catch (error: any) {
       console.error("[Vibe2A API v1] Error:", error);

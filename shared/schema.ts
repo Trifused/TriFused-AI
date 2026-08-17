@@ -428,6 +428,8 @@ export const websiteGrades = pgTable("website_grades", {
   techStack: jsonb("tech_stack"),
   breachData: jsonb("breach_data"),
   whoisData: jsonb("whois_data"),
+  // Scan origin: 'grader' (default) or 'vibe2a'
+  source: text("source").default("grader"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

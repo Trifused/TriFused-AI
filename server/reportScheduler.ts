@@ -21,11 +21,13 @@ async function getStatusReportData() {
   `);
 
   const graderStats = await db.execute(sql`
-    SELECT 
+    SELECT
+      COALESCE(source, 'grader') as source,
       COUNT(*) as total_scans,
       COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours') as scans_today,
       ROUND(AVG(overall_score)::numeric, 1) as avg_score
     FROM website_grades
+    GROUP BY COALESCE(source, 'grader')
   `);
 
   const visitStats = await db.execute(sql`
@@ -42,10 +44,14 @@ async function getStatusReportData() {
     LIMIT 3
   `);
 
+  const graderRow = (graderStats.rows as any[]).find(r => r.source === 'grader') ?? { total_scans: 0, scans_today: 0, avg_score: null };
+  const vibe2aRow = (graderStats.rows as any[]).find(r => r.source === 'vibe2a') ?? { total_scans: 0, scans_today: 0 };
+
   return {
     leads: leadStats.rows[0] as any,
     users: userStats.rows[0] as any,
-    grader: graderStats.rows[0] as any,
+    grader: graderRow,
+    vibe2a: vibe2aRow,
     visits: visitStats.rows[0] as any,
     recentScans: recentScans.rows as any[]
   };
@@ -86,16 +92,16 @@ function generateStatusReportHtml(data: any, reportName: string) {
         <div class="stat-label">Total Users</div>
       </div>
       <div class="stat-box">
-        <div class="stat-value">${data.grader?.total_scans || 0}</div>
-        <div class="stat-label">Website Scans</div>
+        <div class="stat-value">${(parseInt(data.grader?.total_scans || 0) + parseInt(data.vibe2a?.total_scans || 0))}</div>
+        <div class="stat-label">Total Scans (All Tools)</div>
       </div>
       <div class="stat-box">
         <div class="stat-value">${data.visits?.total_visits || 0}</div>
         <div class="stat-label">Site Visits</div>
       </div>
       <div class="stat-box">
-        <div class="stat-value">${data.grader?.scans_today || 0}</div>
-        <div class="stat-label">Scans Today</div>
+        <div class="stat-value">${(parseInt(data.grader?.scans_today || 0) + parseInt(data.vibe2a?.scans_today || 0))}</div>
+        <div class="stat-label">Scans Today (All Tools)</div>
       </div>
     </div>
 
@@ -108,12 +114,11 @@ function generateStatusReportHtml(data: any, reportName: string) {
       <tr><td>Email Subscribers</td><td>${data.leads?.email_subscribers || 0}</td></tr>
     </table>
 
-    <h2>Website Grader</h2>
+    <h2>Scans by Tool</h2>
     <table>
-      <tr><th>Metric</th><th>Value</th></tr>
-      <tr><td>Total Scans</td><td>${data.grader?.total_scans || 0}</td></tr>
-      <tr><td>Scans Today</td><td>${data.grader?.scans_today || 0}</td></tr>
-      <tr><td>Average Score</td><td>${data.grader?.avg_score || 'N/A'}</td></tr>
+      <tr><th>Tool</th><th>Total Scans</th><th>Today</th><th>Avg Score</th></tr>
+      <tr><td>Website Grader</td><td>${data.grader?.total_scans || 0}</td><td>${data.grader?.scans_today || 0}</td><td>${data.grader?.avg_score || 'N/A'}</td></tr>
+      <tr><td>Vibe2a</td><td>${data.vibe2a?.total_scans || 0}</td><td>${data.vibe2a?.scans_today || 0}</td><td>—</td></tr>
     </table>
 
     ${data.recentScans?.length ? `
