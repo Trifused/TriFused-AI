@@ -1,0 +1,1 @@
+- [Vibe2A brand hierarchy](vibe2a-brand-hierarchy.md) — Vibe2A leads as the free standalone tool; TriFused appears only as the post-result service path and subtle parent-brand attribution.

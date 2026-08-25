@@ -1215,6 +1215,29 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                     </p>
                   </div>
                 </div>
+
+                <div className="mt-8 p-6 md:p-8 bg-slate-950/60 rounded-2xl border border-white/10 text-center">
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-medium mb-4">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {t('vibe2a.trifused_result_label')}
+                  </div>
+                  <h3 className="text-2xl font-bold text-white mb-3">
+                    {t('vibe2a.trifused_result_title')}
+                  </h3>
+                  <p className="text-slate-400 max-w-2xl mx-auto mb-6">
+                    {t('vibe2a.trifused_result_desc')}
+                  </p>
+                  <a
+                    href="https://trifused.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 transition-colors font-medium"
+                    data-testid="link-trifused-help"
+                  >
+                    {t('vibe2a.trifused_result_cta')}
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+                </div>
               </div>
               </div>
             </motion.section>
@@ -1630,7 +1653,15 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
 
       <footer className="border-t border-white/5 py-8">
         <div className="container mx-auto px-4 text-center text-slate-500 text-sm">
-          <p>&copy; {new Date().getFullYear()} Vibe2A. Powered by <a href="https://trifused.com" className="hover:text-white transition-colors underline">TriFused</a>.</p>
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <Award className="w-4 h-4 text-cyan-400" />
+            <span className="text-slate-300 font-medium">Vibe2A</span>
+            <span className="text-slate-600">by</span>
+            <a href="https://trifused.com" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors">
+              TriFused
+            </a>
+          </div>
+          <p>&copy; {new Date().getFullYear()} Vibe2A. Free website report cards for a clearer path forward.</p>
           <div className="mt-4 flex justify-center gap-6">
             <a 
               href="/terms" 

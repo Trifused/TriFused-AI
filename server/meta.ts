@@ -47,8 +47,8 @@ function buildVibe2AStaticHtml(stats: Vibe2AStats): string {
   ).join('\n');
 
   return `<noscript><div style="font-family:system-ui,sans-serif;max-width:800px;margin:40px auto;padding:20px;color:#0f172a;background:#f8fafc;">
-  <h1>Vibe2A — Free Website SEO Grader &amp; AI Readiness Report Card</h1>
-  <p>Grade your website for SEO, security, performance, accessibility, email security, mobile readiness, and AI discoverability — free, in under 30 seconds.</p>
+  <h1>Vibe2A — See How Your Website Scores</h1>
+  <p>Get a free website report card for SEO, security, performance, accessibility, and AI readiness — with clear next steps in under 30 seconds.</p>
   <ul>
     <li>+${avgLift} point average score lift for returning users</li>
     <li>${scanCount}+ sites graded</li>
@@ -78,18 +78,18 @@ function buildVibe2AStaticHtml(stats: Vibe2AStats): string {
 
     <section style="text-align:center;margin-bottom:64px;">
       <div style="display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:9999px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.25);color:#4ade80;font-size:0.875rem;font-weight:500;margin-bottom:24px;">
-        Free AI Website Grader &amp; Report Card
+         Vibe2A Free Website Report Card
       </div>
 
       <h1 style="font-size:clamp(2rem,6vw,3.75rem);font-weight:800;color:#ffffff;margin:0 0 20px;line-height:1.1;letter-spacing:-0.03em;">
-        Grade Your Website from F to A
+         See How Your Website
         <span style="display:block;background:linear-gradient(90deg,#4ade80,#22d3ee,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
-          Free SEO &amp; AI Readiness Score
+           Scores — Free with Vibe2A
         </span>
       </h1>
 
       <p style="font-size:1.125rem;color:#94a3b8;max-width:640px;margin:0 auto 36px;line-height:1.7;">
-        Get your website&#39;s SEO grade, security audit, Core Web Vitals score, and AI readiness report card in 30 seconds. Free. No signup required.
+         Vibe2A gives you a clear website report card for SEO, security, performance, and AI readiness, plus an actionable checklist in 30 seconds. Free. No signup required.
       </p>
 
       <form action="/vibe2a" method="GET" style="max-width:640px;margin:0 auto 40px;">
@@ -98,7 +98,7 @@ function buildVibe2AStaticHtml(stats: Vibe2AStats): string {
             style="flex:1;padding:0 16px;height:56px;background:transparent;border:none;color:#ffffff;font-size:1rem;outline:none;min-width:0;"
             aria-label="Website URL to grade" />
           <button type="submit" style="height:56px;padding:0 28px;background:linear-gradient(90deg,#22c55e,#06b6d4);color:#0f172a;font-weight:700;font-size:1rem;border:none;border-radius:12px;cursor:pointer;white-space:nowrap;flex-shrink:0;">
-            Analyze Site
+             Analyze Site
           </button>
         </div>
       </form>
@@ -161,6 +161,13 @@ function buildVibe2AStaticHtml(stats: Vibe2AStats): string {
         Grade My Website Free &#8594;
       </a>
     </section>
+
+     <section style="text-align:center;padding:32px 0 16px;border-top:1px solid rgba(255,255,255,0.08);" aria-label="TriFused support">
+       <p style="color:#22d3ee;font-size:0.875rem;font-weight:600;margin:0 0 12px;">Powered by TriFused</p>
+       <h2 style="font-size:clamp(1.35rem,3vw,2rem);font-weight:700;color:#ffffff;margin:0 0 12px;">Want help fixing what you found?</h2>
+       <p style="font-size:1rem;color:#94a3b8;max-width:600px;margin:0 auto 20px;line-height:1.6;">Your Vibe2A grade shows you where to start. TriFused can help turn those findings into practical improvements across SEO, security, performance, and AI visibility.</p>
+       <a href="https://trifused.com" style="display:inline-flex;align-items:center;gap:8px;color:#67e8f9;font-weight:600;text-decoration:none;">Explore TriFused Services &#8594;</a>
+     </section>
 
   </main>
 </div>`;
