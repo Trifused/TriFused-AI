@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/context/language-context';
+import { useLocation } from 'wouter';
 import { Globe, ChevronDown } from 'lucide-react';
 import {
   DropdownMenu,
@@ -40,6 +41,7 @@ export function LanguageSwitcher() {
 
 export function FloatingLanguageSwitcher() {
   const { language, setLanguage, languages } = useLanguage();
+  const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -68,6 +70,7 @@ export function FloatingLanguageSwitcher() {
     setOpen(prev => !prev);
   }, [clearTimer]);
 
+  if (location === '/1year') return null;
   if (hidden && !open) return null;
 
   return (
