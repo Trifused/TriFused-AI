@@ -7213,25 +7213,44 @@ Your primary goal is to help users AND capture their contact information natural
   // Start the public Vibe2A one-year checkout from the campaign CTA.
   app.get("/api/checkout/vibe2a-year", generalApiRateLimit, async (req: Request, res: Response) => {
     try {
-      const rows = await stripeService.listVibe2AProducts();
-      const yearlyOffer = (rows as any[]).find((row) => {
-        const recurring = row.recurring;
-        return (
-          row.product_active &&
-          row.price_active &&
-          Number(row.unit_amount) === 1267 &&
-          recurring?.interval === "year"
-        );
+      const stripe = await getUncachableStripeClient();
+      const prices = await stripe.prices.list({
+        active: true,
+        type: "recurring",
+        limit: 100,
       });
+      let yearlyPriceId: string | null = null;
 
-      if (!yearlyOffer?.price_id) {
+      for (const price of prices.data) {
+        if (
+          price.unit_amount !== 1267 ||
+          price.currency !== "usd" ||
+          price.recurring?.interval !== "year"
+        ) {
+          continue;
+        }
+
+        const productId =
+          typeof price.product === "string" ? price.product : price.product.id;
+        const product = await stripe.products.retrieve(productId);
+        if (
+          product.active &&
+          product.name === "Vibe2A 1 Year" &&
+          product.metadata?.tag === "vibe2a"
+        ) {
+          yearlyPriceId = price.id;
+          break;
+        }
+      }
+
+      if (!yearlyPriceId) {
         console.error("Vibe2A one-year price not found in Stripe");
         return res.status(404).send("Vibe2A one-year checkout is temporarily unavailable");
       }
 
       const baseUrl = `${req.protocol}://${req.get("host")}`;
       const session = await stripeService.createGuestCheckoutSession(
-        yearlyOffer.price_id,
+        yearlyPriceId,
         "subscription",
         `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
         `${baseUrl}/1year?checkout=cancelled`,

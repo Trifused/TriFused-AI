@@ -88,9 +88,9 @@ export default function Vibe2ACampaign() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a
-              href="https://vibe2a.com"
+              href="/api/checkout/vibe2a-year"
               className="rounded-xl bg-emerald-300 px-5 py-3 font-semibold text-[#062016] shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1020]"
-            data-testid="button-vibe2a-year-checkout"
+              data-testid="button-vibe2a-year-checkout"
             >
               Get 1 year — $12.67
             </a>
