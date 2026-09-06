@@ -432,7 +432,9 @@ export const websiteGrades = pgTable("website_grades", {
   // Scan origin: 'grader' (default) or 'vibe2a'
   source: text("source").default("grader"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_website_grades_source_created").on(table.source, table.createdAt),
+]);
 
 export const insertWebsiteGradeSchema = createInsertSchema(websiteGrades).omit({
   id: true,

@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { eq, desc, sql, count, inArray, and } from "drizzle-orm";
+import { eq, desc, sql, count, inArray, and, gt, isNull, or } from "drizzle-orm";
 import { 
   contactSubmissions, 
   diagnosticScans, 
@@ -182,6 +182,7 @@ export interface IStorage {
   getWebsiteGradesByUrl(url: string, limit?: number): Promise<WebsiteGrade[]>;
   getWebsiteGradesByUrlForUser(url: string, userId: string, limit?: number): Promise<WebsiteGrade[]>;
   getAllWebsiteGrades(): Promise<WebsiteGrade[]>;
+  getWebsiteGradesSince(since: Date, source: "grader" | "vibe2a"): Promise<WebsiteGrade[]>;
   getRecentGrades(limit?: number): Promise<WebsiteGrade[]>;
   getWebsiteGradesCount(source?: "grader" | "vibe2a"): Promise<number>;
   updateWebsiteGradeShareInfo(id: string, shareToken: string, qrCodeData: string): Promise<WebsiteGrade | undefined>;
@@ -860,6 +861,18 @@ class Storage implements IStorage {
 
   async getAllWebsiteGrades(): Promise<WebsiteGrade[]> {
     return await db.select().from(websiteGrades).orderBy(desc(websiteGrades.createdAt));
+  }
+
+  async getWebsiteGradesSince(since: Date, source: "grader" | "vibe2a"): Promise<WebsiteGrade[]> {
+    const sourceFilter = source === "grader"
+      ? or(eq(websiteGrades.source, source), isNull(websiteGrades.source))
+      : eq(websiteGrades.source, source);
+
+    return await db
+      .select()
+      .from(websiteGrades)
+      .where(and(gt(websiteGrades.createdAt, since), sourceFilter))
+      .orderBy(desc(websiteGrades.createdAt));
   }
 
   async getRecentGrades(limit: number = 10): Promise<WebsiteGrade[]> {

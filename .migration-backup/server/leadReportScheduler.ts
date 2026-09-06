@@ -51,11 +51,11 @@ interface LeadReportData {
 interface UsageStats {
   graderScans: {
     total: number;
-    recent: Awaited<ReturnType<typeof storage.getAllWebsiteGrades>>;
+    recent: Awaited<ReturnType<typeof storage.getWebsiteGradesSince>>;
   };
   vibe2aScans: {
     total: number;
-    recent: Awaited<ReturnType<typeof storage.getAllWebsiteGrades>>;
+    recent: Awaited<ReturnType<typeof storage.getWebsiteGradesSince>>;
   };
   diagnosticScans: {
     total: number;
@@ -82,23 +82,34 @@ async function getLeadsSince(since: Date): Promise<LeadReportData> {
 }
 
 async function getUsageStats(since: Date): Promise<UsageStats> {
-  const allGrades = await storage.getAllWebsiteGrades();
-  const allScans = await storage.getAllDiagnosticScans();
-  const allSessions = await storage.getChatSessions();
-  const totalGraderScans = await storage.getWebsiteGradesCount("grader");
-  const totalVibe2aScans = await storage.getWebsiteGradesCount("vibe2a");
-  const totalScans = await storage.getDiagnosticScansCount();
-  const totalSessions = await storage.getChatSessionsCount();
-  const recentGrades = allGrades.filter(g => new Date(g.createdAt) > since);
+  const [
+    recentGraderGrades,
+    recentVibe2aGrades,
+    allScans,
+    allSessions,
+    totalGraderScans,
+    totalVibe2aScans,
+    totalScans,
+    totalSessions,
+  ] = await Promise.all([
+    storage.getWebsiteGradesSince(since, "grader"),
+    storage.getWebsiteGradesSince(since, "vibe2a"),
+    storage.getAllDiagnosticScans(),
+    storage.getChatSessions(),
+    storage.getWebsiteGradesCount("grader"),
+    storage.getWebsiteGradesCount("vibe2a"),
+    storage.getDiagnosticScansCount(),
+    storage.getChatSessionsCount(),
+  ]);
 
   return {
     graderScans: {
       total: totalGraderScans,
-      recent: recentGrades.filter(g => (g.source ?? "grader") === "grader"),
+      recent: recentGraderGrades,
     },
     vibe2aScans: {
       total: totalVibe2aScans,
-      recent: recentGrades.filter(g => g.source === "vibe2a"),
+      recent: recentVibe2aGrades,
     },
     diagnosticScans: {
       total: totalScans,
