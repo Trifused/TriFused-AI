@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vibe2A — 1-Year Site Scan &amp; Scheduled Reporting</title>
+  <meta name="description" content="One year of Vibe2A site scans plus scheduled reports. SEO, security, performance, and AI readiness — tracked over time." />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #141b2e;
+      --line: #243049;
+      --text: #eef2ff;
+      --muted: #9aa7c2;
+      --accent: #6ee7b7;
+      --accent-2: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(1200px 600px at 10% -10%, #1a2748 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 72px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { font-weight: 700; letter-spacing: 0.04em; }
+    .brand span { color: var(--accent); }
+    .pill {
+      font-size: 12px;
+      color: var(--accent);
+      border: 1px solid #2f6b55;
+      background: #10261d;
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+    h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.12; margin: 36px 0 14px; }
+    .lede { font-size: 1.15rem; color: var(--muted); max-width: 42rem; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 40px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-weight: 600;
+    }
+    .btn-primary { background: var(--accent); color: #062016; }
+    .btn-ghost { color: var(--text); border: 1px solid var(--line); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px 18px 16px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.05rem; }
+    .card p, .card li { color: var(--muted); }
+    ul { margin: 8px 0 0; padding-left: 1.1rem; }
+    .dims { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .dim {
+      font-size: 12px;
+      color: #cfe0ff;
+      background: #1b2744;
+      border: 1px solid #2a3b5e;
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+    footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--accent-2); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">VIBE<span>2A</span></div>
+      <div class="pill">1-year campaign</div>
+    </header>
+
+    <h1>Site scan.<br />Scheduled reporting.<br />One year.</h1>
+    <p class="lede">
+      Grade your site for SEO, security, performance, and AI readiness — then get the same report on a schedule so you can see what improved and what slipped.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://vibe2a.com">Run a free scan</a>
+      <a class="btn btn-ghost" href="#includes">See what’s included</a>
+    </div>
+
+    <div class="grid" id="includes">
+      <section class="card">
+        <h2>Site scan</h2>
+        <p>On-demand full scans for 12 months.</p>
+        <ul>
+          <li>Letter grade + 8 dimension scores</li>
+          <li>Actionable fix list on every scan</li>
+          <li>Score history after you ship changes</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Scheduled reporting</h2>
+        <p>Monthly reports delivered to your inbox.</p>
+        <ul>
+          <li>Current grade vs last period</li>
+          <li>New issues and regressions</li>
+          <li>Open fix list, ranked</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:14px;">
+      <h2>Every scan checks</h2>
+      <div class="dims">
+        <span class="dim">SEO</span>
+        <span class="dim">Security</span>
+        <span class="dim">Performance</span>
+        <span class="dim">Keywords</span>
+        <span class="dim">Accessibility</span>
+        <span class="dim">Email auth</span>
+        <span class="dim">Mobile</span>
+        <span class="dim">AI readiness</span>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:14px;">
+      <h2>1-year promo includes</h2>
+      <ul>
+        <li>Full 8-dimension site scans for 12 months</li>
+        <li>Scheduled monthly reports (email + archive)</li>
+        <li>Trend view: improved, unchanged, worse</li>
+        <li>Security and email-auth watch (HTTPS, headers, SPF / DKIM / DMARC)</li>
+        <li>Core Web Vitals and AI-crawler visibility notes</li>
+      </ul>
+    </section>
+
+    <footer>
+      A TriFused campaign page for <a href="https://vibe2a.com">vibe2a.com</a>. Free one-off grader stays free. This page is the 1-year scan + reporting offer.
+    </footer>
+  </div>
+</body>
+</html>
