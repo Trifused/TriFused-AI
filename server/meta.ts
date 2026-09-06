@@ -20,6 +20,10 @@ export const routeMetaTags: Record<string, { title: string; description: string;
     description: 'Free website SEO grader with AI readiness score. Get your site health, performance grade, security audit & actionable improvement fixes in 30 seconds.',
     image: '/vibe2a-og-image.jpg',
   },
+  '/1year': {
+    title: 'Vibe2A — 1-Year Site Scan & Scheduled Reporting',
+    description: 'One year of Vibe2A site scans plus scheduled reports. SEO, security, performance, and AI readiness tracked over time.',
+  },
 };
 
 // ─── Vibe2A static prerender ─────────────────────────────────────────────────
@@ -169,6 +173,43 @@ function buildVibe2AStaticHtml(stats: Vibe2AStats): string {
        <a href="https://trifused.com" style="display:inline-flex;align-items:center;gap:8px;color:#67e8f9;font-weight:600;text-decoration:none;">Explore TriFused Services &#8594;</a>
      </section>
 
+  </main>
+</div>`;
+}
+
+function buildVibe2ACampaignStaticHtml(): string {
+  return `<noscript><div style="font-family:system-ui,sans-serif;max-width:880px;margin:40px auto;padding:20px;color:#eef2ff;background:#0b1020;">
+  <h1>Site scan. Scheduled reporting. One year.</h1>
+  <p>Grade your site for SEO, security, performance, and AI readiness — then get the same report on a schedule so you can see what improved and what slipped.</p>
+  <p><a href="https://vibe2a.com">Run a free scan</a> | <a href="#campaign-includes">See what&apos;s included</a></p>
+  <h2>Site scan</h2>
+  <ul><li>Letter grade + 8 dimension scores</li><li>Actionable fix list on every scan</li><li>Score history after you ship changes</li></ul>
+  <h2>Scheduled reporting</h2>
+  <ul><li>Current grade vs last period</li><li>New issues and regressions</li><li>Open fix list, ranked</li></ul>
+  <h2>Every scan checks</h2>
+  <p>SEO, Security, Performance, Keywords, Accessibility, Email auth, Mobile, and AI readiness.</p>
+  <h2 id="campaign-includes">1-year promo includes</h2>
+  <ul><li>Full 8-dimension site scans for 12 months</li><li>Scheduled monthly reports (email + archive)</li><li>Trend view: improved, unchanged, worse</li><li>Security and email-auth watch (HTTPS, headers, SPF / DKIM / DMARC)</li><li>Core Web Vitals and AI-crawler visibility notes</li></ul>
+  <p>A TriFused campaign page for <a href="https://vibe2a.com">vibe2a.com</a>. Free one-off grader stays free. This page is the 1-year scan + reporting offer.</p>
+</div></noscript>
+<div id="seo-prerender-campaign" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:radial-gradient(1200px 600px at 10% -10%,#1a2748 0%,#0b1020 55%);overflow-y:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#eef2ff;">
+  <main style="max-width:880px;margin:0 auto;padding:32px 20px 72px;">
+    <header style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
+      <a href="https://vibe2a.com" style="font-weight:700;letter-spacing:.14em;color:#fff;text-decoration:none;">VIBE<span style="color:#6ee7b7;">2A</span></a>
+      <span style="font-size:12px;color:#6ee7b7;border:1px solid #2f6b55;background:#10261d;padding:6px 10px;border-radius:999px;">1-year campaign</span>
+    </header>
+    <section style="max-width:720px;padding:64px 0 48px;">
+      <h1 style="font-size:clamp(2.5rem,8vw,4.5rem);line-height:1.04;letter-spacing:-.045em;margin:0;color:#fff;">Site scan.<br>Scheduled reporting.<br><span style="color:#6ee7b7;">One year.</span></h1>
+      <p style="font-size:1.15rem;line-height:1.75;color:#cbd5e1;max-width:42rem;margin:24px 0 0;">Grade your site for SEO, security, performance, and AI readiness — then get the same report on a schedule so you can see what improved and what slipped.</p>
+      <p style="margin:32px 0 0;"><a href="https://vibe2a.com" style="display:inline-block;background:#6ee7b7;color:#062016;padding:12px 18px;border-radius:10px;font-weight:600;text-decoration:none;">Run a free scan</a> <a href="#campaign-includes" style="display:inline-block;color:#eef2ff;border:1px solid #243049;padding:12px 18px;border-radius:10px;font-weight:600;text-decoration:none;margin-left:8px;">See what&apos;s included</a></p>
+    </section>
+    <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;">
+      <article style="background:#141b2e;border:1px solid #243049;border-radius:14px;padding:18px;"><h2 style="font-size:1.05rem;margin:0 0 8px;">Site scan</h2><p style="color:#9aa7c2;">On-demand full scans for 12 months.</p><ul style="color:#9aa7c2;line-height:1.7;"><li>Letter grade + 8 dimension scores</li><li>Actionable fix list on every scan</li><li>Score history after you ship changes</li></ul></article>
+      <article style="background:#141b2e;border:1px solid #243049;border-radius:14px;padding:18px;"><h2 style="font-size:1.05rem;margin:0 0 8px;">Scheduled reporting</h2><p style="color:#9aa7c2;">Monthly reports delivered to your inbox.</p><ul style="color:#9aa7c2;line-height:1.7;"><li>Current grade vs last period</li><li>New issues and regressions</li><li>Open fix list, ranked</li></ul></article>
+    </section>
+    <section style="margin-top:14px;background:#141b2e;border:1px solid #243049;border-radius:14px;padding:18px;"><h2 style="font-size:1.05rem;margin:0 0 12px;">Every scan checks</h2><p style="color:#cfe0ff;">SEO · Security · Performance · Keywords · Accessibility · Email auth · Mobile · AI readiness</p></section>
+    <section id="campaign-includes" style="margin-top:14px;background:#141b2e;border:1px solid #243049;border-radius:14px;padding:18px;"><h2 style="font-size:1.05rem;margin:0 0 8px;">1-year promo includes</h2><ul style="color:#9aa7c2;line-height:1.7;"><li>Full 8-dimension site scans for 12 months</li><li>Scheduled monthly reports (email + archive)</li><li>Trend view: improved, unchanged, worse</li><li>Security and email-auth watch (HTTPS, headers, SPF / DKIM / DMARC)</li><li>Core Web Vitals and AI-crawler visibility notes</li></ul></section>
+    <footer style="margin-top:40px;color:#9aa7c2;font-size:13px;">A TriFused campaign page for <a href="https://vibe2a.com" style="color:#60a5fa;">vibe2a.com</a>. Free one-off grader stays free. This page is the 1-year scan + reporting offer.</footer>
   </main>
 </div>`;
 }
@@ -415,6 +456,28 @@ export function applyRouteMeta(html: string, url: string, baseUrl?: string, vibe
 
     const stats: Vibe2AStats = vibe2aStats ?? { scanCount: 100, avgLift: 12, avgFixes: 8 };
     $('#root').before(buildVibe2AStaticHtml(stats));
+  }
+
+  if (matchedRoute === '/1year') {
+    const canonicalHref = `${baseUrl || ''}/1year`;
+
+    if ($('link[rel="canonical"]').length) {
+      $('link[rel="canonical"]').attr('href', canonicalHref);
+    } else {
+      $('head').append(`<link rel="canonical" href="${canonicalHref}">`);
+    }
+
+    $('script[type="application/ld+json"]').remove();
+    $('head').append(`<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'Vibe2A — 1-Year Site Scan & Scheduled Reporting',
+      url: canonicalHref,
+      description: routeMetaTags['/1year'].description,
+      isPartOf: { '@type': 'WebSite', name: 'Vibe2A', url: 'https://vibe2a.com' },
+      about: { '@type': 'WebApplication', name: 'Vibe2A', url: 'https://vibe2a.com', applicationCategory: 'SEO Tool' },
+    })}</script>`);
+    $('#root').before(buildVibe2ACampaignStaticHtml());
   }
 
   if (matchedRoute === '/grader') {

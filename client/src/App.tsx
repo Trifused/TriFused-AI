@@ -52,6 +52,7 @@ const About = lazy(() => import("@/pages/about"));
 const MCP = lazy(() => import("@/pages/mcp"));
 const MCPToolbox = lazy(() => import("@/pages/mcp-toolbox"));
 const Vibe2A = lazy(() => import("@/pages/vibe2a"));
+const Vibe2ACampaign = lazy(() => import("@/pages/vibe2a-campaign"));
 const Products = lazy(() => import("@/pages/products"));
 const ProductDetail = lazy(() => import("@/pages/product-detail"));
 const BookingPage = lazy(() => import("@/pages/book"));
@@ -120,6 +121,7 @@ function Router() {
         <Route path="/about" component={About} />
         <Route path="/mcp" component={MCP} />
         <Route path="/mcp-toolbox" component={MCPToolbox} />
+        <Route path="/1year" component={Vibe2ACampaign} />
         <Route path="/vibe2a" component={Vibe2A} />
         <Route path="/developers" component={Developers} />
         <Route path="/ai" component={AI} />
