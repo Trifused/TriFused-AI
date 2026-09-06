@@ -49,7 +49,11 @@ interface LeadReportData {
 }
 
 interface UsageStats {
-  websiteGrades: {
+  graderScans: {
+    total: number;
+    recent: Awaited<ReturnType<typeof storage.getAllWebsiteGrades>>;
+  };
+  vibe2aScans: {
     total: number;
     recent: Awaited<ReturnType<typeof storage.getAllWebsiteGrades>>;
   };
@@ -81,14 +85,20 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
   const allGrades = await storage.getAllWebsiteGrades();
   const allScans = await storage.getAllDiagnosticScans();
   const allSessions = await storage.getChatSessions();
-  const totalGrades = await storage.getWebsiteGradesCount();
+  const totalGraderScans = await storage.getWebsiteGradesCount("grader");
+  const totalVibe2aScans = await storage.getWebsiteGradesCount("vibe2a");
   const totalScans = await storage.getDiagnosticScansCount();
   const totalSessions = await storage.getChatSessionsCount();
+  const recentGrades = allGrades.filter(g => new Date(g.createdAt) > since);
 
   return {
-    websiteGrades: {
-      total: totalGrades,
-      recent: allGrades.filter(g => new Date(g.createdAt) > since),
+    graderScans: {
+      total: totalGraderScans,
+      recent: recentGrades.filter(g => (g.source ?? "grader") === "grader"),
+    },
+    vibe2aScans: {
+      total: totalVibe2aScans,
+      recent: recentGrades.filter(g => g.source === "vibe2a"),
     },
     diagnosticScans: {
       total: totalScans,
@@ -102,17 +112,16 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
 }
 
 async function getTotalMetrics() {
-  const [contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics, chatSessions] = await Promise.all([
+  const [contacts, chatLeads, serviceLeads, subscribers, diagnostics, chatSessions] = await Promise.all([
     storage.getContactSubmissionsCount(),
     storage.getChatLeadsCount(),
     storage.getServiceLeadsCount(),
     storage.getEmailSubscribersCount(),
-    storage.getWebsiteGradesCount(),
     storage.getDiagnosticScansCount(),
     storage.getChatSessionsCount(),
   ]);
 
-  return { contacts, chatLeads, serviceLeads, subscribers, grades, diagnostics, chatSessions };
+  return { contacts, chatLeads, serviceLeads, subscribers, diagnostics, chatSessions };
 }
 
 function formatAge(date: Date, now: Date): string {
@@ -231,7 +240,9 @@ function generateLeadReportHtml(
   }
 
   let graderRows = '';
-  for (const grade of usageStats.websiteGrades.recent.slice(0, 10)) {
+  for (const grade of [...usageStats.graderScans.recent, ...usageStats.vibe2aScans.recent]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 10)) {
     const gradeDate = new Date(grade.createdAt);
     const gradeAge = formatAge(gradeDate, now);
     const gradeAgeColor = ageColor(gradeDate, now);
@@ -308,10 +319,14 @@ function generateLeadReportHtml(
         <h2 style="color: #ffffff; font-size: 18px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
           📈 Platform Usage (New / Total)
         </h2>
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px;">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px;">
           <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 16px; text-align: center;">
-            <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">🔍 Website Grades</p>
-            <p style="color: #10b981; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.websiteGrades.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${totalMetrics.grades}</span></p>
+            <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">🔍 Grader Scans</p>
+            <p style="color: #10b981; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.graderScans.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${usageStats.graderScans.total}</span></p>
+          </div>
+          <div style="background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 8px; padding: 16px; text-align: center;">
+            <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">✨ Vibe2A Scans</p>
+            <p style="color: #06b6d4; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.vibe2aScans.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${usageStats.vibe2aScans.total}</span></p>
           </div>
           <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 8px; padding: 16px; text-align: center;">
             <p style="color: #64748b; font-size: 12px; margin: 0 0 4px 0;">🖥️ Diagnostic Scans</p>
@@ -405,10 +420,10 @@ function generateLeadReportHtml(
         </div>
         ` : ''}
 
-        ${usageStats.websiteGrades.recent.length > 0 ? `
+        ${usageStats.graderScans.recent.length + usageStats.vibe2aScans.recent.length > 0 ? `
         <div style="margin-bottom: 32px;">
           <h2 style="color: #ffffff; font-size: 18px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
-            🔍 Recent Website Grades (${usageStats.websiteGrades.recent.length})
+            🔍 Recent Website Scans (${usageStats.graderScans.recent.length + usageStats.vibe2aScans.recent.length})
           </h2>
           <table style="width: 100%; border-collapse: collapse;">
             <thead>
@@ -446,7 +461,7 @@ function generateLeadReportHtml(
         </div>
         ` : ''}
 
-        ${totalNewLeads === 0 && usageStats.websiteGrades.recent.length === 0 && usageStats.diagnosticScans.recent.length === 0 && usageStats.chatSessions.recent.length === 0 ? `
+        ${totalNewLeads === 0 && usageStats.graderScans.recent.length === 0 && usageStats.vibe2aScans.recent.length === 0 && usageStats.diagnosticScans.recent.length === 0 && usageStats.chatSessions.recent.length === 0 ? `
         <div style="text-align: center; padding: 40px; color: #64748b;">
           <p style="font-size: 16px; margin: 0;">No new activity in this period.</p>
         </div>
@@ -482,12 +497,15 @@ async function sendLeadReport() {
       data.chatLeads.length + 
       data.serviceLeads.length + 
       data.emailSubscribers.length;
+    const recentGraderScans = usageStats.graderScans.recent.length;
+    const recentVibe2aScans = usageStats.vibe2aScans.recent.length;
+    const recentWebsiteScans = recentGraderScans + recentVibe2aScans;
 
-    const totalActivity = totalNewLeads + usageStats.websiteGrades.recent.length + usageStats.diagnosticScans.recent.length + usageStats.chatSessions.recent.length;
+    const totalActivity = totalNewLeads + recentWebsiteScans + usageStats.diagnosticScans.recent.length + usageStats.chatSessions.recent.length;
 
     const envPrefix = process.env.NODE_ENV === 'production' ? '[PROD]' : '[DEV]';
     const subject = totalActivity > 0 
-      ? `${envPrefix} TriFused Analytics: ${totalNewLeads} Leads, ${usageStats.websiteGrades.recent.length} Grades, ${usageStats.chatSessions.recent.length} Chats`
+      ? `${envPrefix} TriFused Analytics: ${totalNewLeads} Leads, ${recentGraderScans} Grader, ${recentVibe2aScans} Vibe2A, ${usageStats.chatSessions.recent.length} Chats`
       : `${envPrefix} TriFused Analytics: No New Activity`;
 
     // Send to all recipients
@@ -502,7 +520,9 @@ async function sendLeadReport() {
           chatLeads: data.chatLeads.length,
           serviceLeads: data.serviceLeads.length,
           emailSubscribers: data.emailSubscribers.length,
-          websiteGrades: usageStats.websiteGrades.recent.length,
+          websiteGrades: recentWebsiteScans,
+          graderScans: recentGraderScans,
+          vibe2aScans: recentVibe2aScans,
           diagnosticScans: usageStats.diagnosticScans.recent.length,
           periodStart: sinceCutoff.toISOString(),
           periodEnd: new Date().toISOString(),
@@ -514,7 +534,7 @@ async function sendLeadReport() {
     const allSuccessful = results.every(r => r.success);
 
     if (allSuccessful) {
-      console.log(`[LeadReport] Report sent successfully to ${REPORT_RECIPIENTS.join(', ')} (${totalNewLeads} leads, ${usageStats.websiteGrades.recent.length} grades, ${usageStats.diagnosticScans.recent.length} scans)`);
+      console.log(`[LeadReport] Report sent successfully to ${REPORT_RECIPIENTS.join(', ')} (${totalNewLeads} leads, ${recentGraderScans} grader scans, ${recentVibe2aScans} Vibe2A scans, ${usageStats.diagnosticScans.recent.length} diagnostic scans)`);
       lastReportSentAt = new Date();
       // Update last sent timestamp in database
       await storage.updateReportSettingsLastSent(SETTING_KEY);

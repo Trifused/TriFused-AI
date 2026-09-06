@@ -183,7 +183,7 @@ export interface IStorage {
   getWebsiteGradesByUrlForUser(url: string, userId: string, limit?: number): Promise<WebsiteGrade[]>;
   getAllWebsiteGrades(): Promise<WebsiteGrade[]>;
   getRecentGrades(limit?: number): Promise<WebsiteGrade[]>;
-  getWebsiteGradesCount(): Promise<number>;
+  getWebsiteGradesCount(source?: "grader" | "vibe2a"): Promise<number>;
   updateWebsiteGradeShareInfo(id: string, shareToken: string, qrCodeData: string): Promise<WebsiteGrade | undefined>;
   
   // Report event tracking methods
@@ -870,8 +870,11 @@ class Storage implements IStorage {
       .limit(limit);
   }
 
-  async getWebsiteGradesCount(): Promise<number> {
-    const [result] = await db.select({ count: count() }).from(websiteGrades);
+  async getWebsiteGradesCount(source?: "grader" | "vibe2a"): Promise<number> {
+    const query = db.select({ count: count() }).from(websiteGrades);
+    const [result] = source
+      ? await query.where(sql`COALESCE(${websiteGrades.source}, 'grader') = ${source}`)
+      : await query;
     return result?.count || 0;
   }
 
