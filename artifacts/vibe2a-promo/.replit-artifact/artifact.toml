@@ -1,0 +1,28 @@
+kind = "video"
+previewPath = "/"
+title = "Vibe2A — One Year Promo"
+description = "A 15-second direct-response motion graphic promoting one year of Vibe2A site scans and scheduled reporting, ending with a clear free-scan CTA."
+version = "1.0.0"
+id = "artifacts/vibe2a-promo"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24837
+
+[services.development]
+run = "pnpm --filter @workspace/vibe2a-promo run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/vibe2a-promo", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/vibe2a-promo/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24837"
+BASE_PATH = "/"
