@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "TriFused"
+description = "The existing TriFused production website, including its public pages, website grading tools, customer portal, reports, and connected account experiences."
+version = "1.0.0"
+id = "artifacts/trifused-web"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25597
+
+[services.development]
+run = "pnpm --filter @workspace/trifused-web run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/trifused-web", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/trifused-web/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25597"
+BASE_PATH = "/"

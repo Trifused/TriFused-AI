@@ -1,0 +1,84 @@
+# TriFused - AI-Native Technology Services
+
+> TriFused delivers enterprise-grade cybersecurity, autonomous infrastructure, and AI-powered growth solutions for modern businesses.
+
+## About TriFused
+
+TriFused is an AI-native technology services company specializing in:
+
+- **Cybersecurity Solutions**: Advanced penetration testing, MDR & threat hunting, SIEM/EDR monitoring
+- **Infrastructure Services**: Secure workstations, cloud systems (Azure, AWS, Office 365), database architecture
+- **Identity & Access Management**: Password protection, multi-factor authentication, account security
+- **Data Services**: Server monitoring, data insights, 30-minute system recovery
+- **AI Development**: LLM integration, autonomous agents, generative AI applications
+- **Growth Engineering**: AI-powered marketing, personalized customer journeys
+
+## MCP (Model Context Protocol) Integration
+
+TriFused provides an MCP server for AI agents to access website analysis and company information.
+
+**MCP Endpoint**: https://trifused.com/api/mcp
+
+**Available MCP Tools**:
+- `check_website_health`: Comprehensive website analysis (SEO, security, performance, accessibility)
+- `get_website_grade`: Retrieve existing grade for a previously analyzed URL
+- `get_website_scorecard`: Get formatted scorecard with letter grades and key metrics
+- `analyze_ai_readiness`: Detailed AI readiness analysis (crawlability, structured data, MCP compliance)
+- `get_improvement_recommendations`: Prioritized actionable recommendations to improve scores
+- `compare_websites`: Compare two websites side-by-side across all scoring categories
+- `scan_domain`: DNS lookup, hosting geo-location, IP info, redirects, and blacklist status
+- `scan_email_security`: Email security check (MX records, SPF, DKIM, DMARC)
+- `scan_compliance`: Regulatory compliance indicators (FDIC, PCI, GDPR, SEC, ADA, FCA)
+- `list_graded_websites`: List all graded websites with scores and last scan dates
+- `get_services`: Get detailed information about services and pricing tiers
+- `get_blog_posts`: Fetch recent blog posts from the TriFused blog
+- `get_api_documentation`: Access API documentation for integration
+- `get_about`: Get company mission, values, capabilities, and changelog
+- `book_consultation`: Submit a consultation request for website improvements
+
+**Authentication**: Bearer token (API key) required
+**Protocol**: JSON-RPC 2.0
+
+For more details, visit: https://trifused.com/mcp
+
+## Our Ventures
+
+TriFused operates a portfolio of technology ventures:
+
+- **Spacevana** (spacevana.com) - Space technology and innovation platform
+- **Logeyeball** (logeyeball.com) - Visual monitoring and analytics
+- **LeadKik** (leadkik.com) - Lead generation and customer acquisition
+- **CloneWarden** (clonewarden.com) - Digital identity protection
+- **TechizUp** (techizup.com) - Technology news and reviews
+
+## Services
+
+### Security Services
+- Secure Workstations: Latest software and security updates
+- Advanced Security: SIEM and EDR tools with AI-powered threat detection
+- Advanced Pen-Testing: Offensive security protocols
+- MDR & Threat Hunting: Managed detection and response
+
+### Infrastructure Services
+- Cloud Systems: Office 365, Microsoft Azure, Amazon AWS management
+- Cloud & Database Architecture: High-availability database clusters
+- Mobile Device Management: Secure endpoint administration
+- Your Data Your Services: Advanced monitoring with 30-minute recovery
+
+### Development Services
+- AI-Native Development: LLM integration and autonomous agents
+- Generative Growth Engines: AI-powered marketing strategies
+
+## Contact
+
+For inquiries, use the contact form on our website or reach out through our client portal.
+
+## Technical Stack
+
+Built with React, TypeScript, Express.js, PostgreSQL, and Tailwind CSS.
+
+## Links
+
+- Website: https://trifused.com
+- Blog: https://blog.trifused.com
+- GitHub: https://github.com/Trifused

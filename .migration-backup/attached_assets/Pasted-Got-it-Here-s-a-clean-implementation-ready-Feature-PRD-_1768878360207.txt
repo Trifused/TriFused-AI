@@ -1,0 +1,204 @@
+Got it. Here’s a clean, implementation-ready Feature PRD you can drop directly into the TriFused / TriFuse AI system docs. I’m writing this in a way that works for Stripe + portal + long-term versioned content, not influencer fluff.
+
+⸻
+
+Feature PRD
+
+TriFused AI — Digital Guide Sales, Access, and Fingerprinting
+
+1. Feature Overview
+
+This feature enables the sale, delivery, lifecycle management, and long-term traceability of TriFused AI digital guides (AI 101, training manuals, PDFs, etc.).
+
+Customers purchase access via Stripe and receive lifetime portal access to the purchased package. Guides evolve over time, and customers always retain access to the latest version, while optionally downloading fingerprinted PDFs for offline use.
+
+The system prioritizes:
+	•	Trust and transparency
+	•	Creator IP protection (without DRM hostility)
+	•	Long-term version traceability (years/decades)
+
+⸻
+
+2. Goals & Objectives
+
+Primary Goals
+	•	Sell AI training guides via Stripe
+	•	Provide lifetime access with updates
+	•	Control distribution without restricting legitimate use
+	•	Embed forensic metadata into every downloaded PDF
+
+Non-Goals
+	•	Aggressive DRM or reader-locking
+	•	Preventing all sharing (tracking > enforcement)
+	•	Subscription gating (initial version)
+
+⸻
+
+3. Target Users
+	•	Individuals purchasing AI 101 / AI literacy guides
+	•	Small businesses onboarding AI tools
+	•	Non-technical users who prefer readable PDFs
+	•	Long-term learners expecting updates
+
+⸻
+
+4. Pricing Model (Configurable)
+
+Example Defaults
+	•	Individual chapter: $19.99
+	•	Full guide bundle (5 chapters): $59.99
+	•	Optional future tiers:
+	•	Pro (includes live sessions)
+	•	Enterprise license (team access)
+
+Pricing handled entirely in Stripe.
+
+⸻
+
+5. Purchase & Access Flow
+	1.	User visits TriFused AI portal
+	2.	Selects digital guide or bundle
+	3.	Checkout via Stripe
+	4.	Stripe webhook confirms payment
+	5.	User account is granted lifetime access to:
+	•	Current version
+	•	All future updates of purchased content
+
+Access is account-based, not file-based.
+
+⸻
+
+6. Portal Experience
+
+Portal Capabilities
+	•	View purchased products
+	•	View current guide version
+	•	View release notes / changelog
+	•	Download latest PDF
+	•	See version history (optional future enhancement)
+
+Key Rule
+
+Portal is the source of truth. PDFs are snapshots.
+
+⸻
+
+7. PDF Download & Fingerprinting
+
+Every PDF download is uniquely generated per user.
+
+Embedded Metadata (Required)
+Each PDF must include:
+
+Visible (Footer / Last Page)
+	•	Product name
+	•	Version number (e.g., v1.4)
+	•	Release date
+	•	Download date
+	•	“Licensed to: [Customer ID or masked email]”
+	•	© TriFused Technology
+
+Embedded Metadata (Non-Visible)
+	•	Unique download ID (UUID)
+	•	User ID
+	•	Purchase ID (Stripe)
+	•	Version hash
+	•	Timestamp (UTC)
+	•	Platform identifier (TriFused AI)
+
+Optional Steganographic Marker (Future)
+	•	Subtle text encoding or spacing watermark
+
+⸻
+
+8. Versioning Strategy
+	•	Semantic versioning (v1.0, v1.1, v2.0)
+	•	Major versions = structural changes
+	•	Minor versions = content improvements
+	•	Patch versions = typo/clarity fixes
+
+Version Retention
+	•	All versions stored server-side
+	•	PDFs always stamped with:
+	•	“This copy reflects version X as of DATE”
+
+⸻
+
+9. Update Policy
+	•	All purchasers receive updates automatically
+	•	No additional charge for updates within the same product
+	•	Users notified via:
+	•	Portal notification
+	•	Optional email
+
+⸻
+
+10. Content Control Philosophy
+	•	Sharing is tolerated, not encouraged
+	•	Tracking > enforcement
+	•	No legal threat automation
+	•	Fingerprinting used for:
+	•	Internal awareness
+	•	Version identification
+	•	Attribution clarity
+
+This keeps the system human and non-hostile.
+
+⸻
+
+11. Stripe Integration Requirements
+
+Stripe Products
+	•	Digital goods (non-shippable)
+	•	One-time payment
+	•	No subscription required
+
+Compliance
+	•	Legal content
+	•	No prohibited categories
+	•	Refund policy clearly stated
+
+Stripe acts only as payment processor; access logic is internal.
+
+⸻
+
+12. Security & Compliance
+	•	No PII embedded in clear text beyond masked identifiers
+	•	Metadata designed for forensic identification, not exposure
+	•	PDFs generated server-side only
+	•	Signed download URLs (time-limited)
+
+⸻
+
+13. Analytics & Telemetry (Optional)
+	•	Downloads per version
+	•	Update adoption rate
+	•	Time between purchase and download
+	•	Portal vs PDF usage trends
+
+⸻
+
+14. Future Enhancements (Out of Scope for MVP)
+	•	Team licenses
+	•	Seat-based access
+	•	In-PDF update notification
+	•	Embedded feedback links
+	•	AI-assisted guide companion
+
+⸻
+
+15. Success Metrics
+	•	Conversion rate from portal visits
+	•	Refund rate (should be low)
+	•	Update engagement
+	•	Support requests related to access (should decline over time)
+
+⸻
+
+If you want, next steps we can:
+	•	Convert this into a Markdown PRD
+	•	Generate Stripe product schemas
+	•	Design the PDF metadata schema
+	•	Add this cleanly into your broader TriFused AI platform PRD
+
+This is a solid, grown-up content system — not scammy, not gimmicky, and very “Larry-coded.”
