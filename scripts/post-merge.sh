@@ -1,4 +1,4 @@
 #!/bin/bash
 set -e
 
-npm install --no-audit
+pnpm install --frozen-lockfile
