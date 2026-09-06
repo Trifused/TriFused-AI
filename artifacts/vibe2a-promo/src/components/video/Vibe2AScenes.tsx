@@ -325,8 +325,10 @@ export function CallToActionScene() {
           your site back.
         </motion.div>
 
-        <motion.div
+        <motion.a
           className="cta-button"
+          href="https://vibe2a.com/api/checkout/vibe2a-year"
+          aria-label="Get Vibe2A for one year for $12.67"
           initial={{ opacity: 0, scale: 0.82 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{
@@ -336,9 +338,9 @@ export function CallToActionScene() {
             damping: 22,
           }}
         >
-          Run a free scan
+          Get 1 year — $12.67
           <ArrowUpRight size="1em" strokeWidth={2.8} />
-        </motion.div>
+        </motion.a>
 
         <motion.div
           className="cta-domain"

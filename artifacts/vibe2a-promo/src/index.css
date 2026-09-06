@@ -522,6 +522,7 @@ body {
   font-size: clamp(0.9rem, 2.1vmin, 1.8rem);
   font-weight: 700;
   padding: 0.85em 1.25em;
+  text-decoration: none;
 }
 
 .cta-domain {

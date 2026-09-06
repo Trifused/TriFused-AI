@@ -7210,6 +7210,48 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  // Start the public Vibe2A one-year checkout from the campaign CTA.
+  app.get("/api/checkout/vibe2a-year", generalApiRateLimit, async (req: Request, res: Response) => {
+    try {
+      const rows = await stripeService.listVibe2AProducts();
+      const yearlyOffer = (rows as any[]).find((row) => {
+        const recurring = row.recurring;
+        return (
+          row.product_active &&
+          row.price_active &&
+          Number(row.unit_amount) === 1267 &&
+          recurring?.interval === "year"
+        );
+      });
+
+      if (!yearlyOffer?.price_id) {
+        console.error("Vibe2A one-year price not found in Stripe");
+        return res.status(404).send("Vibe2A one-year checkout is temporarily unavailable");
+      }
+
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const session = await stripeService.createGuestCheckoutSession(
+        yearlyOffer.price_id,
+        "subscription",
+        `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        `${baseUrl}/1year?checkout=cancelled`,
+        {
+          product: "vibe2a_1year",
+          source: "vibe2a_1year_campaign",
+        },
+      );
+
+      if (!session.url) {
+        return res.status(502).send("Unable to start checkout");
+      }
+
+      return res.redirect(303, session.url);
+    } catch (error) {
+      console.error("Vibe2A one-year checkout error:", error);
+      return res.status(500).send("Unable to start checkout");
+    }
+  });
+
   // Vibe2A signup attempt notification (public endpoint with rate limiting)
   app.post("/api/vibe2a/signup-attempt", generalApiRateLimit, async (req: Request, res: Response) => {
     try {
