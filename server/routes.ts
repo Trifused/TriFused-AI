@@ -993,9 +993,9 @@ export async function registerRoutes(
     }
   });
 
-  // ==========================================
+  // ------------------------------------------
   // Local Authentication Routes
-  // ==========================================
+  // ------------------------------------------
 
   app.post("/api/auth/register", generalApiRateLimit, async (req: Request, res: Response) => {
     try {
@@ -3132,9 +3132,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ============================================
+  // --------------------------------------------
   // Booking Link API Endpoints
-  // ============================================
+  // --------------------------------------------
 
   // Get booking page info by slug (public)
   app.get("/api/booking/:slug", async (req, res) => {
@@ -3383,12 +3383,12 @@ Your primary goal is to help users AND capture their contact information natural
       // Lighthouse and AI Readiness scans bypass cache since they provide fresh data
       // Blind mode always bypasses cache to get fresh results
       const hasComplianceChecks = complianceChecks && Object.values(complianceChecks).some(v => v);
-      if (!hasComplianceChecks && !forceRefresh && !useLighthouse && !useAiReadiness && !blind && !useCanonicalCheck && !useAEOCheck) {
+      if (!hasComplianceChecks && !forceRefresh && !useLighthouse && !useAiReadiness && !blind && !useAEOCheck) {
         const cached = await storage.getRecentGradeForUrl(url);
         // Only use cached result if it has reasonable performance data
         // Skip cache if performanceScore is 0 (likely from failed Lighthouse scan)
         // Skip cache if favicon is null (cached before OG extraction feature was added)
-        if (cached && cached.performanceScore > 0 && cached.favicon !== null) {
+        if (cached && cached.performanceScore > 0 && cached.favicon !== null && (!useCanonicalCheck || cached.canonicalizationScore !== null)) {
           // Build an explicitly safe public response - never expose shareToken, PII, or internal recon fields
           const result = {
             id: cached.id,
@@ -3406,6 +3406,7 @@ Your primary goal is to help users AND capture their contact information natural
             aiReadinessBreakdown: useAiReadiness ? cached.aiReadinessBreakdown : null,
             seoCardScore: cached.seoCardScore,
             seoCardBreakdown: cached.seoCardBreakdown,
+            canonicalizationScore: useCanonicalCheck ? cached.canonicalizationScore : null,
             fdicScore: cached.fdicScore,
             secScore: cached.secScore,
             adaScore: cached.adaScore,
@@ -5329,6 +5330,7 @@ Your primary goal is to help users AND capture their contact information natural
         ogSiteName: ogSiteName || null,
         favicon: favicon || null,
         // Reconnaissance data (premium feature)
+        canonicalizationScore: canonicalResult ? canonicalResult.score : null,
         reconEnabled: reconResult ? 1 : 0,
         reconScore: reconResult?.reconScore || null,
         subdomains: reconResult?.subdomains as any || null,
@@ -6257,7 +6259,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== API KEY MANAGEMENT ROUTES ==========
+  // ---------- API KEY MANAGEMENT ROUTES ----------
   
   // Helper to get effective user ID (accounts for impersonation)
   const getEffectiveUserId = async (req: any): Promise<string | null> => {
@@ -6608,7 +6610,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== USER WEBSITES ROUTES ==========
+  // ---------- USER WEBSITES ROUTES ----------
 
   // Get user's saved websites
   app.get("/api/user/websites", isAuthenticated, async (req: any, res: Response) => {
@@ -6845,7 +6847,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== WEBSITE REPORT SCHEDULE ROUTES ==========
+  // ---------- WEBSITE REPORT SCHEDULE ROUTES ----------
 
   // Get all report schedules for user
   app.get("/api/user/website-report-schedules", isAuthenticated, async (req: any, res: Response) => {
@@ -6971,7 +6973,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== REPORT SUBSCRIPTION ROUTES ==========
+  // ---------- REPORT SUBSCRIPTION ROUTES ----------
 
   // Get user's report subscriptions
   app.get("/api/user/report-subscriptions", isAuthenticated, async (req: any, res: Response) => {
@@ -7082,7 +7084,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== STRIPE PAYMENT ROUTES ==========
+  // ---------- STRIPE PAYMENT ROUTES ----------
 
   // Get Stripe publishable key
   app.get("/api/stripe/config", async (req: Request, res: Response) => {
@@ -7241,9 +7243,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========================================
+  // ----------------------------------------
   // Vibe2A External API v1 - For GPT Actions & External Integrations
-  // ========================================
+  // ----------------------------------------
   
   const { vibe2aService } = await import('./vibe2aService');
   const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
@@ -7483,9 +7485,9 @@ Your primary goal is to help users AND capture their contact information natural
     });
   });
 
-  // ========================================
+  // ----------------------------------------
   // Agent Spec Discovery Endpoints
-  // ========================================
+  // ----------------------------------------
 
   const vibe2aAgentSpec = (baseUrl: string) => ({
     specVersion: "1.0",
@@ -8239,7 +8241,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== ADMIN COMMERCE ROUTES ==========
+  // ---------- ADMIN COMMERCE ROUTES ----------
 
   // Get all products including inactive (admin only)
   app.get("/api/admin/stripe/products", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
@@ -8477,7 +8479,7 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ========== CUSTOMER SERVICE ROUTES ==========
+  // ---------- CUSTOMER SERVICE ROUTES ----------
 
   // Get customer service stats
   app.get("/api/admin/cs/stats", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
@@ -8869,9 +8871,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ==========================================
+  // ------------------------------------------
   // Email Service Status Routes (Superuser Only)
-  // ==========================================
+  // ------------------------------------------
 
   app.get("/api/admin/email/status", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
@@ -8903,9 +8905,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ==========================================
+  // ------------------------------------------
   // QuickBooks Integration Routes (Superuser Only)
-  // ==========================================
+  // ------------------------------------------
 
   app.get("/api/admin/quickbooks/status", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
@@ -9000,9 +9002,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ==========================================
+  // ------------------------------------------
   // Scheduled Reports Routes (Superuser Only)
-  // ==========================================
+  // ------------------------------------------
 
   app.get("/api/admin/reports/scheduled", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
@@ -9176,9 +9178,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ==========================================
+  // ------------------------------------------
   // Backlink Management Routes (Superuser Only)
-  // ==========================================
+  // ------------------------------------------
 
   // Get all backlinks
   app.get("/api/admin/backlinks", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
@@ -9305,9 +9307,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ============================================
+  // --------------------------------------------
   // Admin: MCP Interactions Logs (Superuser only)
-  // ============================================
+  // --------------------------------------------
 
   app.get("/api/admin/mcp-interactions", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
@@ -9338,9 +9340,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ============================================
+  // --------------------------------------------
   // MCP (Model Context Protocol) Endpoints
-  // ============================================
+  // --------------------------------------------
 
   // MCP Discovery endpoint - tells AI agents what capabilities are available
   app.get("/.well-known/mcp", (req: Request, res: Response) => {
@@ -9490,9 +9492,9 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
-  // ============================================
+  // --------------------------------------------
   // AI Chat Endpoint (Ellen - AI Page Agent)
-  // ============================================
+  // --------------------------------------------
   
   const aiChatSchema = z.object({
     message: z.string().min(1).max(2000),
@@ -9631,9 +9633,9 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
     }
   });
 
-  // ============================================
+  // --------------------------------------------
   // Digital Products Library API
-  // ============================================
+  // --------------------------------------------
   
   // Get all active digital products (public)
   app.get("/api/library/products", async (req: Request, res: Response) => {
@@ -9883,9 +9885,9 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
     }
   });
 
-  // ============================================
+  // --------------------------------------------
   // Admin: Digital Products Management
-  // ============================================
+  // --------------------------------------------
   
   // Admin: Get all products (including drafts)
   app.get("/api/admin/library/products", isAuthenticated, isSuperuser, async (req: any, res: Response) => {

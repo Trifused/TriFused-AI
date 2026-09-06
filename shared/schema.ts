@@ -422,6 +422,7 @@ export const websiteGrades = pgTable("website_grades", {
   downloadCount: integer("download_count").default(0),
   lastViewedAt: timestamp("last_viewed_at"),
   // Reconnaissance data (premium feature)
+  canonicalizationScore: integer("canonicalization_score"),
   reconEnabled: integer("recon_enabled").default(0),
   reconScore: integer("recon_score"),
   subdomains: jsonb("subdomains"),
