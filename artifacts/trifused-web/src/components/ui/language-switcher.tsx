@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/context/language-context';
 import { useLocation } from 'wouter';
-import { Globe, ChevronDown } from 'lucide-react';
+import { Globe, ChevronDown, ChevronRight } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +43,7 @@ export function FloatingLanguageSwitcher() {
   const { language, setLanguage, languages } = useLanguage();
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentLang = languages.find(l => l.code === language) || languages[0];
@@ -56,14 +56,17 @@ export function FloatingLanguageSwitcher() {
   }, []);
 
   useEffect(() => {
+    if (collapsed || open) {
+      clearTimer();
+      return clearTimer;
+    }
+
     timerRef.current = setTimeout(() => {
-      if (!open) {
-        setHidden(true);
-      }
+      setCollapsed(true);
     }, 30000);
 
     return clearTimer;
-  }, [clearTimer, open]);
+  }, [clearTimer, collapsed, open]);
 
   const handleOpen = useCallback(() => {
     clearTimer();
@@ -71,13 +74,27 @@ export function FloatingLanguageSwitcher() {
   }, [clearTimer]);
 
   if (location === '/1year') return null;
-  if (hidden && !open) return null;
+
+  if (collapsed && !open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setCollapsed(false)}
+        className="fixed top-[81px] left-0 z-[9999] flex items-center gap-1.5 rounded-r-lg border border-l-0 border-primary/30 bg-background/95 px-2.5 py-2 text-primary shadow-lg backdrop-blur-md transition-all hover:bg-primary/10 hover:pr-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        aria-label={`Expand language selector. Current language: ${currentLang.name}`}
+        data-testid="button-expand-floating-language-switcher"
+        dir="ltr"
+      >
+        <Globe className="h-4 w-4" />
+        <span className="text-xs font-semibold uppercase">{currentLang.code}</span>
+        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+      </button>
+    );
+  }
 
   return (
     <div
-      className={`fixed top-[81px] left-0 right-0 z-[9999] transition-all duration-500 ${
-        hidden && !open ? 'opacity-0 -translate-y-full pointer-events-none' : 'opacity-100 translate-y-0'
-      }`}
+      className="fixed top-[81px] left-0 right-0 z-[9999] transition-all duration-500"
       dir="ltr"
     >
       <div className="bg-background/95 backdrop-blur-md border-b border-primary/20">
@@ -103,7 +120,7 @@ export function FloatingLanguageSwitcher() {
                   onClick={() => {
                     setLanguage(lang.code);
                     setOpen(false);
-                    setHidden(true);
+                    setCollapsed(true);
                   }}
                   className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-colors text-center ${
                     language === lang.code
