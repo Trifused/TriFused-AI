@@ -134,6 +134,33 @@ export class ObjectStorageService {
     });
   }
 
+  async getPublicObjectUploadURL(relativePath: string): Promise<{
+    uploadURL: string;
+    publicPath: string;
+  }> {
+    const [searchPath] = this.getPublicObjectSearchPaths();
+    const fullPath = `${searchPath}/${relativePath.replace(/^\/+/, "")}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+
+    return {
+      uploadURL: await signObjectURL({
+        bucketName,
+        objectName,
+        method: "PUT",
+        ttlSec: 900,
+      }),
+      publicPath: `/public-objects/${relativePath.replace(/^\/+/, "")}`,
+    };
+  }
+
+  async setPublicObjectAclPolicy(relativePath: string, aclPolicy: ObjectAclPolicy): Promise<void> {
+    const file = await this.searchPublicObject(relativePath.replace(/^\/public-objects\//, ""));
+    if (!file) {
+      throw new ObjectNotFoundError();
+    }
+    await setObjectAclPolicy(file, aclPolicy);
+  }
+
   async getMftUploadURL(userId: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     const objectId = randomUUID();

@@ -64,11 +64,12 @@ import { FEATURE_FLAGS, type FeatureFlag, type FeatureStatus, type FeatureCatego
 import { FeatureBadge } from "@/components/ui/feature-badge";
 import { TermsModal } from "@/components/terms-modal";
 import { useAuth } from "@/hooks/useAuth";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SocialPreviewCard } from "@/components/ui/social-preview-card";
 import { getProductShareDescription } from "@/lib/share-product";
+import { ObjectUploader } from "@/components/ObjectUploader";
 import {
   Select,
   SelectContent,
@@ -4927,6 +4928,8 @@ function CommerceTab() {
   const queryClient = useQueryClient();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
+  const [uploadingProductImageId, setUploadingProductImageId] = useState<string | null>(null);
+  const productImagePaths = useRef(new Map<string, string>());
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -5099,6 +5102,62 @@ function CommerceTab() {
       toast({ title: "Product link copied", description: "The shareable product link is ready to paste." });
     } catch {
       toast({ title: "Could not copy product link", description: url, variant: "destructive" });
+    }
+  };
+
+  const handleProductImageUploadParameters = async (product: any) => {
+    const fileName = `${product.name || "product-image"}.jpg`;
+    const response = await fetch("/api/admin/stripe/products/image-upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        productId: product.id,
+        fileName,
+        contentType: "image/jpeg",
+      }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.error || "Failed to prepare image upload");
+    }
+    const result = await response.json();
+    productImagePaths.current.set(product.id, result.publicPath);
+    return { method: "PUT" as const, url: result.uploadURL };
+  };
+
+  const handleProductImageUploadComplete = async (product: any, result: any) => {
+    const file = result.successful?.[0];
+    const publicPath = productImagePaths.current.get(product.id);
+    if (!file?.uploadURL || !publicPath) return;
+
+    setUploadingProductImageId(product.id);
+    try {
+      const response = await fetch(`/api/admin/stripe/products/${encodeURIComponent(product.id)}/image`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ uploadURL: file.uploadURL, publicPath }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error || "Failed to save product image");
+      }
+      const { imageUrl } = await response.json();
+      queryClient.setQueryData(["admin-stripe-products"], (current: any) => ({
+        ...current,
+        data: (current?.data || []).map((item: any) =>
+          item.id === product.id
+            ? { ...item, images: [imageUrl], metadata: { ...(item.metadata || {}), image_url: imageUrl } }
+            : item,
+        ),
+      }));
+      toast({ title: "Product image uploaded", description: "The social preview now uses this image." });
+    } catch (error: any) {
+      toast({ title: "Failed to save product image", description: error.message, variant: "destructive" });
+    } finally {
+      setUploadingProductImageId(null);
+      productImagePaths.current.delete(product.id);
     }
   };
 
@@ -5299,6 +5358,32 @@ function CommerceTab() {
                         </div>
                       ))}
                     </div>
+                   <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                     {product.images?.[0] && (
+                       <img
+                         src={product.images[0]}
+                         alt={`${product.name} product preview`}
+                         className="h-14 w-24 rounded border border-white/10 object-cover"
+                       />
+                     )}
+                     <div>
+                       <p className="text-xs uppercase tracking-wider text-cyan-400 mb-1">Optional product image</p>
+                       <p className="text-xs text-muted-foreground mb-2">
+                         JPG, PNG, or WebP up to 5 MB. This image is used in share previews.
+                       </p>
+                       <ObjectUploader
+                         maxNumberOfFiles={1}
+                         maxFileSize={5 * 1024 * 1024}
+                         allowedFileTypes={[".jpg", ".jpeg", ".png", ".webp"]}
+                         onGetUploadParameters={() => handleProductImageUploadParameters(product)}
+                         onComplete={(result) => handleProductImageUploadComplete(product, result)}
+                         buttonClassName="bg-white/10 hover:bg-white/15"
+                       >
+                         <Upload className="w-4 h-4 mr-2" />
+                         {uploadingProductImageId === product.id ? "Saving image..." : product.images?.[0] ? "Replace image" : "Upload image"}
+                       </ObjectUploader>
+                     </div>
+                   </div>
                    <div className="mt-4 max-w-3xl">
                      <p className="text-xs uppercase tracking-wider text-cyan-400 mb-2">Product share link</p>
                      <div className="flex flex-col sm:flex-row gap-2">

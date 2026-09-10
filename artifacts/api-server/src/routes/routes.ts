@@ -7112,6 +7112,7 @@ Your primary goal is to help users AND capture their contact information natural
             description: row.product_description,
             active: row.product_active,
             metadata: row.product_metadata,
+            images: row.product_metadata?.image_url ? [row.product_metadata.image_url] : [],
             prices: []
           });
         }
@@ -7131,6 +7132,73 @@ Your primary goal is to help users AND capture their contact information natural
     } catch (error) {
       console.error("List products error:", error);
       res.status(500).json({ error: "Failed to list products" });
+    }
+  });
+
+  app.post("/api/admin/stripe/products/image-upload-url", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const { productId, fileName, contentType } = z.object({
+        productId: z.string().min(1),
+        fileName: z.string().min(1).max(255),
+        contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+      }).parse(req.body);
+
+      const product = await stripeService.getProduct(productId);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      const extension = fileName.split(".").pop()?.toLowerCase() || "jpg";
+      const objectStorageService = new ObjectStorageService();
+      const upload = await objectStorageService.getPublicObjectUploadURL(
+        `product-images/${productId}-${crypto.randomUUID()}.${extension}`,
+      );
+      registerPendingUploadToken(upload.uploadURL, req.user.claims.sub);
+      res.json(upload);
+    } catch (error: any) {
+      console.error("Product image upload URL error:", error);
+      res.status(400).json({ error: error.message || "Failed to get product image upload URL" });
+    }
+  });
+
+  app.post("/api/admin/stripe/products/:productId/image", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const { productId } = req.params;
+      const { uploadURL, publicPath } = z.object({
+        uploadURL: z.string().url(),
+        publicPath: z.string().regex(/^\/public-objects\/product-images\/[A-Za-z0-9._-]+$/),
+      }).parse(req.body);
+
+      if (!consumePendingUploadToken(uploadURL, req.user.claims.sub)) {
+        return res.status(403).json({ error: "Upload URL was not issued to this user or has expired" });
+      }
+
+      const product = await stripeService.getProduct(productId);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      await objectStorageService.setPublicObjectAclPolicy(publicPath, {
+        owner: req.user.claims.sub,
+        visibility: "public",
+      });
+
+      const forwardedProto = req.headers["x-forwarded-proto"];
+      const protocol = typeof forwardedProto === "string" ? forwardedProto.split(",")[0] : req.protocol;
+      const host = req.get("host");
+      const imageUrl = `${protocol}://${host}${publicPath}`;
+      await stripeService.updateProduct(productId, {
+        metadata: {
+          ...(product.metadata || {}),
+          image_url: imageUrl,
+        },
+      });
+
+      res.json({ imageUrl });
+    } catch (error: any) {
+      console.error("Product image upload completion error:", error);
+      res.status(400).json({ error: error.message || "Failed to save product image" });
     }
   });
 
@@ -7189,6 +7257,7 @@ Your primary goal is to help users AND capture their contact information natural
             description: row.product_description,
             active: row.product_active,
             metadata: row.product_metadata,
+            images: row.product_metadata?.image_url ? [row.product_metadata.image_url] : [],
             prices: []
           });
         }
@@ -8319,6 +8388,7 @@ Your primary goal is to help users AND capture their contact information natural
             description: row.product_description,
             active: row.product_active,
             metadata: row.product_metadata,
+            images: row.product_metadata?.image_url ? [row.product_metadata.image_url] : [],
             prices: []
           });
         }
