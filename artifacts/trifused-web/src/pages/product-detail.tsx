@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCart } from "@/context/cart-context";
 import { useToast } from "@/hooks/use-toast";
+import { shareProduct } from "@/lib/share-product";
 import { 
   Loader2, 
   ArrowLeft, 
@@ -19,7 +20,8 @@ import {
   Star,
   Zap,
   BarChart3,
-  Sparkles
+  Sparkles,
+  Share2
 } from "lucide-react";
 
 interface StripePrice {
@@ -199,7 +201,8 @@ export default function ProductDetailPage() {
     queryFn: async () => {
       const res = await fetch("/api/stripe/products");
       if (!res.ok) throw new Error("Failed to fetch products");
-      return res.json();
+      const body = await res.json();
+      return Array.isArray(body) ? body : body.data;
     },
   });
 
@@ -234,6 +237,26 @@ export default function ProductDetailPage() {
       toast({
         title: "Added to Cart",
         description: `${product.name} has been added to your cart`,
+      });
+    }
+  };
+
+  const handleShare = async () => {
+    if (!product) return;
+
+    try {
+      const result = await shareProduct(product);
+      if (result === "copied") {
+        toast({
+          title: "Product link copied",
+          description: "The direct link is ready to share.",
+        });
+      }
+    } catch {
+      toast({
+        title: "Could not share product",
+        description: "Please try again.",
+        variant: "destructive",
       });
     }
   };
@@ -358,9 +381,23 @@ export default function ProductDetailPage() {
                 </Badge>
               </div>
 
-              <h1 className="text-3xl md:text-4xl font-bold text-white mb-4" data-testid="product-title">
-                {product.name}
-              </h1>
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <h1 className="text-3xl md:text-4xl font-bold text-white" data-testid="product-title">
+                  {product.name}
+                </h1>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={handleShare}
+                  aria-label={`Share ${product.name}`}
+                  title="Share product"
+                  data-testid="btn-share-product"
+                  className="shrink-0"
+                >
+                  <Share2 className="w-5 h-5" />
+                </Button>
+              </div>
               
               <p className="text-lg text-muted-foreground" data-testid="product-description">
                 {product.description || "Premium service from TriFused"}

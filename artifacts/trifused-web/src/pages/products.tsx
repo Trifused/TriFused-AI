@@ -6,7 +6,9 @@ import { Footer } from "@/components/layout/footer";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Package, Zap, BarChart3, Sparkles, ShoppingCart, ArrowRight } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { shareProduct } from "@/lib/share-product";
+import { Loader2, Package, Zap, BarChart3, Sparkles, ShoppingCart, ArrowRight, Share2 } from "lucide-react";
 
 interface StripePrice {
   id: string;
@@ -93,16 +95,36 @@ function generateProductListJsonLd(products: StripeProduct[], baseUrl: string) {
 }
 
 export default function ProductsPage() {
+  const { toast } = useToast();
   const { data: products, isLoading, error } = useQuery<StripeProduct[]>({
     queryKey: ["/api/stripe/products"],
     queryFn: async () => {
       const res = await fetch("/api/stripe/products");
       if (!res.ok) throw new Error("Failed to fetch products");
-      return res.json();
+      const body = await res.json();
+      return Array.isArray(body) ? body : body.data;
     },
   });
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+  const handleShare = async (product: StripeProduct) => {
+    try {
+      const result = await shareProduct(product);
+      if (result === "copied") {
+        toast({
+          title: "Product link copied",
+          description: "The direct link is ready to share.",
+        });
+      }
+    } catch {
+      toast({
+        title: "Could not share product",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -229,13 +251,25 @@ export default function ProductsPage() {
                       )}
                     </CardContent>
 
-                    <CardFooter>
-                      <Link href={`/products/${product.id}`} className="w-full">
+                    <CardFooter className="gap-2">
+                      <Link href={`/products/${product.id}`} className="flex-1">
                         <Button className="w-full group" variant="outline" data-testid={`btn-view-${product.id}`}>
                           View Details
                           <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
                         </Button>
                       </Link>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handleShare(product)}
+                        aria-label={`Share ${product.name}`}
+                        title="Share product"
+                        data-testid={`btn-share-${product.id}`}
+                        className="shrink-0"
+                      >
+                        <Share2 className="w-4 h-4" />
+                      </Button>
                     </CardFooter>
                   </Card>
                 </motion.div>
