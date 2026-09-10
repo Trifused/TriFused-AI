@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCart } from "@/context/cart-context";
 import { useToast } from "@/hooks/use-toast";
-import { shareProduct } from "@/lib/share-product";
+import { getProductShareDescription, shareProduct } from "@/lib/share-product";
 import { SocialPreviewCard } from "@/components/ui/social-preview-card";
 import { 
   Loader2, 
@@ -58,7 +58,7 @@ function useProductSocialMetadata(product: StripeProduct | undefined, baseUrl: s
 
     const url = `${baseUrl}/products/${encodeURIComponent(product.id)}`;
     const title = `${product.name} | TriFused`;
-    const description = product.description || `Explore ${product.name} from TriFused.`;
+    const description = getProductShareDescription(product);
     const image = product.images?.[0] || `${baseUrl}/opengraph.png`;
     const managedElements: HTMLElement[] = [];
     const previousAttributes = new Map<HTMLElement, { name: string; value: string | null }>();
@@ -604,7 +604,7 @@ export default function ProductDetailPage() {
           <SocialPreviewCard
             url={`${baseUrl}/products/${encodeURIComponent(product.id)}`}
             ogTitle={product.name}
-            ogDescription={product.description || "Premium service from TriFused"}
+            ogDescription={getProductShareDescription(product)}
             ogImage={product.images?.[0] || `${baseUrl}/opengraph.png`}
             ogSiteName="TriFused"
             favicon={`${baseUrl}/favicon.png`}

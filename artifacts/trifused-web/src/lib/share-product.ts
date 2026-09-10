@@ -4,13 +4,33 @@ interface ShareableProduct {
   id: string;
   name: string;
   description?: string;
+  prices?: Array<{
+    unit_amount: number;
+    currency: string;
+    recurring?: { interval: string } | null;
+  }>;
+}
+
+export function getProductShareDescription(product: ShareableProduct): string {
+  const description = product.description || `View ${product.name} from TriFused`;
+  const price = product.prices?.[0];
+
+  if (!price) return description;
+
+  const formattedPrice = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: price.currency.toUpperCase(),
+  }).format(price.unit_amount / 100);
+  const cadence = price.recurring ? `/${price.recurring.interval}` : "";
+
+  return `${description} · ${formattedPrice}${cadence}`;
 }
 
 export async function shareProduct(product: ShareableProduct): Promise<ShareProductResult> {
   const url = new URL(`/products/${encodeURIComponent(product.id)}`, window.location.origin).toString();
   const shareData = {
     title: product.name,
-    text: product.description || `View ${product.name} from TriFused`,
+    text: getProductShareDescription(product),
     url,
   };
 

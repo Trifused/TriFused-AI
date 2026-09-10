@@ -68,6 +68,7 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SocialPreviewCard } from "@/components/ui/social-preview-card";
+import { getProductShareDescription } from "@/lib/share-product";
 import {
   Select,
   SelectContent,
@@ -5377,7 +5378,7 @@ function CommerceTab() {
                        <SocialPreviewCard
                          url={new URL(`/products/${encodeURIComponent(product.id)}`, window.location.origin).toString()}
                          ogTitle={product.name}
-                         ogDescription={product.description || "Premium service from TriFused"}
+                         ogDescription={getProductShareDescription(product)}
                          ogImage={product.images?.[0] || `${window.location.origin}/opengraph.png`}
                          ogSiteName="TriFused"
                          favicon={`${window.location.origin}/favicon.png`}
