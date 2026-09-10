@@ -4977,17 +4977,29 @@ function CommerceTab() {
         credentials: "include",
         body: JSON.stringify(data),
       });
-      if (!response.ok) throw new Error("Failed to create product");
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.detail || body?.error || "Failed to create product");
+      }
       return response.json();
     },
-    onSuccess: () => {
-      toast({ title: "Product created", description: "Product has been added to Stripe" });
+    onSuccess: (result) => {
+      toast({
+        title: "Product created",
+        description: result.syncPending
+          ? "Product was added to Stripe. Catalog sync is pending and an alert was sent."
+          : "Product has been added to Stripe",
+      });
       queryClient.invalidateQueries({ queryKey: ["admin-stripe-products"] });
       setShowCreateForm(false);
       setNewProduct({ name: '', description: '', price: '', type: 'one_time', interval: 'month', features: '' });
     },
-    onError: () => {
-      toast({ title: "Failed to create product", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to create product",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 

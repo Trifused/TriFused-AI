@@ -6,6 +6,9 @@ import { startLeadReportScheduler } from "./leadReportScheduler";
 import { startWebsiteReportScheduler } from "./websiteReportScheduler";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
+import { installProcessErrorAlerts, sendOperationalAlert } from "./operationalAlertService";
+
+installProcessErrorAlerts();
 
 const rawPort = process.env["PORT"];
 
@@ -41,9 +44,19 @@ async function initializeStripe() {
     }
     void stripeSync.syncBackfill().catch((error: unknown) => {
       logger.error({ error }, "Stripe backfill failed");
+      void sendOperationalAlert({
+        area: "stripe",
+        operation: "startup backfill",
+        error,
+      });
     });
   } catch (error) {
     logger.error({ error }, "Stripe initialization failed");
+    void sendOperationalAlert({
+      area: "setup",
+      operation: "Stripe initialization",
+      error,
+    });
   }
 }
 

@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./webhookHandlers";
+import { sendOperationalAlert } from "./operationalAlertService";
 
 const app: Express = express();
 app.disable("x-powered-by");
@@ -46,6 +47,11 @@ app.post(
       return res.status(200).json({ received: true });
     } catch (error) {
       req.log.error({ error }, "Stripe webhook failed");
+      void sendOperationalAlert({
+        area: "stripe",
+        operation: "webhook processing",
+        error,
+      });
       return res.status(400).json({ error: "Webhook processing error" });
     }
   },

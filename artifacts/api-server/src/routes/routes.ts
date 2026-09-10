@@ -43,6 +43,7 @@ import { validateAIReadiness, type AIReadinessResult } from "../aiReadinessServi
 import { validateSEOCard, type SEOCardResult } from "../seoCardService";
 import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSignupNotification } from "../emailService";
 import { runReconnaissance, type ReconResult } from "../reconService";
+import { sendOperationalAlert } from "../operationalAlertService";
 import { fetchAINews, formatNewsForAI } from "../aiNewsService";
 
 function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, "passwordHash"> {
@@ -8287,7 +8288,7 @@ Your primary goal is to help users AND capture their contact information natural
       });
 
       // Sync data
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -8343,12 +8344,17 @@ Your primary goal is to help users AND capture their contact information natural
   // Trigger Stripe data sync (admin only)
   app.post("/api/admin/stripe/sync", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       res.json({ success: true, message: "Stripe data synced successfully" });
     } catch (error) {
       console.error("Stripe sync error:", error);
+      void sendOperationalAlert({
+        area: "stripe",
+        operation: "manual catalog sync",
+        error,
+      });
       res.status(500).json({ error: "Failed to sync Stripe data" });
     }
   });
@@ -8465,11 +8471,30 @@ Your primary goal is to help users AND capture their contact information natural
 
   // Create product with price (admin only)
   app.post("/api/admin/stripe/products", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
+    let createdProductId: string | null = null;
     try {
       const { name, description, price, type, interval, features, product_type, tier, calls_included, discount_percent, parent_product } = req.body;
-      
-      if (!name || !price || !type) {
+
+      const normalizedName = typeof name === "string" ? name.trim() : "";
+      const numericPrice = typeof price === "number" ? price : Number(price);
+
+      if (!normalizedName || price === "" || price == null || !type) {
         return res.status(400).json({ error: "Name, price, and type are required" });
+      }
+      if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+        return res.status(400).json({ error: "Price must be greater than zero" });
+      }
+      if (!["one_time", "subscription"].includes(type)) {
+        return res.status(400).json({ error: "Type must be one_time or subscription" });
+      }
+      if (type === "subscription" && !["month", "year"].includes(interval || "month")) {
+        return res.status(400).json({ error: "Subscription interval must be month or year" });
+      }
+      if (normalizedName.length > 250) {
+        return res.status(400).json({ error: "Product name must be 250 characters or fewer" });
+      }
+      if (typeof features === "string" && features.length > 500) {
+        return res.status(400).json({ error: "Features must be 500 characters or fewer" });
       }
 
       const metadata: Record<string, string> = {};
@@ -8480,21 +8505,59 @@ Your primary goal is to help users AND capture their contact information natural
       if (discount_percent) metadata.discount_percent = String(discount_percent);
       if (parent_product) metadata.parent_product = parent_product;
 
-      const product = await stripeService.createProduct(name, description || '', metadata);
-      
-      const priceAmount = Math.round(parseFloat(price) * 100);
-      const recurring = type === 'subscription' ? { interval: interval || 'month' as const } : undefined;
-      
-      await stripeService.createPrice(product.id, priceAmount, 'usd', recurring);
+      const product = await stripeService.createProduct(normalizedName, typeof description === "string" ? description.trim() : "", metadata);
+      createdProductId = product.id;
 
-      const { getStripeSync } = await import("./stripeClient");
-      const stripeSync = await getStripeSync();
-      await stripeSync.syncBackfill();
+      const priceAmount = Math.round(numericPrice * 100);
+      const recurring = type === "subscription"
+        ? { interval: (interval || "month") as "month" | "year" }
+        : undefined;
 
-      res.json({ success: true, product });
+      await stripeService.createPrice(product.id, priceAmount, "usd", recurring);
+
+      let syncPending = false;
+      try {
+        const { getStripeSync } = await import("../stripeClient");
+        const stripeSync = await getStripeSync();
+        await stripeSync.syncBackfill();
+      } catch (syncError) {
+        syncPending = true;
+        console.error("Product created but Stripe sync failed:", syncError);
+        void sendOperationalAlert({
+          area: "stripe",
+          operation: "sync after product creation",
+          error: syncError,
+          context: { productId: product.id, productName: normalizedName },
+        });
+      }
+
+      res.status(201).json({ success: true, product, syncPending });
     } catch (error) {
       console.error("Create product error:", error);
-      res.status(500).json({ error: "Failed to create product" });
+      if (createdProductId) {
+        try {
+          await stripeService.archiveProduct(createdProductId);
+        } catch (cleanupError) {
+          console.error("Failed to archive partial Stripe product:", cleanupError);
+          void sendOperationalAlert({
+            area: "stripe",
+            operation: "partial product cleanup",
+            error: cleanupError,
+            context: { productId: createdProductId },
+          });
+        }
+      }
+      void sendOperationalAlert({
+        area: "stripe",
+        operation: "product creation",
+        error,
+        context: { partialProductId: createdProductId },
+      });
+      const message = error instanceof Error ? error.message : "Unknown Stripe error";
+      res.status(502).json({
+        error: "Failed to create product in Stripe",
+        detail: process.env.NODE_ENV === "development" ? message : undefined,
+      });
     }
   });
 
@@ -8512,7 +8575,7 @@ Your primary goal is to help users AND capture their contact information natural
 
       await stripeService.updateProduct(productId, updates);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -8529,7 +8592,7 @@ Your primary goal is to help users AND capture their contact information natural
       const { productId } = req.params;
       await stripeService.archiveProduct(productId);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -8644,7 +8707,7 @@ Your primary goal is to help users AND capture their contact information natural
       
       const customer = await stripeService.createCustomer(email, name, metadata);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -8805,7 +8868,7 @@ Your primary goal is to help users AND capture their contact information natural
       });
       
       // Trigger a sync to update the cache
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -8836,7 +8899,7 @@ Your primary goal is to help users AND capture their contact information natural
       
       await stripeService.updateCustomer(req.params.customerId, updates);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -8852,7 +8915,7 @@ Your primary goal is to help users AND capture their contact information natural
     try {
       await stripeService.deleteCustomer(req.params.customerId);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -8873,7 +8936,7 @@ Your primary goal is to help users AND capture their contact information natural
       
       const results = await stripeService.importCustomers(customers);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -8901,7 +8964,7 @@ Your primary goal is to help users AND capture their contact information natural
       const { immediate } = req.body;
       const result = await stripeService.cancelSubscription(req.params.subId, !immediate);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -8921,7 +8984,7 @@ Your primary goal is to help users AND capture their contact information natural
       }
       const refund = await stripeService.createRefund(chargeId, amount, reason);
       
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9228,7 +9291,7 @@ Your primary goal is to help users AND capture their contact information natural
         created.push(product.name);
       }
 
-      const { getStripeSync } = await import("./stripeClient");
+      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -9901,7 +9964,7 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
       }
 
       // Import fingerprint service
-      const { fingerprintPdf, generateDownloadId } = await import("./pdfFingerprintService");
+      const { fingerprintPdf, generateDownloadId } = await import("../pdfFingerprintService");
       
       // Generate unique download ID
       const downloadId = generateDownloadId();
