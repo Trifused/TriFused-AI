@@ -42,7 +42,10 @@ export function ObjectUploader({
     })
       .use(AwsS3, {
         shouldUseMultipart: false,
-        getUploadParameters: onGetUploadParameters,
+        signRequest: async () => {
+          const parameters = await onGetUploadParameters();
+          return { url: parameters.url };
+        },
       })
       .on("complete", (result) => {
         onComplete?.(result);

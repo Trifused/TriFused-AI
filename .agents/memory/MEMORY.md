@@ -1,0 +1,1 @@
+- [Uppy presigned uploads](uppy-presigned-uploads.md) — Uppy 6 uses signRequest for existing presigned PUT URLs; the older callback crashes during uploader initialization.

@@ -6,6 +6,18 @@ export interface Vibe2AStats {
   avgFixes: number;
 }
 
+export interface ProductPageMeta {
+  id: string;
+  name: string;
+  description?: string | null;
+  image?: string | null;
+  price?: {
+    unitAmount: number;
+    currency: string;
+    interval?: string | null;
+  } | null;
+}
+
 export const routeMetaTags: Record<string, { title: string; description: string; image?: string }> = {
   '/grader': {
     title: 'Free Website Grader | TriFused',
@@ -494,6 +506,83 @@ export function applyRouteMeta(html: string, url: string, baseUrl?: string, vibe
 
     $('#root').before(buildGraderStaticHtml());
   }
+
+  return doctype + '\n' + $.html();
+}
+
+export function applyProductMeta(
+  html: string,
+  product: ProductPageMeta,
+  baseUrl: string,
+): string {
+  const doctypeMatch = html.match(/^<!DOCTYPE[^>]*>/i);
+  const doctype = doctypeMatch ? doctypeMatch[0] : '<!DOCTYPE html>';
+  const $ = cheerio.load(html);
+  const canonicalUrl = `${baseUrl}/products/${encodeURIComponent(product.id)}`;
+  const imageUrl = product.image || `${baseUrl}/opengraph.png`;
+  const title = `${product.name} | TriFused`;
+
+  const priceText = product.price
+    ? new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: product.price.currency.toUpperCase(),
+      }).format(product.price.unitAmount / 100)
+    : null;
+  const billingText = priceText
+    ? `${priceText}${product.price?.interval ? `/${product.price.interval}` : ''}`
+    : null;
+  const description = [
+    product.description?.trim() || 'Premium service from TriFused',
+    billingText,
+  ].filter(Boolean).join(' · ');
+
+  $('title').text(title);
+  $('meta[name="description"]').attr('content', description);
+  $('meta[property="og:title"]').attr('content', product.name);
+  $('meta[property="og:description"]').attr('content', description);
+  $('meta[property="og:type"]').attr('content', 'product');
+  $('meta[property="og:url"]').attr('content', canonicalUrl);
+  $('meta[property="og:image"]').attr('content', imageUrl);
+  $('meta[name="twitter:card"]').attr('content', 'summary_large_image');
+  $('meta[name="twitter:title"]').attr('content', product.name);
+  $('meta[name="twitter:description"]').attr('content', description);
+  $('meta[name="twitter:image"]').attr('content', imageUrl);
+
+  if ($('link[rel="canonical"]').length) {
+    $('link[rel="canonical"]').attr('href', canonicalUrl);
+  } else {
+    $('head').append(`<link rel="canonical" href="${canonicalUrl}">`);
+  }
+
+  if (product.price) {
+    $('head').append(
+      `<meta property="product:price:amount" content="${(product.price.unitAmount / 100).toFixed(2)}">`,
+      `<meta property="product:price:currency" content="${product.price.currency.toUpperCase()}">`,
+    );
+  }
+
+  $('#product-page-json-ld').remove();
+  $('head').append(
+    `<script id="product-page-json-ld" type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description: product.description || undefined,
+      image: [imageUrl],
+      sku: product.id,
+      url: canonicalUrl,
+      brand: { '@type': 'Brand', name: 'TriFused' },
+      offers: product.price
+        ? {
+            '@type': 'Offer',
+            url: canonicalUrl,
+            priceCurrency: product.price.currency.toUpperCase(),
+            price: (product.price.unitAmount / 100).toFixed(2),
+            availability: 'https://schema.org/InStock',
+          }
+        : undefined,
+    }).replace(/</g, '\\u003c')}</script>`,
+  );
 
   return doctype + '\n' + $.html();
 }

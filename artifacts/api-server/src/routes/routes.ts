@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import path from "path";
+import fs from "node:fs/promises";
 import { storage } from "../storage";
 import { insertContactSubmissionSchema, insertDiagnosticScanSchema, insertEmailSubscriberSchema, insertServiceLeadSchema, userRoles, UserRole, InsertBlogPost, insertFileTransferSchema, insertChatLeadSchema, userWebsites, userWebsiteScans } from "@workspace/db";
 import { setupAuth, isAuthenticated } from "../replitAuth";
@@ -45,10 +46,32 @@ import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSi
 import { runReconnaissance, type ReconResult } from "../reconService";
 import { sendOperationalAlert } from "../operationalAlertService";
 import { fetchAINews, formatNewsForAI } from "../aiNewsService";
+import { applyProductMeta } from "../meta";
 
 function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, "passwordHash"> {
   const { passwordHash: _omitted, ...safe } = user;
   return safe;
+}
+
+async function getWebIndexPath(): Promise<string> {
+  const webIndex = process.env.NODE_ENV === "production"
+    ? "dist/public/index.html"
+    : "index.html";
+  const candidates = [
+    path.resolve(process.cwd(), `../trifused-web/${webIndex}`),
+    path.resolve(process.cwd(), `artifacts/trifused-web/${webIndex}`),
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      await fs.access(candidate);
+      return candidate;
+    } catch {
+      // Try the next supported workspace working directory.
+    }
+  }
+
+  throw new Error("TriFused web build index.html was not found");
 }
 
 // AI Vision helper for FDIC badge detection
@@ -7132,6 +7155,72 @@ Your primary goal is to help users AND capture their contact information natural
     } catch (error) {
       console.error("List products error:", error);
       res.status(500).json({ error: "Failed to list products" });
+    }
+  });
+
+  app.get("/products", async (_req: Request, res: Response) => {
+    try {
+      const indexPath = await getWebIndexPath();
+      return res.sendFile(indexPath);
+    } catch (error) {
+      console.error("Products page error:", error);
+      return res.status(500).send("Failed to render products page");
+    }
+  });
+
+  app.get(["/products/:productId", "/api/product-page/:productId"], async (req: Request, res: Response) => {
+    try {
+      const productId = z.string().regex(/^prod_[A-Za-z0-9]+$/).parse(req.params.productId);
+      const indexPath = await getWebIndexPath();
+      const html = await fs.readFile(indexPath, "utf8");
+      const product = await stripeService.getProduct(productId) as any;
+
+      if (!product || product.active === false) {
+        return res.status(404).type("html").send(html);
+      }
+
+      const prices = await stripeService.getPricesForProduct(productId) as any[];
+      const price = prices.find((candidate) => candidate.active !== false) || prices[0];
+      const metadata = product.metadata && typeof product.metadata === "object"
+        ? product.metadata
+        : {};
+      const forwardedProto = req.headers["x-forwarded-proto"];
+      const forwardedHost = req.headers["x-forwarded-host"];
+      const protocol = Array.isArray(forwardedProto)
+        ? forwardedProto[0]
+        : forwardedProto || req.protocol || "https";
+      const host = Array.isArray(forwardedHost)
+        ? forwardedHost[0]
+        : forwardedHost || req.get("host") || "";
+      const baseUrl = process.env.NODE_ENV === "production"
+        ? "https://trifused.com"
+        : `${protocol}://${host}`;
+      const recurring = price?.recurring && typeof price.recurring === "object"
+        ? price.recurring
+        : null;
+
+      const modifiedHtml = applyProductMeta(html, {
+        id: product.id,
+        name: product.name,
+        description: product.description,
+        image: typeof metadata.image_url === "string" ? metadata.image_url : null,
+        price: price
+          ? {
+              unitAmount: Number(price.unit_amount),
+              currency: price.currency || "usd",
+              interval: recurring?.interval || null,
+            }
+          : null,
+      }, baseUrl);
+
+      res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=3600");
+      return res.type("html").send(modifiedHtml);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(404).send("Product not found");
+      }
+      console.error("Product page metadata error:", error);
+      return res.status(500).send("Failed to render product page");
     }
   });
 
