@@ -701,6 +701,48 @@ export async function sendEmailSignupNotification(email: string) {
   }
 }
 
+export interface NewAccountNotificationData {
+  userId: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  provider: "local" | "replit";
+  status: string;
+  signupDate?: Date;
+}
+
+export async function sendNewAccountNotificationEmail(data: NewAccountNotificationData) {
+  const displayName = [data.firstName, data.lastName].filter(Boolean).join(" ") || "Not provided";
+  const signupDate = data.signupDate || new Date();
+  const recipient = process.env.SIGNUP_NOTIFICATION_EMAIL || "trifused@gmail.com";
+
+  return sendAndLogEmail({
+    to: recipient,
+    subject: `[TriFused] New portal account: ${data.email}`,
+    emailType: "new_account_notification",
+    metadata: {
+      userId: data.userId,
+      email: data.email,
+      provider: data.provider,
+      status: data.status,
+    },
+    html: `
+      <div style="font-family:Arial,sans-serif;background:#0f172a;color:#fff;padding:28px">
+        <h1 style="font-size:22px;color:#22d3ee">New TriFused portal account</h1>
+        <table style="border-collapse:collapse">
+          <tr><td style="padding:6px 12px;color:#94a3b8">Email</td><td style="padding:6px 12px;color:#fff">${escapeHtml(data.email)}</td></tr>
+          <tr><td style="padding:6px 12px;color:#94a3b8">Name</td><td style="padding:6px 12px;color:#fff">${escapeHtml(displayName)}</td></tr>
+          <tr><td style="padding:6px 12px;color:#94a3b8">Signup method</td><td style="padding:6px 12px;color:#fff">${escapeHtml(data.provider)}</td></tr>
+          <tr><td style="padding:6px 12px;color:#94a3b8">Account status</td><td style="padding:6px 12px;color:#fff">${escapeHtml(data.status)}</td></tr>
+          <tr><td style="padding:6px 12px;color:#94a3b8">Signup time</td><td style="padding:6px 12px;color:#fff">${escapeHtml(signupDate.toISOString())}</td></tr>
+        </table>
+        <p style="margin-top:24px;color:#94a3b8">The user may still need to verify their email before signing in.</p>
+        <a href="https://trifused.com/portal/admin" style="display:inline-block;margin-top:8px;background:#06b6d4;color:#082f49;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:600">Open Admin Portal</a>
+      </div>
+    `,
+  });
+}
+
 export interface Vibe2ASignupNotificationData {
   email: string;
   source: 'vibe2a' | 'portal' | 'grader' | 'vibe2a_cta' | 'vibe2a_offer_card';

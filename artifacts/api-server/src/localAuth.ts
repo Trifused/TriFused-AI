@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { db } from '@workspace/db';
 import { users, emailVerificationTokens, passwordResetTokens, magicLinkTokens, websiteGrades, userWebsites, userWebsiteScans } from '@workspace/db';
 import { eq, and, gt, isNull } from 'drizzle-orm';
-import { sendAndLogEmail, sendWelcomeEmail } from './emailService';
+import { sendAndLogEmail, sendNewAccountNotificationEmail, sendWelcomeEmail } from './emailService';
 import { tokenService } from './tokenService';
 import { getWelcomeEmailSettings } from './welcomeEmailSettings';
 
@@ -53,6 +53,19 @@ export async function registerUser(
 
     const userId = result[0].id;
     await sendVerificationEmail(userId, email, gradeShareToken);
+    void sendNewAccountNotificationEmail({
+      userId,
+      email: email.toLowerCase(),
+      firstName,
+      lastName,
+      provider: "local",
+      status: "pending",
+      signupDate: result[0].createdAt || new Date(),
+    }).then((notification) => {
+      if (!notification.success) {
+        console.error("[Auth] New account notification failed:", notification.error);
+      }
+    });
 
     return { success: true, userId };
   } catch (error: any) {
