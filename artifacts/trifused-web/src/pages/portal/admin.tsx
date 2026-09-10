@@ -5213,11 +5213,7 @@ function CommerceTab() {
         </div>
 
         {showCreateForm && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            className="mb-6 p-4 bg-white/5 rounded-lg border border-white/10"
-          >
+          <div className="mb-6 p-4 bg-white/5 rounded-lg border border-white/10">
             <h3 className="text-white font-medium mb-4">Create New Product</h3>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
@@ -5226,7 +5222,7 @@ function CommerceTab() {
                   type="text"
                   className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-white"
                   value={newProduct.name}
-                  onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                  onChange={(e) => setNewProduct((current) => ({ ...current, name: e.target.value }))}
                   placeholder="Advanced AI Report"
                   data-testid="input-product-name"
                 />
@@ -5238,7 +5234,7 @@ function CommerceTab() {
                   step="0.01"
                   className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-white"
                   value={newProduct.price}
-                  onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
+                  onChange={(e) => setNewProduct((current) => ({ ...current, price: e.target.value }))}
                   placeholder="9.99"
                   data-testid="input-product-price"
                 />
@@ -5248,7 +5244,10 @@ function CommerceTab() {
                 <select
                   className="w-full bg-slate-800 border border-white/10 rounded px-3 py-2 text-white"
                   value={newProduct.type}
-                  onChange={(e) => setNewProduct({ ...newProduct, type: e.target.value as 'one_time' | 'subscription' })}
+                  onChange={(e) => setNewProduct((current) => ({
+                    ...current,
+                    type: e.target.value as 'one_time' | 'subscription',
+                  }))}
                   data-testid="select-product-type"
                 >
                   <option value="one_time" className="bg-slate-800 text-white">One-time Purchase</option>
@@ -5261,7 +5260,10 @@ function CommerceTab() {
                   <select
                     className="w-full bg-slate-800 border border-white/10 rounded px-3 py-2 text-white"
                     value={newProduct.interval}
-                    onChange={(e) => setNewProduct({ ...newProduct, interval: e.target.value as 'month' | 'year' })}
+                    onChange={(e) => setNewProduct((current) => ({
+                      ...current,
+                      interval: e.target.value as 'month' | 'year',
+                    }))}
                     data-testid="select-product-interval"
                   >
                     <option value="month" className="bg-slate-800 text-white">Monthly</option>
@@ -5274,7 +5276,7 @@ function CommerceTab() {
                 <textarea
                   className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-white"
                   value={newProduct.description}
-                  onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                  onChange={(e) => setNewProduct((current) => ({ ...current, description: e.target.value }))}
                   placeholder="AI-powered visual compliance analysis report"
                   rows={2}
                   data-testid="input-product-description"
@@ -5286,7 +5288,7 @@ function CommerceTab() {
                   type="text"
                   className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-white"
                   value={newProduct.features}
-                  onChange={(e) => setNewProduct({ ...newProduct, features: e.target.value })}
+                  onChange={(e) => setNewProduct((current) => ({ ...current, features: e.target.value }))}
                   placeholder="AI Analysis, PDF Export, 24/7 Support"
                   data-testid="input-product-features"
                 />
@@ -5309,7 +5311,7 @@ function CommerceTab() {
                 Cancel
               </Button>
             </div>
-          </motion.div>
+          </div>
         )}
 
         {productsLoading ? (
