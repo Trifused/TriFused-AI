@@ -33,6 +33,8 @@ import {
   Smartphone,
   Tablet,
   ExternalLink,
+  Copy,
+  Share2,
   Settings,
   Sparkles,
   Zap,
@@ -65,6 +67,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { SocialPreviewCard } from "@/components/ui/social-preview-card";
 import {
   Select,
   SelectContent,
@@ -4922,6 +4925,7 @@ function CommerceTab() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [previewProductId, setPreviewProductId] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -5085,6 +5089,16 @@ function CommerceTab() {
       style: "currency",
       currency: currency.toUpperCase(),
     }).format(amount / 100);
+  };
+
+  const copyProductLink = async (product: any) => {
+    const url = new URL(`/products/${encodeURIComponent(product.id)}`, window.location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Product link copied", description: "The shareable product link is ready to paste." });
+    } catch {
+      toast({ title: "Could not copy product link", description: url, variant: "destructive" });
+    }
   };
 
   return (
@@ -5254,11 +5268,11 @@ function CommerceTab() {
         ) : (
           <div className="space-y-4">
             {products.map((product: any) => (
-              <div
-                key={product.id}
-                className="p-4 bg-white/5 rounded-lg border border-white/10"
-                data-testid={`product-row-${product.id}`}
-              >
+               <div
+                 key={product.id}
+                 className="p-4 bg-white/5 rounded-lg border border-white/10"
+                 data-testid={`product-row-${product.id}`}
+               >
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
@@ -5284,6 +5298,40 @@ function CommerceTab() {
                         </div>
                       ))}
                     </div>
+                   <div className="mt-4 max-w-3xl">
+                     <p className="text-xs uppercase tracking-wider text-cyan-400 mb-2">Product share link</p>
+                     <div className="flex flex-col sm:flex-row gap-2">
+                       <Input
+                         readOnly
+                         value={new URL(`/products/${encodeURIComponent(product.id)}`, window.location.origin).toString()}
+                         className="bg-black/20 border-white/10 text-xs text-muted-foreground font-mono"
+                         aria-label={`Share link for ${product.name}`}
+                         data-testid={`input-share-link-${product.id}`}
+                       />
+                       <div className="flex gap-2 shrink-0">
+                         <Button
+                           type="button"
+                           variant="outline"
+                           size="sm"
+                           onClick={() => copyProductLink(product)}
+                           data-testid={`btn-copy-share-link-${product.id}`}
+                         >
+                           <Copy className="w-4 h-4 mr-2" />
+                           Copy
+                         </Button>
+                         <a
+                           href={`/products/${encodeURIComponent(product.id)}`}
+                           target="_blank"
+                           rel="noopener noreferrer"
+                         >
+                           <Button type="button" variant="outline" size="sm" data-testid={`btn-open-product-${product.id}`}>
+                             <ExternalLink className="w-4 h-4 mr-2" />
+                             Open
+                           </Button>
+                         </a>
+                       </div>
+                     </div>
+                   </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground font-mono hidden lg:block">
@@ -5312,6 +5360,31 @@ function CommerceTab() {
                     )}
                   </div>
                 </div>
+                 <div className="mt-4 pt-4 border-t border-white/10">
+                   <Button
+                     type="button"
+                     variant="ghost"
+                     size="sm"
+                     onClick={() => setPreviewProductId(previewProductId === product.id ? null : product.id)}
+                     className="text-cyan-400 hover:text-cyan-300 px-0"
+                     data-testid={`btn-preview-product-${product.id}`}
+                   >
+                     <Share2 className="w-4 h-4 mr-2" />
+                     {previewProductId === product.id ? "Hide social preview" : "Show social preview"}
+                   </Button>
+                   {previewProductId === product.id && (
+                     <div className="mt-4 max-w-lg">
+                       <SocialPreviewCard
+                         url={new URL(`/products/${encodeURIComponent(product.id)}`, window.location.origin).toString()}
+                         ogTitle={product.name}
+                         ogDescription={product.description || "Premium service from TriFused"}
+                         ogImage={product.images?.[0] || `${window.location.origin}/opengraph.png`}
+                         ogSiteName="TriFused"
+                         favicon={`${window.location.origin}/favicon.png`}
+                       />
+                     </div>
+                   )}
+                 </div>
               </div>
             ))}
           </div>
