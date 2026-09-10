@@ -10,6 +10,7 @@ import { storage } from "./storage";
 import { db } from "@workspace/db";
 import { websiteGrades, users, userWebsites, userWebsiteScans } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { sendNewAccountNotificationEmail } from "./emailService";
 
 const getOidcConfig = memoize(
   async () => {
@@ -57,7 +58,7 @@ const SUPERUSER_EMAILS = [
   "trifused@gmail.com",
 ];
 
-async function upsertUser(claims: any) {
+async function upsertUser(claims: any): Promise<boolean> {
   const email = claims["email"];
   const userId = claims["sub"];
   const existingUser = await storage.getUser(userId);
@@ -75,6 +76,7 @@ async function upsertUser(claims: any) {
     profileImageUrl: claims["profile_image_url"],
     role: role,
   });
+  return !existingUser;
 }
 
 export async function setupAuth(app: Express) {
@@ -92,9 +94,24 @@ export async function setupAuth(app: Express) {
     const user: any = {};
     updateUserSession(user, tokens);
     // Store claims on user for later processing
-    user.claims = tokens.claims();
+    const claims = tokens.claims();
+    user.claims = claims;
     // Just upsert user without onboarding context - that happens in callback
-    await upsertUser(tokens.claims());
+    const isNewUser = await upsertUser(claims);
+    if (isNewUser) {
+      void sendNewAccountNotificationEmail({
+        userId: claims["sub"],
+        email: claims["email"],
+        firstName: claims["first_name"],
+        lastName: claims["last_name"],
+        provider: "replit",
+        status: "active",
+      }).then((notification) => {
+        if (!notification.success) {
+          console.error("[Auth] New OAuth account notification failed:", notification.error);
+        }
+      });
+    }
     verified(null, user);
   };
 

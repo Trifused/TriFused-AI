@@ -706,7 +706,7 @@ export interface NewAccountNotificationData {
   email: string;
   firstName?: string | null;
   lastName?: string | null;
-  provider: "local" | "replit";
+  provider: "local" | "replit" | "magic_link";
   status: string;
   signupDate?: Date;
 }

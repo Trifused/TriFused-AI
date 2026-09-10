@@ -456,6 +456,20 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
 
     // Grant free signup tokens to new users created via magic link
     if (isNewUser) {
+      void sendNewAccountNotificationEmail({
+        userId: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        provider: "magic_link",
+        status: "active",
+        signupDate: user.createdAt || new Date(),
+      }).then((notification) => {
+        if (!notification.success) {
+          console.error("[Auth] New magic-link account notification failed:", notification.error);
+        }
+      });
+
       try {
         await tokenService.creditTokens({
           userId: user.id,
