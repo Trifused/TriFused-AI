@@ -59,7 +59,7 @@ function generateProductListJsonLd(products: StripeProduct[], baseUrl: string) {
         name: product.name,
         description: product.description || "Premium service from TriFused",
         url: `${baseUrl}/products/${product.id}`,
-        image: product.images?.length > 0 ? product.images : [`${baseUrl}/og-image.png`],
+        image: product.images?.length > 0 ? product.images : [`${baseUrl}/opengraph.png`],
         brand: {
           "@type": "Brand",
           name: "TriFused",

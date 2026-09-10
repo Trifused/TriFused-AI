@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
 import { motion } from "framer-motion";
@@ -9,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useCart } from "@/context/cart-context";
 import { useToast } from "@/hooks/use-toast";
 import { shareProduct } from "@/lib/share-product";
+import { SocialPreviewCard } from "@/components/ui/social-preview-card";
 import { 
   Loader2, 
   ArrowLeft, 
@@ -50,6 +52,74 @@ function formatPrice(amount: number, currency: string = "usd"): string {
   }).format(amount / 100);
 }
 
+function useProductSocialMetadata(product: StripeProduct | undefined, baseUrl: string) {
+  useEffect(() => {
+    if (!product || !baseUrl) return;
+
+    const url = `${baseUrl}/products/${encodeURIComponent(product.id)}`;
+    const title = `${product.name} | TriFused`;
+    const description = product.description || `Explore ${product.name} from TriFused.`;
+    const image = product.images?.[0] || `${baseUrl}/opengraph.png`;
+    const managedElements: HTMLElement[] = [];
+    const previousAttributes = new Map<HTMLElement, { name: string; value: string | null }>();
+    const previousTitle = document.title;
+    document.title = title;
+
+    const setMeta = (attribute: "name" | "property", key: string, content: string) => {
+      let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+      if (!element) {
+        element = document.createElement("meta");
+        element.setAttribute(attribute, key);
+        element.dataset.productSocialMeta = "true";
+        document.head.appendChild(element);
+        managedElements.push(element);
+      } else if (!previousAttributes.has(element)) {
+        previousAttributes.set(element, { name: "content", value: element.getAttribute("content") });
+      }
+      element.setAttribute("content", content);
+    };
+
+    const setLink = (rel: string, href: string) => {
+      let element = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+      if (!element) {
+        element = document.createElement("link");
+        element.setAttribute("rel", rel);
+        element.dataset.productSocialMeta = "true";
+        document.head.appendChild(element);
+        managedElements.push(element);
+      } else if (!previousAttributes.has(element)) {
+        previousAttributes.set(element, { name: "href", value: element.getAttribute("href") });
+      }
+      element.setAttribute("href", href);
+    };
+
+    setMeta("description", "description", description);
+    setMeta("property", "og:type", "product");
+    setMeta("property", "og:title", title);
+    setMeta("property", "og:description", description);
+    setMeta("property", "og:url", url);
+    setMeta("property", "og:image", image);
+    setMeta("property", "og:site_name", "TriFused");
+    setMeta("name", "twitter:card", "summary_large_image");
+    setMeta("name", "twitter:title", title);
+    setMeta("name", "twitter:description", description);
+    setMeta("name", "twitter:image", image);
+    setLink("canonical", url);
+
+    return () => {
+      document.title = previousTitle;
+      managedElements.forEach((element) => element.remove());
+      previousAttributes.forEach(({ name, value }, element) => {
+        if (value === null) {
+          element.removeAttribute(name);
+        } else {
+          element.setAttribute(name, value);
+        }
+      });
+    };
+  }, [baseUrl, product]);
+}
+
 function generateProductJsonLd(product: StripeProduct, baseUrl: string) {
   const price = product.prices[0];
   const isPhysical = product.metadata?.type === "physical";
@@ -62,7 +132,7 @@ function generateProductJsonLd(product: StripeProduct, baseUrl: string) {
     name: product.name,
     description: product.description || "Premium service from TriFused",
     url: `${baseUrl}/products/${product.id}`,
-    image: product.images?.length > 0 ? product.images : [`${baseUrl}/og-image.png`],
+    image: product.images?.length > 0 ? product.images : [`${baseUrl}/opengraph.png`],
     brand: {
       "@type": "Brand",
       name: "TriFused",
@@ -208,6 +278,7 @@ export default function ProductDetailPage() {
 
   const product = products?.find(p => p.id === params.id);
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+  useProductSocialMetadata(product, baseUrl);
 
   const handleAddToCart = () => {
     if (!product || !product.prices[0]) return;
@@ -521,6 +592,24 @@ export default function ProductDetailPage() {
             )}
           </motion.div>
         </div>
+
+        <section className="mt-14 pt-10 border-t border-white/10" aria-labelledby="share-preview-title">
+          <div className="text-center mb-6">
+            <p className="text-sm uppercase tracking-[0.2em] text-cyan-400 mb-2">Share this product</p>
+            <h2 id="share-preview-title" className="text-2xl font-bold text-white">Social preview</h2>
+            <p className="text-muted-foreground mt-2">
+              This is how the product link appears when shared on social platforms.
+            </p>
+          </div>
+          <SocialPreviewCard
+            url={`${baseUrl}/products/${encodeURIComponent(product.id)}`}
+            ogTitle={product.name}
+            ogDescription={product.description || "Premium service from TriFused"}
+            ogImage={product.images?.[0] || `${baseUrl}/opengraph.png`}
+            ogSiteName="TriFused"
+            favicon={`${baseUrl}/favicon.png`}
+          />
+        </section>
       </main>
 
       <Footer />
