@@ -1354,7 +1354,7 @@ export default function Admin() {
               </TabsTrigger>
               <TabsTrigger value="commerce" className="data-[state=active]:bg-primary text-xs md:text-sm" data-testid="tab-commerce">
                 <CreditCard className="w-4 h-4 md:mr-2" />
-                <span className="hidden md:inline">Stripe</span>
+                <span className="hidden md:inline">Products</span>
               </TabsTrigger>
               <TabsTrigger value="backlinks" className="data-[state=active]:bg-primary text-xs md:text-sm" data-testid="tab-backlinks">
                 <Link2 className="w-4 h-4 md:mr-2" />
