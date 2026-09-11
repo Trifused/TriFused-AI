@@ -63,6 +63,7 @@ import {
 import { FEATURE_FLAGS, type FeatureFlag, type FeatureStatus, type FeatureCategory } from "@/shared/feature-flags";
 import { FeatureBadge } from "@/components/ui/feature-badge";
 import { TermsModal } from "@/components/terms-modal";
+import { CouponManagement } from "@/components/admin/CouponManagement";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -5625,6 +5626,10 @@ function CommerceTab() {
           </motion.div>
         </div>
       )}
+
+      <div className="mt-8">
+        <CouponManagement />
+      </div>
     </motion.div>
   );
 }

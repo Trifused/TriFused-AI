@@ -7159,6 +7159,188 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  app.get("/api/admin/stripe/discounts", isAuthenticated, isSuperuser, async (_req: Request, res: Response) => {
+    try {
+      const stripe = await getUncachableStripeClient();
+      const [coupons, promotionCodes] = await Promise.all([
+        stripe.coupons.list({ limit: 100 }).autoPagingToArray({ limit: 10_000 }),
+        stripe.promotionCodes.list({ limit: 100 }).autoPagingToArray({ limit: 10_000 }),
+      ]);
+
+      const codesByCoupon = new Map<string, typeof promotionCodes>();
+      for (const promotionCode of promotionCodes) {
+        const linkedCoupon = promotionCode.promotion?.type === "coupon"
+          ? promotionCode.promotion.coupon
+          : null;
+        const couponId = typeof linkedCoupon === "string" ? linkedCoupon : linkedCoupon?.id;
+        if (!couponId) continue;
+        const existing = codesByCoupon.get(couponId) || [];
+        existing.push(promotionCode);
+        codesByCoupon.set(couponId, existing);
+      }
+
+      res.json({
+        data: coupons.map((coupon) => ({
+          id: coupon.id,
+          name: coupon.name,
+          valid: coupon.valid,
+          percentOff: coupon.percent_off,
+          amountOff: coupon.amount_off,
+          currency: coupon.currency,
+          duration: coupon.duration,
+          durationInMonths: coupon.duration_in_months,
+          maxRedemptions: coupon.max_redemptions,
+          timesRedeemed: coupon.times_redeemed,
+          redeemBy: coupon.redeem_by,
+          created: coupon.created,
+          promotionCodes: (codesByCoupon.get(coupon.id) || []).map((promotionCode) => ({
+            id: promotionCode.id,
+            code: promotionCode.code,
+            active: promotionCode.active,
+            timesRedeemed: promotionCode.times_redeemed,
+            maxRedemptions: promotionCode.max_redemptions,
+            expiresAt: promotionCode.expires_at,
+            restrictions: promotionCode.restrictions,
+            created: promotionCode.created,
+          })),
+        })),
+      });
+    } catch (error: any) {
+      console.error("List Stripe discounts error:", error);
+      res.status(500).json({ error: error.message || "Failed to list discounts" });
+    }
+  });
+
+  app.post("/api/admin/stripe/discounts", isAuthenticated, isSuperuser, async (req: any, res: Response) => {
+    try {
+      const input = z.object({
+        name: z.string().trim().min(1).max(80),
+        code: z.string().trim().min(2).max(50).regex(/^[A-Za-z0-9_-]+$/),
+        discountType: z.enum(["percent", "amount"]),
+        percentOff: z.coerce.number().positive().max(100).optional(),
+        amountOff: z.coerce.number().int().positive().optional(),
+        currency: z.literal("usd").default("usd"),
+        duration: z.enum(["once", "forever", "repeating"]),
+        durationInMonths: z.coerce.number().int().min(1).max(36).optional(),
+        maxRedemptions: z.coerce.number().int().positive().optional(),
+        expiresAt: z.coerce.number().int().positive().optional(),
+        firstTimeTransaction: z.boolean().default(false),
+        minimumAmount: z.coerce.number().int().positive().optional(),
+        operationId: z.string().uuid(),
+      }).superRefine((value, context) => {
+        if (value.discountType === "percent" && value.percentOff === undefined) {
+          context.addIssue({ code: "custom", path: ["percentOff"], message: "Percent off is required" });
+        }
+        if (value.discountType === "amount" && value.amountOff === undefined) {
+          context.addIssue({ code: "custom", path: ["amountOff"], message: "Amount off is required" });
+        }
+        if (value.duration === "repeating" && value.durationInMonths === undefined) {
+          context.addIssue({ code: "custom", path: ["durationInMonths"], message: "Duration months is required" });
+        }
+      }).parse(req.body);
+
+      const stripe = await getUncachableStripeClient();
+      const isAmbiguousStripeFailure = (stripeError: any) =>
+        stripeError?.type === "StripeConnectionError" ||
+        stripeError?.type === "StripeAPIError" ||
+        !stripeError?.statusCode ||
+        stripeError.statusCode >= 500;
+
+      let coupon;
+      try {
+        coupon = await stripe.coupons.create({
+          name: input.name,
+          ...(input.discountType === "percent"
+            ? { percent_off: input.percentOff }
+            : { amount_off: input.amountOff, currency: input.currency.toLowerCase() }),
+          duration: input.duration,
+          ...(input.duration === "repeating" ? { duration_in_months: input.durationInMonths } : {}),
+          ...(input.maxRedemptions ? { max_redemptions: input.maxRedemptions } : {}),
+          ...(input.expiresAt ? { redeem_by: input.expiresAt } : {}),
+          metadata: {
+            created_by: req.user.claims.sub,
+            source: "trifused_admin",
+          },
+        }, { idempotencyKey: `${input.operationId}:coupon` });
+      } catch (couponError: any) {
+        if (isAmbiguousStripeFailure(couponError)) {
+          return res.status(503).json({
+            error: "Stripe did not confirm whether the coupon was created. Retry the same request.",
+            retryable: true,
+          });
+        }
+        return res.status(400).json({
+          error: couponError.message || "Failed to create coupon",
+          operationRetired: true,
+        });
+      }
+
+      try {
+        const promotionCode = await stripe.promotionCodes.create({
+          promotion: {
+            type: "coupon",
+            coupon: coupon.id,
+          },
+          code: input.code.toUpperCase(),
+          ...(input.maxRedemptions ? { max_redemptions: input.maxRedemptions } : {}),
+          ...(input.expiresAt ? { expires_at: input.expiresAt } : {}),
+          restrictions: {
+            first_time_transaction: input.firstTimeTransaction,
+            ...(input.minimumAmount
+              ? { minimum_amount: input.minimumAmount, minimum_amount_currency: input.currency.toLowerCase() }
+              : {}),
+          },
+          metadata: {
+            created_by: req.user.claims.sub,
+            source: "trifused_admin",
+          },
+        }, { idempotencyKey: `${input.operationId}:promotion-code` });
+        res.status(201).json({ couponId: coupon.id, promotionCodeId: promotionCode.id });
+      } catch (promotionCodeError: any) {
+        if (isAmbiguousStripeFailure(promotionCodeError)) {
+          return res.status(503).json({
+            error: "Stripe did not confirm whether the promotion code was created. Retry the same request.",
+            retryable: true,
+            couponId: coupon.id,
+          });
+        }
+
+        try {
+          await stripe.coupons.del(coupon.id, {}, { idempotencyKey: `${input.operationId}:rollback` });
+        } catch (rollbackError) {
+          console.error("Stripe discount rollback failed:", rollbackError);
+          return res.status(500).json({
+            error: "Promotion code creation failed and its coupon could not be removed",
+            couponId: coupon.id,
+            cleanupRequired: true,
+          });
+        }
+        return res.status(400).json({
+          error: promotionCodeError.message || "Failed to create promotion code",
+          operationRetired: true,
+        });
+      }
+    } catch (error: any) {
+      console.error("Create Stripe discount error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid discount settings", details: error.issues });
+      }
+      res.status(400).json({ error: error.message || "Failed to create discount" });
+    }
+  });
+
+  app.post("/api/admin/stripe/promotion-codes/:promotionCodeId/deactivate", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
+    try {
+      const promotionCodeId = z.string().regex(/^promo_[A-Za-z0-9]+$/).parse(req.params.promotionCodeId);
+      const stripe = await getUncachableStripeClient();
+      const promotionCode = await stripe.promotionCodes.update(promotionCodeId, { active: false });
+      res.json({ id: promotionCode.id, active: promotionCode.active });
+    } catch (error: any) {
+      console.error("Deactivate Stripe promotion code error:", error);
+      res.status(400).json({ error: error.message || "Failed to deactivate promotion code" });
+    }
+  });
+
   app.get("/products", async (_req: Request, res: Response) => {
     try {
       const indexPath = await getWebIndexPath();
