@@ -15,13 +15,22 @@ localPort = 25597
 run = "pnpm --filter @workspace/trifused-web run dev"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/trifused-web", "run", "build" ]
-serve = "static"
-publicDir = "artifacts/trifused-web/dist/public"
 
-[[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
+[services.production.build]
+args = [ "pnpm", "--filter", "@workspace/trifused-web", "run", "build" ]
+
+[services.production.build.env]
+NODE_ENV = "production"
+
+[services.production.run]
+args = [ "node", "artifacts/trifused-web/server.mjs" ]
+
+[services.production.run.env]
+PORT = "25597"
+NODE_ENV = "production"
+
+[services.production.health.startup]
+path = "/"
 
 [services.env]
 PORT = "25597"

@@ -1,3 +1,4 @@
 - [Uppy presigned uploads](uppy-presigned-uploads.md) — Uppy 6 uses signRequest for existing presigned PUT URLs; the older callback crashes during uploader initialization.
 - [API bundle imports](api-bundle-imports.md) — Core route dependencies must use static imports; relative runtime imports can survive bundling and fail from dist.
 - [Stripe API contracts](stripe-api-contracts.md) — API-server typecheck uses noCheck; verify Stripe request shapes and method signatures against the active SDK/API version.
+- [Host-specific social metadata](host-specific-social-metadata.md) — shared static builds need runtime HTML serving to return different crawler metadata per custom domain.

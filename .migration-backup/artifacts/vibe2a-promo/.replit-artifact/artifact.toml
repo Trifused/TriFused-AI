@@ -1,5 +1,5 @@
 kind = "video"
-previewPath = "/"
+previewPath = "/vibe2a-promo"
 title = "Vibe2A — One Year Promo"
 description = "A 15-second direct-response motion graphic promoting one year of Vibe2A site scans and scheduled reporting, ending with a clear free-scan CTA."
 version = "1.0.0"
@@ -8,7 +8,7 @@ router = "path"
 
 [[services]]
 name = "web"
-paths = [ "/" ]
+paths = [ "/vibe2a-promo" ]
 localPort = 24837
 
 [services.development]
@@ -25,4 +25,4 @@ to = "/index.html"
 
 [services.env]
 PORT = "24837"
-BASE_PATH = "/"
+BASE_PATH = "/vibe2a-promo/"
