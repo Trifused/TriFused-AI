@@ -11,6 +11,7 @@ import { db } from "@workspace/db";
 import { websiteGrades, users, userWebsites, userWebsiteScans } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { sendNewAccountNotificationEmail } from "./emailService";
+import { canUseProtectedLocalSession } from "./accountStatusPolicy";
 
 const getOidcConfig = memoize(
   async () => {
@@ -393,6 +394,29 @@ export async function setupAuth(app: Express) {
 }
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
+  const localUser = (req.session as any)?.localUser;
+  if (localUser?.id) {
+    const dbUser = await storage.getUser(localUser.id);
+    if (!dbUser || !canUseProtectedLocalSession(dbUser.status)) {
+      (req.session as any).localUser = null;
+      return res.status(401).json({
+        message: dbUser?.status === "suspended" || dbUser?.status === "banned"
+          ? "Account suspended"
+          : "Unauthorized",
+      });
+    }
+    (req as any).user = {
+      claims: {
+        sub: dbUser.id,
+        email: dbUser.email,
+        first_name: dbUser.firstName,
+        last_name: dbUser.lastName,
+      },
+      authProvider: dbUser.authProvider,
+    };
+    return next();
+  }
+
   const user = req.user as any;
 
   if (!req.isAuthenticated() || !user.expires_at) {

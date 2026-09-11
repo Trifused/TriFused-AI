@@ -6,6 +6,10 @@ import { eq, and, gt, isNull } from 'drizzle-orm';
 import { sendAndLogEmail, sendNewAccountNotificationEmail, sendWelcomeEmail } from './emailService';
 import { tokenService } from './tokenService';
 import { getWelcomeEmailSettings } from './welcomeEmailSettings';
+import {
+  canUseProtectedLocalSession,
+  canVerifyMagicLinkForExistingAccount,
+} from './accountStatusPolicy';
 
 const SALT_ROUNDS = 12;
 const FREE_SIGNUP_TOKENS = 100;
@@ -83,8 +87,13 @@ export async function loginUser(email: string, password: string): Promise<{ succ
 
     const user = userResults[0];
     
-    if (user.status === 'suspended' || user.status === 'banned') {
-      return { success: false, error: 'Your account has been suspended' };
+    if (!canUseProtectedLocalSession(user.status)) {
+      return {
+        success: false,
+        error: user.status === 'suspended' || user.status === 'banned'
+          ? 'Your account has been suspended'
+          : 'Invalid email or password',
+      };
     }
 
     if (!user.passwordHash) {
@@ -442,14 +451,23 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
       userResults = result;
       isNewUser = true;
     } else {
+      const existingUser = userResults[0];
+      if (!canVerifyMagicLinkForExistingAccount(existingUser.status)) {
+        return { success: false, error: 'This account is unavailable' };
+      }
       await db.update(users)
         .set({ 
           lastLoginAt: new Date(), 
           emailVerified: 1,
-          emailVerifiedAt: userResults[0].emailVerifiedAt || new Date(),
+          emailVerifiedAt: existingUser.emailVerifiedAt || new Date(),
+          status: existingUser.status === 'pending' ? 'active' : existingUser.status,
           updatedAt: new Date() 
         })
-        .where(eq(users.id, userResults[0].id));
+        .where(eq(users.id, existingUser.id));
+      userResults[0] = {
+        ...existingUser,
+        status: existingUser.status === 'pending' ? 'active' : existingUser.status,
+      };
     }
 
     const user = userResults[0];

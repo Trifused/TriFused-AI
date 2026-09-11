@@ -47,6 +47,7 @@ import { runReconnaissance, type ReconResult } from "../reconService";
 import { sendOperationalAlert } from "../operationalAlertService";
 import { fetchAINews, formatNewsForAI } from "../aiNewsService";
 import { applyProductMeta } from "../meta";
+import * as localAuth from "../localAuth";
 
 function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, "passwordHash"> {
   const { passwordHash: _omitted, ...safe } = user;
@@ -996,7 +997,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "User not found" });
       }
 
-      const { hashPassword } = await import('./localAuth');
+      const { hashPassword } = localAuth;
       const passwordHash = await hashPassword(password);
       
       await storage.updateUser(id, { passwordHash });
@@ -1030,7 +1031,7 @@ export async function registerRoutes(
       if (password.length < 8) {
         return res.status(400).json({ error: "Password must be at least 8 characters" });
       }
-      const { registerUser } = await import('./localAuth');
+      const { registerUser } = localAuth;
       const result = await registerUser(email, password, firstName, lastName, gradeShareToken);
       if (!result.success) {
         return res.status(400).json({ error: result.error });
@@ -1048,7 +1049,7 @@ export async function registerRoutes(
       if (!email || !password) {
         return res.status(400).json({ error: "Email and password are required" });
       }
-      const { loginUser } = await import('./localAuth');
+      const { loginUser } = localAuth;
       const result = await loginUser(email, password);
       if (!result.success) {
         return res.status(401).json({ error: result.error });
@@ -1106,7 +1107,7 @@ export async function registerRoutes(
       if (!token) {
         return res.status(400).json({ error: "Token is required" });
       }
-      const { verifyEmail } = await import('./localAuth');
+      const { verifyEmail } = localAuth;
       const result = await verifyEmail(token);
       if (!result.success) {
         return res.status(400).json({ error: result.error });
@@ -1124,7 +1125,7 @@ export async function registerRoutes(
       if (!email) {
         return res.status(400).json({ error: "Email is required" });
       }
-      const { resendVerificationEmail } = await import('./localAuth');
+      const { resendVerificationEmail } = localAuth;
       const result = await resendVerificationEmail(email);
       res.json({ success: true, message: "If an unverified account exists with this email, a verification link has been sent." });
     } catch (error: any) {
@@ -1139,7 +1140,7 @@ export async function registerRoutes(
       if (!email) {
         return res.status(400).json({ error: "Email is required" });
       }
-      const { sendPasswordResetEmail } = await import('./localAuth');
+      const { sendPasswordResetEmail } = localAuth;
       await sendPasswordResetEmail(email);
       res.json({ success: true, message: "If an account exists with this email, a password reset link has been sent." });
     } catch (error: any) {
@@ -1157,7 +1158,7 @@ export async function registerRoutes(
       if (password.length < 8) {
         return res.status(400).json({ error: "Password must be at least 8 characters" });
       }
-      const { resetPassword } = await import('./localAuth');
+      const { resetPassword } = localAuth;
       const result = await resetPassword(token, password);
       if (!result.success) {
         return res.status(400).json({ error: result.error });
@@ -1175,7 +1176,7 @@ export async function registerRoutes(
       if (!email) {
         return res.status(400).json({ error: "Email is required" });
       }
-      const { sendMagicLink } = await import('./localAuth');
+      const { sendMagicLink } = localAuth;
       await sendMagicLink(email, gradeShareToken);
       res.json({ success: true, message: "If this email is valid, a magic link has been sent. Check your inbox." });
     } catch (error: any) {
@@ -1190,7 +1191,7 @@ export async function registerRoutes(
       if (!token) {
         return res.status(400).json({ error: "Token is required" });
       }
-      const { verifyMagicLink } = await import('./localAuth');
+      const { verifyMagicLink } = localAuth;
       const result = await verifyMagicLink(token);
       if (!result.success) {
         return res.status(400).json({ error: result.error });
