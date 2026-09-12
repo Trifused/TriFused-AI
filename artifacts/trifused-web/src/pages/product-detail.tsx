@@ -45,6 +45,22 @@ interface StripeProduct {
   prices: StripePrice[];
 }
 
+function getProductBrand(baseUrl: string) {
+  let hostname = "";
+  try {
+    hostname = new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    hostname = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+  }
+  const isVibe2A = hostname === "vibe2a.com" || hostname === "www.vibe2a.com";
+
+  return {
+    name: isVibe2A ? "Vibe2A" : "TriFused",
+    fallbackImage: `${baseUrl}/${isVibe2A ? "vibe2a-og-image.jpg" : "opengraph.png"}`,
+    favicon: `${baseUrl}/${isVibe2A ? "vibe2a-icon.png" : "favicon.png"}`,
+  };
+}
+
 function formatPrice(amount: number, currency: string = "usd"): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -57,9 +73,10 @@ function useProductSocialMetadata(product: StripeProduct | undefined, baseUrl: s
     if (!product || !baseUrl) return;
 
     const url = `${baseUrl}/products/${encodeURIComponent(product.id)}`;
-    const title = `${product.name} | TriFused`;
-    const description = getProductShareDescription(product);
-    const image = product.images?.[0] || `${baseUrl}/opengraph.png`;
+    const brand = getProductBrand(baseUrl);
+    const title = `${product.name} | ${brand.name}`;
+    const description = getProductShareDescription(product, brand.name);
+    const image = product.images?.[0] || brand.fallbackImage;
     const managedElements: HTMLElement[] = [];
     const previousAttributes = new Map<HTMLElement, { name: string; value: string | null }>();
     const previousTitle = document.title;
@@ -99,7 +116,7 @@ function useProductSocialMetadata(product: StripeProduct | undefined, baseUrl: s
     setMeta("property", "og:description", description);
     setMeta("property", "og:url", url);
     setMeta("property", "og:image", image);
-    setMeta("property", "og:site_name", "TriFused");
+    setMeta("property", "og:site_name", brand.name);
     setMeta("name", "twitter:card", "summary_large_image");
     setMeta("name", "twitter:title", title);
     setMeta("name", "twitter:description", description);
@@ -124,19 +141,20 @@ function generateProductJsonLd(product: StripeProduct, baseUrl: string) {
   const price = product.prices[0];
   const isPhysical = product.metadata?.type === "physical";
   const isSubscription = !!price?.recurring;
+  const brand = getProductBrand(baseUrl);
   
   const jsonLd: Record<string, any> = {
     "@context": "https://schema.org",
     "@type": "Product",
     "@id": `${baseUrl}/products/${product.id}`,
     name: product.name,
-    description: product.description || "Premium service from TriFused",
+    description: product.description || `Premium service from ${brand.name}`,
     url: `${baseUrl}/products/${product.id}`,
-    image: product.images?.length > 0 ? product.images : [`${baseUrl}/opengraph.png`],
+    image: product.images?.length > 0 ? product.images : [brand.fallbackImage],
     brand: {
       "@type": "Brand",
-      name: "TriFused",
-      logo: `${baseUrl}/favicon.ico`,
+      name: brand.name,
+      logo: brand.favicon,
     },
     sku: product.id,
     mpn: product.id,
@@ -165,7 +183,7 @@ function generateProductJsonLd(product: StripeProduct, baseUrl: string) {
         : "https://schema.org/NewCondition",
       seller: {
         "@type": "Organization",
-        name: "TriFused",
+        name: brand.name,
         url: baseUrl,
       },
       priceValidUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
@@ -278,6 +296,7 @@ export default function ProductDetailPage() {
 
   const product = products?.find(p => p.id === params.id);
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const brand = getProductBrand(baseUrl);
   useProductSocialMetadata(product, baseUrl);
 
   const handleAddToCart = () => {
@@ -316,7 +335,7 @@ export default function ProductDetailPage() {
     if (!product) return;
 
     try {
-      const result = await shareProduct(product);
+      const result = await shareProduct(product, brand.name);
       if (result === "copied") {
         toast({
           title: "Product link copied",
@@ -471,7 +490,7 @@ export default function ProductDetailPage() {
               </div>
               
               <p className="text-lg text-muted-foreground" data-testid="product-description">
-                {product.description || "Premium service from TriFused"}
+                {product.description || `Premium service from ${brand.name}`}
               </p>
             </div>
 
@@ -604,10 +623,10 @@ export default function ProductDetailPage() {
           <SocialPreviewCard
             url={`${baseUrl}/products/${encodeURIComponent(product.id)}`}
             ogTitle={product.name}
-            ogDescription={getProductShareDescription(product)}
-            ogImage={product.images?.[0] || `${baseUrl}/opengraph.png`}
-            ogSiteName="TriFused"
-            favicon={`${baseUrl}/favicon.png`}
+            ogDescription={getProductShareDescription(product, brand.name)}
+            ogImage={product.images?.[0] || brand.fallbackImage}
+            ogSiteName={brand.name}
+            favicon={brand.favicon}
           />
         </section>
       </main>

@@ -11,8 +11,11 @@ interface ShareableProduct {
   }>;
 }
 
-export function getProductShareDescription(product: ShareableProduct): string {
-  const description = product.description || `View ${product.name} from TriFused`;
+export function getProductShareDescription(
+  product: ShareableProduct,
+  brandName = "TriFused",
+): string {
+  const description = product.description || `View ${product.name} from ${brandName}`;
   const price = product.prices?.[0];
 
   if (!price) return description;
@@ -26,11 +29,14 @@ export function getProductShareDescription(product: ShareableProduct): string {
   return `${description} · ${formattedPrice}${cadence}`;
 }
 
-export async function shareProduct(product: ShareableProduct): Promise<ShareProductResult> {
+export async function shareProduct(
+  product: ShareableProduct,
+  brandName = "TriFused",
+): Promise<ShareProductResult> {
   const url = new URL(`/products/${encodeURIComponent(product.id)}`, window.location.origin).toString();
   const shareData = {
     title: product.name,
-    text: getProductShareDescription(product),
+    text: getProductShareDescription(product, brandName),
     url,
   };
 

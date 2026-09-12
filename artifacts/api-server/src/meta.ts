@@ -18,6 +18,23 @@ export interface ProductPageMeta {
   } | null;
 }
 
+export function selectProductImage(
+  metadata: Record<string, unknown> | null | undefined,
+  images: unknown,
+): string | null {
+  const metadataImage = metadata?.image_url;
+  if (typeof metadataImage === 'string' && metadataImage.trim()) {
+    return metadataImage;
+  }
+
+  if (Array.isArray(images)) {
+    const nativeImage = images.find((image) => typeof image === 'string' && image.trim());
+    return typeof nativeImage === 'string' ? nativeImage : null;
+  }
+
+  return null;
+}
+
 export const routeMetaTags: Record<string, { title: string; description: string; image?: string }> = {
   '/grader': {
     title: 'Free Website Grader | TriFused',
@@ -518,9 +535,18 @@ export function applyProductMeta(
   const doctypeMatch = html.match(/^<!DOCTYPE[^>]*>/i);
   const doctype = doctypeMatch ? doctypeMatch[0] : '<!DOCTYPE html>';
   const $ = cheerio.load(html);
+  const hostname = (() => {
+    try {
+      return new URL(baseUrl).hostname.toLowerCase();
+    } catch {
+      return '';
+    }
+  })();
+  const isVibe2A = hostname === 'vibe2a.com' || hostname === 'www.vibe2a.com';
+  const brandName = isVibe2A ? 'Vibe2A' : 'TriFused';
   const canonicalUrl = `${baseUrl}/products/${encodeURIComponent(product.id)}`;
-  const imageUrl = product.image || `${baseUrl}/opengraph.png`;
-  const title = `${product.name} | TriFused`;
+  const imageUrl = product.image || `${baseUrl}/${isVibe2A ? 'vibe2a-og-image.jpg' : 'opengraph.png'}`;
+  const title = `${product.name} | ${brandName}`;
 
   const priceText = product.price
     ? new Intl.NumberFormat('en-US', {
@@ -532,7 +558,7 @@ export function applyProductMeta(
     ? `${priceText}${product.price?.interval ? `/${product.price.interval}` : ''}`
     : null;
   const description = [
-    product.description?.trim() || 'Premium service from TriFused',
+    product.description?.trim() || `Premium service from ${brandName}`,
     billingText,
   ].filter(Boolean).join(' · ');
 
@@ -543,6 +569,11 @@ export function applyProductMeta(
   $('meta[property="og:type"]').attr('content', 'product');
   $('meta[property="og:url"]').attr('content', canonicalUrl);
   $('meta[property="og:image"]').attr('content', imageUrl);
+  if ($('meta[property="og:site_name"]').length) {
+    $('meta[property="og:site_name"]').attr('content', brandName);
+  } else {
+    $('head').append(`<meta property="og:site_name" content="${brandName}">`);
+  }
   $('meta[name="twitter:card"]').attr('content', 'summary_large_image');
   $('meta[name="twitter:title"]').attr('content', product.name);
   $('meta[name="twitter:description"]').attr('content', description);
@@ -552,6 +583,11 @@ export function applyProductMeta(
     $('link[rel="canonical"]').attr('href', canonicalUrl);
   } else {
     $('head').append(`<link rel="canonical" href="${canonicalUrl}">`);
+  }
+
+  if (isVibe2A) {
+    $('link[rel="icon"]').attr({ href: '/vibe2a-icon.png', type: 'image/png' });
+    $('link[rel="apple-touch-icon"]').attr('href', '/vibe2a-icon.png');
   }
 
   if (product.price) {
@@ -571,7 +607,7 @@ export function applyProductMeta(
       image: [imageUrl],
       sku: product.id,
       url: canonicalUrl,
-      brand: { '@type': 'Brand', name: 'TriFused' },
+      brand: { '@type': 'Brand', name: brandName },
       offers: product.price
         ? {
             '@type': 'Offer',

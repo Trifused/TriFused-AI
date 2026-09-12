@@ -46,7 +46,7 @@ import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSi
 import { runReconnaissance, type ReconResult } from "../reconService";
 import { sendOperationalAlert } from "../operationalAlertService";
 import { fetchAINews, formatNewsForAI } from "../aiNewsService";
-import { applyProductMeta } from "../meta";
+import { applyProductMeta, selectProductImage } from "../meta";
 import * as localAuth from "../localAuth";
 
 function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, "passwordHash"> {
@@ -7136,7 +7136,9 @@ Your primary goal is to help users AND capture their contact information natural
             description: row.product_description,
             active: row.product_active,
             metadata: row.product_metadata,
-            images: row.product_metadata?.image_url ? [row.product_metadata.image_url] : [],
+            images: selectProductImage(row.product_metadata, row.product_images)
+              ? [selectProductImage(row.product_metadata, row.product_images)]
+              : [],
             prices: []
           });
         }
@@ -7375,9 +7377,11 @@ Your primary goal is to help users AND capture their contact information natural
       const host = Array.isArray(forwardedHost)
         ? forwardedHost[0]
         : forwardedHost || req.get("host") || "";
+      const normalizedHost = host.split(",")[0].trim().toLowerCase().split(":")[0];
+      const isVibe2AHost = normalizedHost === "vibe2a.com" || normalizedHost === "www.vibe2a.com";
       const baseUrl = process.env.NODE_ENV === "production"
-        ? "https://trifused.com"
-        : `${protocol}://${host}`;
+        ? isVibe2AHost ? "https://vibe2a.com" : "https://trifused.com"
+        : `${protocol.toString().split(",")[0].trim()}://${host.split(",")[0].trim()}`;
       const recurring = price?.recurring && typeof price.recurring === "object"
         ? price.recurring
         : null;
@@ -7386,7 +7390,7 @@ Your primary goal is to help users AND capture their contact information natural
         id: product.id,
         name: product.name,
         description: product.description,
-        image: typeof metadata.image_url === "string" ? metadata.image_url : null,
+        image: selectProductImage(metadata, product.images),
         price: price
           ? {
               unitAmount: Number(price.unit_amount),
@@ -7529,7 +7533,9 @@ Your primary goal is to help users AND capture their contact information natural
             description: row.product_description,
             active: row.product_active,
             metadata: row.product_metadata,
-            images: row.product_metadata?.image_url ? [row.product_metadata.image_url] : [],
+            images: selectProductImage(row.product_metadata, row.product_images)
+              ? [selectProductImage(row.product_metadata, row.product_images)]
+              : [],
             prices: []
           });
         }
@@ -8660,7 +8666,9 @@ Your primary goal is to help users AND capture their contact information natural
             description: row.product_description,
             active: row.product_active,
             metadata: row.product_metadata,
-            images: row.product_metadata?.image_url ? [row.product_metadata.image_url] : [],
+            images: selectProductImage(row.product_metadata, row.product_images)
+              ? [selectProductImage(row.product_metadata, row.product_images)]
+              : [],
             prices: []
           });
         }

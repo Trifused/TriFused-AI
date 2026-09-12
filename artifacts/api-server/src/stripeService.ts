@@ -74,6 +74,7 @@ export class StripeService {
           p.description as product_description,
           p.active as product_active,
           p.metadata as product_metadata,
+          p.images as product_images,
           pr.id as price_id,
           pr.unit_amount,
           pr.currency,
@@ -100,7 +101,7 @@ export class StripeService {
       const result = await db.execute(
         sql`
           WITH paginated_products AS (
-            SELECT id, name, description, metadata, active
+            SELECT id, name, description, metadata, images, active
             FROM stripe.products
             WHERE active = true
             ORDER BY id
@@ -112,6 +113,7 @@ export class StripeService {
             p.description as product_description,
             p.active as product_active,
             p.metadata as product_metadata,
+            p.images as product_images,
             pr.id as price_id,
             pr.unit_amount,
             pr.currency,
@@ -129,7 +131,7 @@ export class StripeService {
       const result = await db.execute(
         sql`
           WITH paginated_products AS (
-            SELECT id, name, description, metadata, active
+            SELECT id, name, description, metadata, images, active
             FROM stripe.products
             ORDER BY active DESC, id
             LIMIT ${limit} OFFSET ${offset}
@@ -140,6 +142,7 @@ export class StripeService {
             p.description as product_description,
             p.active as product_active,
             p.metadata as product_metadata,
+            p.images as product_images,
             pr.id as price_id,
             pr.unit_amount,
             pr.currency,
