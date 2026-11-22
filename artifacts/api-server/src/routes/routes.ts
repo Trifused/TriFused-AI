@@ -48,6 +48,7 @@ import { sendOperationalAlert } from "../operationalAlertService";
 import { fetchAINews, formatNewsForAI } from "../aiNewsService";
 import { applyProductMeta, selectProductImage } from "../meta";
 import * as localAuth from "../localAuth";
+import { checkBlacklists } from "../reputation";
 
 function safeUser<T extends { passwordHash?: string | null }>(user: T): Omit<T, "passwordHash"> {
   const { passwordHash: _omitted, ...safe } = user;
@@ -429,37 +430,6 @@ async function getEmailSecurityRecords(domain: string): Promise<{
   }
 
   return { mxRecords, spfRecord, dkimSelector, dmarcRecord, emailSecurityScore: Math.max(0, emailSecurityScore), findings };
-}
-
-// Helper: Check DNS blacklists
-async function checkBlacklists(ip: string | null): Promise<{
-  blacklistStatus: string;
-  blacklistDetails: any[];
-}> {
-  if (!ip) return { blacklistStatus: 'unknown', blacklistDetails: [] };
-  
-  const blacklists = [
-    'zen.spamhaus.org',
-    'bl.spamcop.net',
-    'b.barracudacentral.org',
-  ];
-  
-  const reversedIp = ip.split('.').reverse().join('.');
-  const listedOn: string[] = [];
-  
-  for (const bl of blacklists) {
-    try {
-      await dns.resolve4(`${reversedIp}.${bl}`);
-      listedOn.push(bl);
-    } catch {
-      // Not listed on this blacklist
-    }
-  }
-  
-  return {
-    blacklistStatus: listedOn.length > 0 ? 'listed' : 'clean',
-    blacklistDetails: listedOn.map(bl => ({ blacklist: bl, listed: true })),
-  };
 }
 
 // Helper: Generate share token and QR code
@@ -4642,7 +4612,7 @@ Your primary goal is to help users AND capture their contact information natural
       const [geoInfo, emailSecurity, blacklistInfo, aiReadiness, seoCard, reconResult, canonicalResult, aeoResult] = await Promise.all([
         getHostingGeoInfo(parsedDomain),
         getEmailSecurityRecords(parsedDomain),
-        getHostingGeoInfo(parsedDomain).then(geo => checkBlacklists(geo.hostIp)),
+        checkBlacklists(resolvedIp),
         useAiReadiness ? validateAIReadiness(url, html, null, responseHeaders) : Promise.resolve({ score: 0, findings: [], breakdown: {} }),
         useSeoCard ? validateSEOCard(url, html, ttfbMs) : Promise.resolve({ score: 0, findings: [], breakdown: {}, metadata: {} }),
         canUseRecon ? runReconnaissance(url, html) : Promise.resolve(null as ReconResult | null),
@@ -4762,20 +4732,28 @@ Your primary goal is to help users AND capture their contact information natural
       if (blacklistInfo.blacklistStatus === 'listed') {
         findings.push({
           category: "security",
-          issue: `Domain IP listed on ${blacklistInfo.blacklistDetails.length} blacklist(s)`,
-          impact: "Emails may be blocked and website may be flagged as suspicious",
-          priority: "critical",
-          howToFix: "Contact your hosting provider to investigate and request delisting from the blacklists",
+          issue: `Web hosting IP listed on ${blacklistInfo.blacklistDetails.filter(d => d.listed).length} IP blocklist(s)`,
+          impact: "This is a hosting IP signal, not proof that the website is unsafe or its outgoing mail is blocked. Shared hosting may be affected by other sites.",
+          priority: "important",
+          howToFix: `Review the listed IP with your hosting provider: ${blacklistInfo.blacklistDetails.filter(d => d.listed).map(d => d.blacklist).join(", ")}. Verify outgoing mail reputation separately.`,
           passed: false,
         });
-        securityScore = Math.max(0, securityScore - 20);
       } else if (blacklistInfo.blacklistStatus === 'clean') {
         findings.push({
           category: "security",
-          issue: "Domain IP not on any checked blacklists",
-          impact: "Good reputation helps with email delivery and trust",
+          issue: "Web hosting IP not listed on the checked IP blocklists",
+          impact: "No listing returned by these providers; this is not an overall website or email safety guarantee.",
           priority: "optional",
           howToFix: "",
+          passed: true,
+        });
+      } else {
+        findings.push({
+          category: "security",
+          issue: "Web hosting IP reputation could not be fully verified",
+          impact: `No score penalty was applied. Unavailable checks: ${blacklistInfo.blacklistDetails.filter(d => d.status === "unknown").map(d => `${d.blacklist}: ${d.reason}${d.answers.length ? ` (${d.answers.join(", ")})` : ""}`).join("; ")}.`,
+          priority: "optional",
+          howToFix: "Retry later or use the providers' official lookup tools.",
           passed: true,
         });
       }

@@ -1,3 +1,4 @@
+import { ReputationLabel } from "@/components/ui/reputation-label";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
@@ -649,14 +650,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
                     <p className="text-white font-mono text-xs">{result.hostIp}</p>
                   </div>
                 )}
-                {result.blacklistStatus && (
-                  <div>
-                    <span className="text-muted-foreground">Reputation:</span>
-                    <p className={result.blacklistStatus === 'clean' ? 'text-green-400' : 'text-red-400'}>
-                      {result.blacklistStatus === 'clean' ? 'Clean' : 'Blacklisted'}
-                    </p>
-                  </div>
-                )}
+                {result.blacklistStatus && <ReputationLabel status={result.blacklistStatus} />}
               </div>
             </div>
           )}

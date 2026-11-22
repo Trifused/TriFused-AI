@@ -1,4 +1,5 @@
 import { db } from "@workspace/db";
+import { hasCurrentReputation, withVerifiedReputation } from "./reputation";
 import { eq, desc, sql, count, inArray, and } from "drizzle-orm";
 import { 
   contactSubmissions, 
@@ -818,7 +819,7 @@ class Storage implements IStorage {
 
   async getWebsiteGrade(id: string): Promise<WebsiteGrade | undefined> {
     const [grade] = await db.select().from(websiteGrades).where(eq(websiteGrades.id, id));
-    return grade;
+    return grade ? withVerifiedReputation(grade) : undefined;
   }
 
   async getRecentGradeForUrl(url: string): Promise<WebsiteGrade | undefined> {
@@ -834,7 +835,7 @@ class Storage implements IStorage {
     // Legacy grades have mobileScore = 0 (default) or null. Fresh scans start at 100 and decrement.
     // A real scan with all mobile checks failing would be extremely rare, so we check for > 0.
     // This forces rescans for legacy grades without mobile analysis.
-    if (grade && new Date(grade.createdAt) > oneDayAgo && grade.mobileScore !== null && grade.mobileScore > 0) {
+    if (grade && grade.blacklistStatus !== "unknown" && hasCurrentReputation(grade.blacklistDetails) && new Date(grade.createdAt) > oneDayAgo && grade.mobileScore !== null && grade.mobileScore > 0) {
       return grade;
     }
     return undefined;
@@ -880,7 +881,7 @@ class Storage implements IStorage {
 
   async getWebsiteGradeByShareToken(shareToken: string): Promise<WebsiteGrade | undefined> {
     const [grade] = await db.select().from(websiteGrades).where(eq(websiteGrades.shareToken, shareToken));
-    return grade;
+    return grade ? withVerifiedReputation(grade) : undefined;
   }
 
   async updateWebsiteGradeShareInfo(id: string, shareToken: string, qrCodeData: string): Promise<WebsiteGrade | undefined> {

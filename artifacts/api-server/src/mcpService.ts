@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { storage } from "./storage";
 import dns from "dns/promises";
+import { checkBlacklists } from "./reputation";
 import { validateUrlForSSRF, pinnedFetch } from "./utils/ssrfProtection";
 
 export interface HealthCheckResult {
@@ -1007,23 +1008,12 @@ export class MCPHealthCheckService {
       }
 
       // Blacklist check
-      const blacklists = ['zen.spamhaus.org', 'bl.spamcop.net', 'b.barracudacentral.org'];
-      const reversedIp = ip.split('.').reverse().join('.');
-      const listedOn: string[] = [];
-      
-      for (const bl of blacklists) {
-        try {
-          await dns.resolve4(`${reversedIp}.${bl}`);
-          listedOn.push(bl);
-        } catch {
-          // Not listed
-        }
-      }
-      
+      const reputation = await checkBlacklists(ip);
       result.blacklist = {
-        status: listedOn.length > 0 ? 'listed' : 'clean',
-        checkedLists: blacklists,
-        listedOn,
+        status: reputation.blacklistStatus,
+        checkedLists: reputation.blacklistDetails.map(d => d.blacklist),
+        listedOn: reputation.blacklistDetails.filter(d => d.listed).map(d => d.blacklist),
+        details: reputation.blacklistDetails,
       };
     }
 

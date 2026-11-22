@@ -1,3 +1,4 @@
+- [IP reputation policy](ip-reputation-policy.md) — DNSBL access errors are not listings; shared web IP reputation is advisory, not an email or website safety verdict.
 - [Uppy presigned uploads](uppy-presigned-uploads.md) — Uppy 6 uses signRequest for existing presigned PUT URLs; the older callback crashes during uploader initialization.
 - [API bundle imports](api-bundle-imports.md) — Core route dependencies must use static imports; relative runtime imports can survive bundling and fail from dist.
 - [Stripe API contracts](stripe-api-contracts.md) — API-server typecheck uses noCheck; verify Stripe request shapes and method signatures against the active SDK/API version.
