@@ -57,6 +57,7 @@ export function applyVibe2AMetadata(html) {
   output = setMeta(output, "property", "og:title", VIBE2A_META.title);
   output = setMeta(output, "property", "og:description", VIBE2A_META.description);
   output = setMeta(output, "property", "og:type", "website");
+  output = setMeta(output, "property", "og:site_name", "Vibe2A");
   output = setMeta(output, "property", "og:url", VIBE2A_META.canonical);
   output = setMeta(output, "property", "og:image", VIBE2A_META.image);
   output = setMeta(output, "property", "og:image:secure_url", VIBE2A_META.image);

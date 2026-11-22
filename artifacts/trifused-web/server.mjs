@@ -55,7 +55,10 @@ export function createWebServer({ publicDir }) {
     }
 
     const requestUrl = new URL(req.url || "/", "http://localhost");
-    const requestedFile = safeFilePath(publicDir, requestUrl.pathname);
+    // Keep previously shared cards and saved scan results working.
+    const assetPath = requestUrl.pathname === "/og-image.png"
+      ? "/opengraph.png" : requestUrl.pathname;
+    const requestedFile = safeFilePath(publicDir, assetPath);
     const hasStaticFile =
       requestedFile &&
       existsSync(requestedFile) &&

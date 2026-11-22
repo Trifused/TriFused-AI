@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync, existsSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -55,6 +56,7 @@ async function withServer(run) {
     await writeFile(path.join(publicDir, "index.html"), BASE_HTML);
     await writeFile(path.join(publicDir, "app-ABC123.js"), "console.log('ok')");
     await writeFile(path.join(publicDir, "video.mp4"), "0123456789");
+    await writeFile(path.join(publicDir, "opengraph.png"), "image fixture");
     server = createWebServer({ publicDir });
   } catch {
     await rm(publicDir, { recursive: true, force: true });
@@ -79,7 +81,35 @@ test("serves Vibe2A metadata at the branded root", async () => {
     assert.match(response.body, /<title>Vibe2A \| Free Website Grader/);
     assert.match(response.body, /https:\/\/vibe2a\.com\/vibe2a-og-image\.jpg/);
     assert.match(response.body, /rel="canonical" href="https:\/\/vibe2a\.com\/"/);
+    assert.match(response.body, /property="og:site_name" content="Vibe2A"/);
     assert.doesNotMatch(response.body, /content="https:\/\/trifused\.com\/og-image\.png"/);
+  });
+});
+
+test("homepage social image points to real TriFused artwork with correct dimensions", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const tag of [
+    'property="og:image" content="https://trifused.com/opengraph.png"',
+    'name="twitter:image" content="https://trifused.com/opengraph.png"',
+    'property="og:image:type" content="image/png"',
+    'property="og:image:width" content="1408"',
+    'property="og:image:height" content="768"',
+  ]) assert.ok(html.includes(tag), tag);
+  assert.ok(!html.includes("https://trifused.com/og-image.png"));
+  const imagePath = new URL("./public/opengraph.png", import.meta.url);
+  assert.ok(existsSync(imagePath));
+  const png = readFileSync(imagePath);
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.equal(png.readUInt32BE(16), 1408);
+  assert.equal(png.readUInt32BE(20), 768);
+});
+
+test("legacy social image URL serves an image instead of SPA HTML", async () => {
+  await withServer(async server => {
+    const response = await requestServer(server, { host: "trifused.com" }, "/og-image.png");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["content-type"], "image/png");
+    assert.equal(response.body, "image fixture");
   });
 });
 
