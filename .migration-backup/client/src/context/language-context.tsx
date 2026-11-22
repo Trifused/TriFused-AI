@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isRTL, languages } from '@/lib/i18n';
 
@@ -21,9 +21,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = currentLang;
   }, [currentLang, rtl]);
 
-  const setLanguage = (lang: string) => {
-    i18n.changeLanguage(lang);
-  };
+  const setLanguage = useCallback((lang: string) => {
+    if (i18n.language !== lang) {
+      void i18n.changeLanguage(lang);
+    }
+  }, [i18n]);
 
   return (
     <LanguageContext.Provider value={{ language: currentLang, setLanguage, isRTL: rtl, languages }}>

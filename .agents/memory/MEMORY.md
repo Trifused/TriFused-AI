@@ -2,3 +2,4 @@
 - [API bundle imports](api-bundle-imports.md) — Core route dependencies must use static imports; relative runtime imports can survive bundling and fail from dist.
 - [Stripe API contracts](stripe-api-contracts.md) — API-server typecheck uses noCheck; verify Stripe request shapes and method signatures against the active SDK/API version.
 - [Host-specific social metadata](host-specific-social-metadata.md) — shared static builds need runtime HTML serving to return different crawler metadata per custom domain.
+- [Security upgrade compatibility](security-upgrade-compatibility.md) — clean audits do not prove transitive overrides work; test the consuming parent's module boundary.

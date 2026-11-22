@@ -1,0 +1,53 @@
+packages:
+  - .
+  - artifacts/*
+
+autoInstallPeers: false
+
+catalog:
+  '@replit/vite-plugin-cartographer': ^0.5.21
+  '@replit/vite-plugin-dev-banner': ^0.1.2
+  '@replit/vite-plugin-runtime-error-modal': ^0.0.6
+  '@tailwindcss/vite': ^4.3.5
+  '@types/node': ^25.9.9
+  '@types/react': ^19.3.0
+  '@types/react-dom': ^19.3.0
+  '@vitejs/plugin-react': ^5.2.0
+  clsx: ^2.1.1
+  framer-motion: ^12.43.0
+  lucide-react: ^0.545.0
+  react: 19.1.0
+  react-dom: 19.1.0
+  tailwind-merge: ^3.7.1
+  tailwindcss: ^4.3.5
+  vite: ^7.3.8
+
+minimumReleaseAge: 1440
+
+minimumReleaseAgeExclude:
+  - '@replit/*'
+  - stripe-replit-sync
+
+onlyBuiltDependencies:
+  - esbuild
+
+overrides:
+  '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
+  '@hono/node-server': ^2.1.6
+  '@tootallnate/once': ^3.0.1
+  axios: ^1.20.0
+  basic-ftp: ^6.2.4
+  decode-uri-component@<0.5.1: ^0.5.1
+  esbuild: ^0.28.2
+  fast-xml-parser: ^5.12.0
+  follow-redirects: ^1.16.2
+  hono: ^4.13.16
+  lodash: ^4.18.1
+  lodash-es: ^4.18.1
+  postcss-selector-parser@<6.1.5: ^6.1.5
+  protobufjs: ^8.8.0
+  rollup: ^4.59.0
+  uuid: ^14.0.0
+
+patchedDependencies:
+  query-string@6.14.1: ../patches/query-string@6.14.1.patch

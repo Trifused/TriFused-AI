@@ -3332,7 +3332,7 @@ Your primary goal is to help users AND capture their contact information natural
   const gradeUrlSchema = z.object({
     url: z.string().url(),
     email: z.string().email().optional(),
-    complianceChecks: z.record(z.boolean()).optional(),
+    complianceChecks: z.record(z.string(), z.boolean()).optional(),
     forceRefresh: z.boolean().optional(),
     blind: z.boolean().optional(),
     useLighthouse: z.boolean().optional().default(false),
@@ -7671,7 +7671,7 @@ Your primary goal is to help users AND capture their contact information natural
           success: false,
           error: "Invalid request",
           code: "INVALID_URL",
-          message: parseResult.error.errors.map(e => e.message).join(", "),
+          message: parseResult.error.issues.map(e => e.message).join(", "),
         });
       }
 
@@ -9982,7 +9982,7 @@ Your primary goal is to help users AND capture their contact information natural
     try {
       const validation = aiChatSchema.safeParse(req.body);
       if (!validation.success) {
-        return res.status(400).json({ error: "Invalid request", details: validation.error.errors });
+        return res.status(400).json({ error: "Invalid request", details: validation.error.issues });
       }
 
       const { message, conversationHistory } = validation.data;

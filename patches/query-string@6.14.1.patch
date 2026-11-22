@@ -1,0 +1,14 @@
+diff --git a/index.js b/index.js
+index 423b9d6bce4dddc076b7a5f21c6076f9a07b577d..a0a601125e10d2fbc4abd42bb98a13e2f80699ad 100644
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,8 @@
+ 'use strict';
+ const strictUriEncode = require('strict-uri-encode');
+-const decodeComponent = require('decode-uri-component');
++// Patched decode-uri-component is ESM; Node 24 exposes its default export here.
++const decodeModule = require('decode-uri-component');
++const decodeComponent = decodeModule.default || decodeModule;
+ const splitOnFirst = require('split-on-first');
+ const filterObject = require('filter-obj');
+ 
