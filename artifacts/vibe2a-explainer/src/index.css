@@ -1,0 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+@import 'tailwindcss';
+:root{--bg:#020617;--green:#4ade80;--cyan:#22d3ee;--ink:#f1f5f9;--muted:#94a3b8;--line:rgba(148,163,184,.18);--color-bg-light:#020617}
+html,body,#root{margin:0;background:#020617;color:var(--ink);font-family:'Outfit',sans-serif}
+.mono{font-family:'JetBrains Mono',monospace}

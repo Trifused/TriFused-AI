@@ -2491,7 +2491,7 @@ export async function registerRoutes(
       if (!file) {
         return res.status(404).json({ error: "File not found" });
       }
-      objectStorageService.downloadObject(file, res);
+      await objectStorageService.downloadObject(file, res, 3600, req);
     } catch (error) {
       console.error("Error searching for public object:", error);
       return res.status(500).json({ error: "Internal server error" });

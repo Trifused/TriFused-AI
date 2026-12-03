@@ -5,3 +5,4 @@
 - [Host-specific social metadata](host-specific-social-metadata.md) — shared static builds need runtime HTML serving to return different crawler metadata per custom domain.
 - [Security upgrade compatibility](security-upgrade-compatibility.md) — clean audits do not prove transitive overrides work; test the consuming parent's module boundary.
 - [TriFused logo eligibility](trifused-logo-eligibility.md) — user stated the logo is not a registered trademark; confirm current eligibility before choosing a BIMI certificate.
+- [Vibe2A video scope](vibe2a-video-scope.md) — keep the free report-card explainer separate from the priced one-year campaign.

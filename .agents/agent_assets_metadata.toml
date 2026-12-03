@@ -28,3 +28,25 @@ mtime_ms = 1796335635211
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:d05ee48a-aff6-4f9f-8e67-15ca10765ca9/afb4f754-29d7-4ea2-b765-2f717c1c99bc/8d8d6541-add1-4944-ae3f-8df438619700"
 storage_version_token = "1796335666732233"
 content_type = "image/svg+xml"
+
+[[outputs]]
+id = "Tv5Q5g3ThEG9Kx1TW5AD0"
+uri = "file://artifacts/vibe2a-explainer/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
+description = "Generated music: Clean minimal electronic instrumental for a tech product explainer. Soft plucked synths, light kick, 112 BPM, focused and optimistic. Short intro, beat drops in around 3.5 seconds, l…"
+logical_id = "060ee074-518c-4f63-a261-b84e5b187b60"
+
+[[outputs]]
+id = "I2UvD3uZxknRhYX244EWX"
+uri = "file://generated-artifacts/vibe2a-explainer/report-card-explainer.mp4"
+type = "video"
+title = "Vibe2A — Website Report Card Explainer"
+description = "The rendered 25-second landing-page explainer, 1280 × 720, with instrumental audio and clearly labeled example results."
+logical_id = "5adae1f1-6131-4961-8a4b-944eb4269622"
+content_hash = "sha256:86fd3cdcc0e6a2409f2d41ff18b54b6e6d37e159d8401da130d5e1152f785196"
+size = 1727083
+mtime_ms = 1796339301220
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:d05ee48a-aff6-4f9f-8e67-15ca10765ca9/5adae1f1-6131-4961-8a4b-944eb4269622/37507d8e-de00-4f80-b84f-ce251dfcea40"
+storage_version_token = "1796339766923376"
+content_type = "video/mp4"

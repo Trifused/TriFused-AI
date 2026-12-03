@@ -1,5 +1,5 @@
 import { Storage, File } from "@google-cloud/storage";
-import { Response } from "express";
+import { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import {
   ObjectAclPolicy,
@@ -84,7 +84,7 @@ export class ObjectStorageService {
     return null;
   }
 
-  async downloadObject(file: File, res: Response, cacheTtlSec: number = 3600) {
+  async downloadObject(file: File, res: Response, cacheTtlSec: number = 3600, req?: Request) {
     try {
       const [metadata] = await file.getMetadata();
       const aclPolicy = await getObjectAclPolicy(file);
@@ -97,7 +97,32 @@ export class ObjectStorageService {
         }, max-age=${cacheTtlSec}`,
       });
 
-      const stream = file.createReadStream();
+      // Public video playback (including Safari) requires byte-range responses.
+      // Existing callers without a request keep their full-download behavior.
+      const size = Number(metadata.size);
+      const ranges = req?.headers.range && Number.isSafeInteger(size) && size > 0
+        ? req.range(size)
+        : undefined;
+      if (req) res.set("Accept-Ranges", "bytes");
+      if (ranges === -1) {
+        res.removeHeader("Content-Length");
+        res.status(416).set("Content-Range", `bytes */${size}`).end();
+        return;
+      }
+      const range = Array.isArray(ranges) && ranges.type === "bytes" && ranges.length === 1
+        ? ranges[0]
+        : undefined;
+      if (range) {
+        res.status(206).set({
+          "Content-Range": `bytes ${range.start}-${range.end}/${size}`,
+          "Content-Length": String(range.end - range.start + 1),
+        });
+      }
+      if (req?.method === "HEAD") {
+        res.end();
+        return;
+      }
+      const stream = file.createReadStream(range ? { start: range.start, end: range.end } : undefined);
       stream.on("error", (err) => {
         console.error("Stream error:", err);
         if (!res.headersSent) {
@@ -105,6 +130,7 @@ export class ObjectStorageService {
         }
       });
       stream.pipe(res);
+      res.on("close", () => stream.destroy());
     } catch (error) {
       console.error("Error downloading file:", error);
       if (!res.headersSent) {

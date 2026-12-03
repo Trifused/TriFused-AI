@@ -1,0 +1,29 @@
+kind = "video"
+videoAspectRatio = "16:9"
+previewPath = "/vibe2a-explainer/"
+title = "Vibe2A — Website Report Card Explainer"
+description = "A product explainer for the Vibe2A landing page, separate from the one-year campaign film, explaining website scores and actionable findings."
+version = "1.0.0"
+id = "artifacts/vibe2a-explainer"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/vibe2a-explainer/" ]
+localPort = 25899
+
+[services.development]
+run = "pnpm --filter @workspace/vibe2a-explainer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/vibe2a-explainer", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/vibe2a-explainer/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25899"
+BASE_PATH = "/vibe2a-explainer/"
