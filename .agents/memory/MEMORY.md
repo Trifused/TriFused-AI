@@ -4,3 +4,4 @@
 - [Stripe API contracts](stripe-api-contracts.md) — API-server typecheck uses noCheck; verify Stripe request shapes and method signatures against the active SDK/API version.
 - [Host-specific social metadata](host-specific-social-metadata.md) — shared static builds need runtime HTML serving to return different crawler metadata per custom domain.
 - [Security upgrade compatibility](security-upgrade-compatibility.md) — clean audits do not prove transitive overrides work; test the consuming parent's module boundary.
+- [TriFused logo eligibility](trifused-logo-eligibility.md) — user stated the logo is not a registered trademark; confirm current eligibility before choosing a BIMI certificate.
