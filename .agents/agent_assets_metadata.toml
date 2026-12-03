@@ -1,0 +1,30 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "xTR6g4U3hn6_aY-RjyaU8"
+uri = "file://attached_assets/trifused-fusion-logo.png"
+type = "image"
+title = "TriFused — Fusion Logo"
+description = "Three interlocking geometric elements in cyan, teal, and ice blue on navy. New logo concept for review."
+logical_id = "1f3d43e4-26fe-4fa0-89ec-9ea92c25bdf8"
+content_hash = "sha256:ee4f82976bb1b4efb60715be02adc22172c9d5d913c97ed53183a994dc8f4633"
+size = 14070
+mtime_ms = 1796335650163
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:d05ee48a-aff6-4f9f-8e67-15ca10765ca9/1f3d43e4-26fe-4fa0-89ec-9ea92c25bdf8/9e38d3ef-76bc-4674-ac94-e0f9bb5c7893"
+storage_version_token = "1796335666306599"
+content_type = "image/png"
+
+[[outputs]]
+id = "sybVQER257L8QtgY35oCu"
+uri = "file://attached_assets/trifused-fusion-logo.svg"
+type = "image"
+title = "TriFused — Editable Vector Logo"
+description = "Scalable SVG source for the new logo concept. Not yet certificate-approved for BIMI."
+logical_id = "afb4f754-29d7-4ea2-b765-2f717c1c99bc"
+content_hash = "sha256:69475017c5178c41c33a9acdfc6152068d271faf8793077f491366ecc2c5c81b"
+size = 630
+mtime_ms = 1796335635211
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:d05ee48a-aff6-4f9f-8e67-15ca10765ca9/afb4f754-29d7-4ea2-b765-2f717c1c99bc/8d8d6541-add1-4944-ae3f-8df438619700"
+storage_version_token = "1796335666732233"
+content_type = "image/svg+xml"
