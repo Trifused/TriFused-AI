@@ -15,6 +15,7 @@ export function Navbar() {
   
   const isGraderSubdomain = typeof window !== 'undefined' && window.location.hostname === 'grader.trifused.com';
   const mainSiteUrl = 'https://trifused.com';
+  const showTriFusedMark = !window.location.hostname.includes("vibe2a");
 
   const navLinks = [
     { label: t('nav.services'), href: "/#services" },
@@ -53,7 +54,10 @@ export function Navbar() {
           onClick={() => isGraderSubdomain ? window.location.href = mainSiteUrl : setLocation("/")}
           className="text-2xl font-bold font-heading tracking-tighter flex items-center gap-2"
         >
-          <span className="text-primary">Tri</span>Fused
+          {showTriFusedMark && (
+            <img src={`${import.meta.env.BASE_URL}favicon.svg?v=fusion-1`} alt="" aria-hidden="true" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
+          )}
+          <span><span className="text-primary">Tri</span>Fused</span>
           <div 
             className="w-6 h-6 cursor-default" 
             onClick={(e) => {

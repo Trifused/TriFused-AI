@@ -3,6 +3,7 @@ import { Shield, Lock, FileText, Calculator, Globe, Book, Wrench, Award } from "
 
 export function Footer() {
   const [, setLocation] = useLocation();
+  const showTriFusedMark = !window.location.hostname.includes("vibe2a");
 
   return (
     <footer className="py-12 border-t border-white/10 bg-black/40 backdrop-blur-sm relative z-10">
@@ -11,9 +12,12 @@ export function Footer() {
           <div className="col-span-1 md:col-span-2">
             <button 
               onClick={() => setLocation("/")}
-              className="text-2xl font-bold font-heading tracking-tighter mb-4 block"
+              className="text-2xl font-bold font-heading tracking-tighter mb-4 flex items-center gap-2"
             >
-              <span className="text-primary">Tri</span>Fused
+              {showTriFusedMark && (
+                <img src={`${import.meta.env.BASE_URL}favicon.svg?v=fusion-1`} alt="" aria-hidden="true" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
+              )}
+              <span><span className="text-primary">Tri</span>Fused</span>
             </button>
             <p className="text-muted-foreground text-sm max-w-xs leading-relaxed">
               Empowering the autonomous enterprise with cognitive cybersecurity and next-gen infrastructure protocols.

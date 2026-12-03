@@ -86,6 +86,20 @@ test("serves Vibe2A metadata at the branded root", async () => {
   });
 });
 
+test("new TriFused icons do not replace Vibe2A icons", async () => {
+  const { applyVibe2AMetadata } = await import("./server-meta.mjs");
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /rel="icon" type="image\/svg\+xml" href="\/favicon\.svg\?v=fusion-1"/);
+  assert.match(html, /rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png\?v=fusion-1"/);
+  const vibeHtml = applyVibe2AMetadata(html);
+  assert.match(vibeHtml, /rel="icon" type="image\/png" href="\/vibe2a-icon\.png"/);
+  assert.match(vibeHtml, /rel="apple-touch-icon" href="\/vibe2a-icon\.png"/);
+  assert.doesNotMatch(vibeHtml, /href="\/(?:favicon\.svg|apple-touch-icon\.png)/);
+  const svg = readFileSync(new URL("./public/favicon.svg", import.meta.url), "utf8");
+  assert.match(svg, /<title>TriFused<\/title>/);
+  assert.equal((svg.match(/<path /g) || []).length, 3);
+});
+
 test("homepage social image points to real TriFused artwork with correct dimensions", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const tag of [
