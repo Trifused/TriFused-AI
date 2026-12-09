@@ -46,6 +46,13 @@ interface LeadReportData {
   chatLeads: Awaited<ReturnType<typeof storage.getChatLeads>>;
   serviceLeads: Awaited<ReturnType<typeof storage.getAllServiceLeads>>;
   emailSubscribers: Awaited<ReturnType<typeof storage.getAllEmailSubscribers>>;
+  latestActivity: ReportActivity[];
+}
+
+interface ReportActivity {
+  category: string;
+  details: string;
+  occurredAt: Date;
 }
 
 interface UsageStats {
@@ -64,7 +71,9 @@ interface UsageStats {
   chatSessions: {
     total: number;
     recent: Awaited<ReturnType<typeof storage.getChatSessions>>;
+    awaitingReply: Awaited<ReturnType<typeof storage.getChatSessions>>;
   };
+  latestActivity: ReportActivity[];
 }
 
 async function getLeadsSince(since: Date): Promise<LeadReportData> {
@@ -73,11 +82,48 @@ async function getLeadsSince(since: Date): Promise<LeadReportData> {
   const allServiceLeads = await storage.getAllServiceLeads();
   const allSubscribers = await storage.getAllEmailSubscribers();
 
+  const latestActivity: ReportActivity[] = [];
+  const addLatest = (category: string, details: string, occurredAt: Date | string | null | undefined) => {
+    if (occurredAt) {
+      const date = new Date(occurredAt);
+      if (!Number.isNaN(date.getTime())) latestActivity.push({ category, details, occurredAt: date });
+    }
+  };
+  const latestContact = allContacts[0];
+  if (latestContact) {
+    addLatest(
+      'Contact form',
+      `${latestContact.name} · ${latestContact.email} · ${latestContact.message}`,
+      latestContact.createdAt,
+    );
+  }
+  const latestChatLead = allChatLeads[0];
+  if (latestChatLead) {
+    addLatest(
+      'Chat lead',
+      `${latestChatLead.name} · ${latestChatLead.contactMethod}: ${latestChatLead.contactValue} · ${latestChatLead.inquiry}`,
+      latestChatLead.createdAt,
+    );
+  }
+  const latestServiceLead = allServiceLeads[0];
+  if (latestServiceLead) {
+    addLatest(
+      'Service inquiry',
+      `${latestServiceLead.businessName || latestServiceLead.email} · ${latestServiceLead.serviceInterests?.join(', ') || 'Service inquiry'}${latestServiceLead.message ? ` · ${latestServiceLead.message}` : ''}`,
+      latestServiceLead.createdAt,
+    );
+  }
+  const latestSubscriber = allSubscribers[0];
+  if (latestSubscriber) {
+    addLatest('Email subscriber', latestSubscriber.email, latestSubscriber.subscribedAt);
+  }
+
   return {
     contactSubmissions: allContacts.filter(c => new Date(c.createdAt) > since),
     chatLeads: allChatLeads.filter(c => new Date(c.createdAt) > since),
     serviceLeads: allServiceLeads.filter(s => new Date(s.createdAt) > since),
     emailSubscribers: allSubscribers.filter(e => new Date(e.subscribedAt) > since),
+    latestActivity,
   };
 }
 
@@ -90,6 +136,31 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
   const totalScans = await storage.getDiagnosticScansCount();
   const totalSessions = await storage.getChatSessionsCount();
   const recentGrades = allGrades.filter(g => new Date(g.createdAt) > since);
+  const latestActivity: ReportActivity[] = [];
+  const latestGrade = allGrades[0];
+  if (latestGrade) {
+    latestActivity.push({
+      category: latestGrade.source === 'vibe2a' ? 'Vibe2A scan' : 'Grader scan',
+      details: `${latestGrade.url} · Score ${latestGrade.overallScore ?? 'not recorded'}`,
+      occurredAt: new Date(latestGrade.createdAt),
+    });
+  }
+  const latestDiagnostic = allScans[0];
+  if (latestDiagnostic) {
+    latestActivity.push({
+      category: 'Diagnostic scan',
+      details: latestDiagnostic.platform || 'Device diagnostic',
+      occurredAt: new Date(latestDiagnostic.scannedAt),
+    });
+  }
+  const latestChatSession = allSessions[0];
+  if (latestChatSession?.lastMessageAt) {
+    latestActivity.push({
+      category: 'Chat session',
+      details: `${latestChatSession.messageCount} messages · last message from ${latestChatSession.lastMessageRole || 'unknown'}${latestChatSession.lastMessageContent ? `: ${latestChatSession.lastMessageContent}` : ''}`,
+      occurredAt: new Date(latestChatSession.lastMessageAt),
+    });
+  }
 
   return {
     graderScans: {
@@ -107,7 +178,9 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
     chatSessions: {
       total: totalSessions,
       recent: allSessions.filter(s => s.lastMessageAt && new Date(s.lastMessageAt) > since),
+      awaitingReply: allSessions.filter(s => isChatAwaitingReply(s.lastMessageRole) && s.lastMessageAt),
     },
+    latestActivity,
   };
 }
 
@@ -153,6 +226,10 @@ function escapeHtml(value: string | null | undefined): string {
     .replace(/'/g, '&#x27;');
 }
 
+export function isChatAwaitingReply(lastMessageRole: string | null | undefined): boolean {
+  return lastMessageRole === 'user';
+}
+
 function generateLeadReportHtml(
   data: LeadReportData, 
   usageStats: UsageStats,
@@ -168,6 +245,31 @@ function generateLeadReportHtml(
     data.chatLeads.length + 
     data.serviceLeads.length + 
     data.emailSubscribers.length;
+  const recentActivityCount =
+    totalNewLeads +
+    usageStats.graderScans.recent.length +
+    usageStats.vibe2aScans.recent.length +
+    usageStats.diagnosticScans.recent.length +
+    usageStats.chatSessions.recent.length;
+  const latestActivityRows = [...data.latestActivity, ...usageStats.latestActivity]
+    .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())
+    .slice(0, 8)
+    .map((activity) => `
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+        <td style="padding: 12px; color: #22d3ee; white-space: nowrap;">${escapeHtml(activity.category)}</td>
+        <td style="padding: 12px; color: #cbd5e1; word-break: break-word;">${escapeHtml(activity.details.slice(0, 220))}${activity.details.length > 220 ? '…' : ''}</td>
+        <td style="padding: 12px; color: #94a3b8; font-size: 12px; white-space: nowrap;">${format(activity.occurredAt, 'MMM d, yyyy h:mm a')} · ${formatAge(activity.occurredAt, now)}</td>
+      </tr>
+    `).join('');
+  const awaitingReplyRows = usageStats.chatSessions.awaitingReply
+    .slice(0, 10)
+    .map((session) => `
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+        <td style="padding: 12px; color: #22d3ee; font-family: monospace; font-size: 12px;">${escapeHtml(session.sessionId.slice(0, 12))}…</td>
+        <td style="padding: 12px; color: #cbd5e1; word-break: break-word;">${escapeHtml((session.lastMessageContent || 'Visitor message').slice(0, 240))}${(session.lastMessageContent || '').length > 240 ? '…' : ''}</td>
+        <td style="padding: 12px; color: #fbbf24; font-size: 12px; white-space: nowrap;">${session.lastMessageAt ? `${format(new Date(session.lastMessageAt), 'MMM d, yyyy h:mm a')} · ${formatAge(new Date(session.lastMessageAt), now)}` : 'Time unavailable'}</td>
+      </tr>
+    `).join('');
 
   let contactRows = '';
   for (const contact of data.contactSubmissions.slice(0, 20)) {
@@ -461,11 +563,44 @@ function generateLeadReportHtml(
         </div>
         ` : ''}
 
-        ${totalNewLeads === 0 && usageStats.graderScans.recent.length === 0 && usageStats.vibe2aScans.recent.length === 0 && usageStats.diagnosticScans.recent.length === 0 && usageStats.chatSessions.recent.length === 0 ? `
-        <div style="text-align: center; padding: 40px; color: #64748b;">
-          <p style="font-size: 16px; margin: 0;">No new activity in this period.</p>
+        ${recentActivityCount === 0 ? `
+        <div style="background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.2); border-radius: 10px; padding: 20px; margin: 0 0 24px;">
+          <p style="font-size: 17px; font-weight: 600; color: #e2e8f0; margin: 0 0 8px;">A quiet reporting period</p>
+          <p style="font-size: 14px; line-height: 1.6; color: #94a3b8; margin: 0;">No new leads, scans, or chat activity were recorded between ${periodStart} and ${periodEnd}. The all-time totals above remain available, and the latest saved activity is listed below.</p>
         </div>
         ` : ''}
+
+        <div style="margin-bottom: 32px;">
+          <h2 style="color: #ffffff; font-size: 18px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
+            Latest recorded activity
+          </h2>
+          <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin: 0 0 12px;">Most recent saved item in each category, including activity before this report window.</p>
+          ${latestActivityRows ? `
+          <table style="width: 100%; border-collapse: collapse;">
+            <thead><tr style="border-bottom: 2px solid rgba(34, 211, 238, 0.3);">
+              <th style="padding: 10px 12px; text-align: left; color: #94a3b8; font-size: 12px;">Type</th>
+              <th style="padding: 10px 12px; text-align: left; color: #94a3b8; font-size: 12px;">Details</th>
+              <th style="padding: 10px 12px; text-align: left; color: #94a3b8; font-size: 12px;">When</th>
+            </tr></thead>
+            <tbody>${latestActivityRows}</tbody>
+          </table>` : '<p style="color: #94a3b8; padding: 12px 0;">No historical activity has been recorded yet.</p>'}
+        </div>
+
+        <div style="margin-bottom: 32px;">
+          <h2 style="color: #ffffff; font-size: 18px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
+            Chat sessions awaiting a reply (${usageStats.chatSessions.awaitingReply.length})
+          </h2>
+          <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin: 0 0 12px;">These sessions end with a visitor message and have no later saved assistant reply. Contact-form and service-lead reply status is not currently tracked.</p>
+          ${awaitingReplyRows ? `
+          <table style="width: 100%; border-collapse: collapse;">
+            <thead><tr style="border-bottom: 2px solid rgba(251, 191, 36, 0.3);">
+              <th style="padding: 10px 12px; text-align: left; color: #94a3b8; font-size: 12px;">Session</th>
+              <th style="padding: 10px 12px; text-align: left; color: #94a3b8; font-size: 12px;">Last visitor message</th>
+              <th style="padding: 10px 12px; text-align: left; color: #94a3b8; font-size: 12px;">When</th>
+            </tr></thead>
+            <tbody>${awaitingReplyRows}</tbody>
+          </table>` : '<p style="color: #94a3b8; padding: 12px 0;">No saved chat sessions currently appear to be awaiting an assistant reply.</p>'}
+        </div>
 
         <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 32px 0;">
         
@@ -506,7 +641,7 @@ async function sendLeadReport() {
     const envPrefix = process.env.NODE_ENV === 'production' ? '[PROD]' : '[DEV]';
     const subject = totalActivity > 0 
       ? `${envPrefix} TriFused Analytics: ${totalNewLeads} Leads, ${recentGraderScans} Grader, ${recentVibe2aScans} Vibe2A, ${usageStats.chatSessions.recent.length} Chats`
-      : `${envPrefix} TriFused Analytics: No New Activity`;
+      : `${envPrefix} TriFused Analytics: Quiet Period — Latest Activity Inside`;
 
     // Send to all recipients
     const sendPromises = REPORT_RECIPIENTS.map(recipient => 

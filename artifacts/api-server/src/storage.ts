@@ -142,6 +142,8 @@ export interface IStorage {
     messageCount: number;
     firstMessageAt: Date | null;
     lastMessageAt: Date | null;
+    lastMessageRole: string | null;
+    lastMessageContent: string | null;
     hasLead: boolean;
   }[]>;
   getChatLeadsWithSessionInfo(): Promise<(ChatLead & {
@@ -645,6 +647,8 @@ class Storage implements IStorage {
         messageCount: count(chatMessages.id),
         firstMessageAt: sql<Date>`MIN(${chatMessages.createdAt})`,
         lastMessageAt: sql<Date>`MAX(${chatMessages.createdAt})`,
+        lastMessageRole: sql<string | null>`(array_agg(${chatMessages.role} ORDER BY ${chatMessages.createdAt} DESC))[1]`,
+        lastMessageContent: sql<string | null>`(array_agg(${chatMessages.content} ORDER BY ${chatMessages.createdAt} DESC))[1]`,
       })
       .from(chatMessages)
       .groupBy(chatMessages.sessionId)

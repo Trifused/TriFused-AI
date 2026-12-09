@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { isChatAwaitingReply } from '../leadReportScheduler';
 
 describe('Lead Report Scheduler', () => {
   beforeEach(() => {
@@ -54,5 +55,11 @@ describe('Lead Report Scheduler', () => {
     expect(validateFromEmail('portal@Trifused.com')).toBe(VERIFIED_FROM_EMAIL);
     expect(validateFromEmail(undefined)).toBe(VERIFIED_FROM_EMAIL);
     expect(validateFromEmail('test@mailout1.trifused.com')).toBe('test@mailout1.trifused.com');
+  });
+
+  it('marks a chat as awaiting reply only when the last saved message is from the visitor', () => {
+    expect(isChatAwaitingReply('user')).toBe(true);
+    expect(isChatAwaitingReply('assistant')).toBe(false);
+    expect(isChatAwaitingReply(null)).toBe(false);
   });
 });
