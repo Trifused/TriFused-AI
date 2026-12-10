@@ -89,15 +89,16 @@ test("serves Vibe2A metadata at the branded root", async () => {
 test("new TriFused icons do not replace Vibe2A icons", async () => {
   const { applyVibe2AMetadata } = await import("./server-meta.mjs");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(html, /rel="icon" type="image\/svg\+xml" href="\/favicon\.svg\?v=fusion-1"/);
-  assert.match(html, /rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png\?v=fusion-1"/);
+  assert.match(html, /rel="icon" type="image\/png" href="\/favicon\.png\?v=logo-kit-1"/);
+  assert.match(html, /rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png\?v=logo-kit-1"/);
   const vibeHtml = applyVibe2AMetadata(html);
   assert.match(vibeHtml, /rel="icon" type="image\/png" href="\/vibe2a-icon\.png"/);
   assert.match(vibeHtml, /rel="apple-touch-icon" href="\/vibe2a-icon\.png"/);
-  assert.doesNotMatch(vibeHtml, /href="\/(?:favicon\.svg|apple-touch-icon\.png)/);
-  const svg = readFileSync(new URL("./public/favicon.svg", import.meta.url), "utf8");
-  assert.match(svg, /<title>TriFused<\/title>/);
-  assert.equal((svg.match(/<path /g) || []).length, 3);
+  assert.doesNotMatch(vibeHtml, /href="\/(?:favicon\.png|apple-touch-icon\.png)/);
+  const icon = readFileSync(new URL("./public/favicon.png", import.meta.url));
+  assert.equal(icon.subarray(1, 4).toString(), "PNG");
+  assert.equal(icon.readUInt32BE(16), 512);
+  assert.equal(icon.readUInt32BE(20), 512);
 });
 
 test("homepage social image points to real TriFused artwork with correct dimensions", () => {
@@ -107,7 +108,7 @@ test("homepage social image points to real TriFused artwork with correct dimensi
     'name="twitter:image" content="https://trifused.com/opengraph.png"',
     'property="og:image:type" content="image/png"',
     'property="og:image:width" content="1408"',
-    'property="og:image:height" content="768"',
+    'property="og:image:height" content="792"',
   ]) assert.ok(html.includes(tag), tag);
   assert.ok(!html.includes("https://trifused.com/og-image.png"));
   const imagePath = new URL("./public/opengraph.png", import.meta.url);
@@ -115,7 +116,7 @@ test("homepage social image points to real TriFused artwork with correct dimensi
   const png = readFileSync(imagePath);
   assert.equal(png.subarray(1, 4).toString(), "PNG");
   assert.equal(png.readUInt32BE(16), 1408);
-  assert.equal(png.readUInt32BE(20), 768);
+  assert.equal(png.readUInt32BE(20), 792);
 });
 
 test("legacy social image URL serves an image instead of SPA HTML", async () => {

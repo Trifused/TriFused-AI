@@ -55,7 +55,7 @@ export function Navbar() {
           className="text-2xl font-bold font-heading tracking-tighter flex items-center gap-2"
         >
           {showTriFusedMark && (
-            <img src={`${import.meta.env.BASE_URL}favicon.svg?v=fusion-1`} alt="" aria-hidden="true" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
+            <img src={`${import.meta.env.BASE_URL}favicon.png?v=logo-kit-1`} alt="" aria-hidden="true" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
           )}
           <span><span className="text-primary">Tri</span>Fused</span>
           <div 
