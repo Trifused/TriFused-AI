@@ -50,3 +50,17 @@ mtime_ms = 1796339301220
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:d05ee48a-aff6-4f9f-8e67-15ca10765ca9/5adae1f1-6131-4961-8a4b-944eb4269622/37507d8e-de00-4f80-b84f-ce251dfcea40"
 storage_version_token = "1796339766923376"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "qTMnZgKxiyhdKSasfOvtj"
+uri = "file://generated-artifacts/vibe2a-tech-event-flyer.pdf"
+type = "pdf"
+title = "Vibe2A Tech Event Flyer"
+description = "Print-ready US Letter PDF. The QR code points to the free Vibe2A site report with tech-event print campaign tags."
+logical_id = "61e4f138-5a14-43be-815f-0dbfe0893ffe"
+content_hash = "sha256:0cae4ea488bbe432bbc7d6411650d3313733621bc77dcac45479df17f7784479"
+size = 295326
+mtime_ms = 1797057466722
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:d05ee48a-aff6-4f9f-8e67-15ca10765ca9/61e4f138-5a14-43be-815f-0dbfe0893ffe/311e5b2b-8313-46ab-b38a-46379928d684"
+storage_version_token = "1797057479974216"
+content_type = "application/pdf"
