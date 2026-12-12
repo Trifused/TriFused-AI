@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
@@ -54,6 +54,7 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { useTranslation } from "react-i18next";
 import { useCart } from "@/context/cart-context";
 import { useSessionTracking } from "@/hooks/useSessionTracking";
+import { useRecordCampaignVisit } from "@workspace/api-client-react";
 
 interface Finding {
   category: string;
@@ -176,12 +177,51 @@ interface Vibe2AOffer {
 export default function Vibe2A() {
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<GradeResult | null>(null);
+  const recordCampaignVisit = useRecordCampaignVisit();
+  const campaignVisitAttempted = useRef(false);
   // Remove the server-injected static prerender block once React has mounted.
   // This prevents content duplication for JS-enabled users while keeping the
   // static HTML visible to search engine crawlers on the initial HTML response.
   useEffect(() => {
     document.getElementById('seo-prerender')?.remove();
   }, []);
+  useEffect(() => {
+    if (campaignVisitAttempted.current) return;
+    campaignVisitAttempted.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const source = params.get("utm_source")?.trim();
+    const medium = params.get("utm_medium")?.trim();
+    const campaign = params.get("utm_campaign")?.trim();
+    if (!source || !medium || !campaign) return;
+
+    const content = params.get("utm_content")?.trim() ?? "";
+    const dedupeKey = [
+      "vibe2a-campaign-visit",
+      source,
+      medium,
+      campaign,
+      content,
+      window.location.pathname,
+    ].join(":");
+
+    try {
+      if (window.sessionStorage.getItem(dedupeKey)) return;
+      window.sessionStorage.setItem(dedupeKey, "1");
+    } catch {
+      // Keep attribution available when browser storage is disabled.
+    }
+
+    recordCampaignVisit.mutate({
+      data: {
+        source,
+        medium,
+        campaign,
+        content,
+        landingPath: window.location.pathname,
+      },
+    });
+  }, [recordCampaignVisit.mutate]);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [useLighthouse, setUseLighthouse] = useState(false);

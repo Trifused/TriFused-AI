@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: campaign attribution
+    description: First-party campaign visit tracking
 paths:
   /healthz:
     get:
@@ -24,6 +26,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /campaign-visits:
+    post:
+      operationId: recordCampaignVisit
+      tags: [campaign attribution]
+      summary: Record a tagged landing visit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignVisitInput"
+      responses:
+        "200":
+          description: Visit counted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignVisitRecorded"
+        "400":
+          description: Invalid campaign visit
+        "429":
+          description: Rate limit exceeded
+  /admin/campaign-attribution:
+    get:
+      operationId: getCampaignAttribution
+      tags: [campaign attribution]
+      summary: Get aggregated campaign visit counts
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        "200":
+          description: Aggregated campaign attribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignAttributionStats"
+        "401":
+          description: Authentication required
+        "403":
+          description: Superuser access required
 components:
   schemas:
     HealthStatus:
@@ -33,4 +82,66 @@ components:
           type: string
       required:
         - status
+    CampaignVisitInput:
+      type: object
+      required: [source, medium, campaign, landingPath]
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 100
+        medium:
+          type: string
+          minLength: 1
+          maxLength: 100
+        campaign:
+          type: string
+          minLength: 1
+          maxLength: 150
+        content:
+          type: string
+          maxLength: 150
+          default: ""
+        landingPath:
+          type: string
+          minLength: 1
+          maxLength: 300
+          pattern: "^/(?!/)"
+    CampaignVisitRecorded:
+      type: object
+      required: [recorded]
+      properties:
+        recorded:
+          type: boolean
+    CampaignAttributionRow:
+      type: object
+      required: [source, medium, campaign, content, landingPath, visits, lastVisitDate]
+      properties:
+        source:
+          type: string
+        medium:
+          type: string
+        campaign:
+          type: string
+        content:
+          type: string
+        landingPath:
+          type: string
+        visits:
+          type: integer
+        lastVisitDate:
+          type: string
+          format: date
+    CampaignAttributionStats:
+      type: object
+      required: [days, totalVisits, campaigns]
+      properties:
+        days:
+          type: integer
+        totalVisits:
+          type: integer
+        campaigns:
+          type: array
+          items:
+            $ref: "#/components/schemas/CampaignAttributionRow"
 

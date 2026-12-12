@@ -55,6 +55,7 @@ export default function Privacy() {
               <li>IP addresses (for security, fraud prevention, and geolocation)</li>
               <li>Browser fingerprints and device information (for UX optimization and security)</li>
               <li>Interaction logs and usage analytics (pages viewed, features used, timestamps)</li>
+              <li>Campaign source, medium, campaign name, landing page, and daily visit totals for tagged links; these campaign totals are not linked to visitor IDs</li>
               <li>Cookies and similar tracking technologies (see Section 5)</li>
             </ul>
 

@@ -30,7 +30,13 @@ import { analyzeCanonicalization } from "../canonicalizationService";
 import { analyzeAEOReadiness, AEOReadinessResult } from "../aeoReadinessService";
 import { getStripePublishableKey, getUncachableStripeClient } from "../stripeClient";
 import { db } from "@workspace/db";
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, gte, max, sum, desc } from "drizzle-orm";
+import { campaignVisits } from "@workspace/db";
+import {
+  GetCampaignAttributionQueryParams,
+  GetCampaignAttributionResponse,
+  RecordCampaignVisitBody,
+} from "@workspace/api-zod";
 
 import { getReportSettings, updateReportSettings, sendLeadReport } from "../leadReportScheduler";
 import { apiKeyAuth, optionalApiKeyAuth, apiRateLimit, generalApiRateLimit, strictRateLimit, expensiveOperationRateLimit, getTierLimits } from "../rateLimitMiddleware";
@@ -2391,6 +2397,109 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Reset circuit breaker error:", error);
       res.status(500).json({ error: "Failed to reset circuit breaker" });
+    }
+  });
+
+  app.post("/api/campaign-visits", generalApiRateLimit, async (req: any, res: Response): Promise<void> => {
+    const parsed = RecordCampaignVisitBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid campaign visit" });
+      return;
+    }
+
+    try {
+      const visit = parsed.data;
+      await db
+        .insert(campaignVisits)
+        .values({
+          source: visit.source,
+          medium: visit.medium,
+          campaign: visit.campaign,
+          content: visit.content,
+          landingPath: visit.landingPath,
+        })
+        .onConflictDoUpdate({
+          target: [
+            campaignVisits.source,
+            campaignVisits.medium,
+            campaignVisits.campaign,
+            campaignVisits.content,
+            campaignVisits.landingPath,
+            campaignVisits.visitDate,
+          ],
+          set: {
+            visitCount: sql`${campaignVisits.visitCount} + 1`,
+          },
+        });
+
+      res.json({ recorded: true });
+    } catch (error) {
+      req.log.error({ error }, "Failed to record campaign visit");
+      res.status(500).json({ error: "Failed to record campaign visit" });
+    }
+  });
+
+  app.get("/api/admin/campaign-attribution", isAuthenticated, isSuperuser, async (req: any, res: Response): Promise<void> => {
+    const parsed = GetCampaignAttributionQueryParams.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid date range" });
+      return;
+    }
+
+    try {
+      const days = parsed.data.days;
+      const cutoff = new Date();
+      cutoff.setUTCDate(cutoff.getUTCDate() - days + 1);
+      const cutoffDate = cutoff.toISOString().slice(0, 10);
+      const dateFilter = gte(campaignVisits.visitDate, cutoffDate);
+      const [totals] = await db
+        .select({
+          totalVisits: sql<number>`coalesce(sum(${campaignVisits.visitCount}), 0)::int`,
+        })
+        .from(campaignVisits)
+        .where(dateFilter);
+
+      const rows = await db
+        .select({
+          source: campaignVisits.source,
+          medium: campaignVisits.medium,
+          campaign: campaignVisits.campaign,
+          content: campaignVisits.content,
+          landingPath: campaignVisits.landingPath,
+          visits: sql<number>`sum(${campaignVisits.visitCount})::int`,
+          lastVisitDate: max(campaignVisits.visitDate),
+        })
+        .from(campaignVisits)
+        .where(dateFilter)
+        .groupBy(
+          campaignVisits.source,
+          campaignVisits.medium,
+          campaignVisits.campaign,
+          campaignVisits.content,
+          campaignVisits.landingPath,
+        )
+        .orderBy(desc(sql`sum(${campaignVisits.visitCount})`))
+        .limit(100);
+
+      const response = GetCampaignAttributionResponse.parse({
+        days,
+        totalVisits: totals?.totalVisits ?? 0,
+        campaigns: rows.map((row) => ({
+          ...row,
+          lastVisitDate: row.lastVisitDate,
+        })),
+      });
+
+      res.json({
+        ...response,
+        campaigns: response.campaigns.map((row) => ({
+          ...row,
+          lastVisitDate: row.lastVisitDate.toISOString().slice(0, 10),
+        })),
+      });
+    } catch (error) {
+      req.log.error({ error }, "Failed to fetch campaign attribution");
+      res.status(500).json({ error: "Failed to fetch campaign attribution" });
     }
   });
 

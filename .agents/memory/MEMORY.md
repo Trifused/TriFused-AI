@@ -6,3 +6,4 @@
 - [Security upgrade compatibility](security-upgrade-compatibility.md) — clean audits do not prove transitive overrides work; test the consuming parent's module boundary.
 - [TriFused logo eligibility](trifused-logo-eligibility.md) — user stated the logo is not a registered trademark; confirm current eligibility before choosing a BIMI certificate.
 - [Vibe2A video scope](vibe2a-video-scope.md) — keep the free report-card explainer separate from the priced one-year campaign.
+- [Campaign visit privacy](campaign-visit-privacy.md) — attribute tagged visits with daily aggregates, not stored visitor IDs or per-visit records.

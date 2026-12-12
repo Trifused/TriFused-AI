@@ -68,6 +68,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getGetCampaignAttributionQueryKey, useGetCampaignAttribution } from "@workspace/api-client-react";
 import { SocialPreviewCard } from "@/components/ui/social-preview-card";
 import { getProductShareDescription } from "@/lib/share-product";
 import { ObjectUploader } from "@/components/ObjectUploader";
@@ -435,6 +436,20 @@ export default function Admin() {
     },
     enabled: isAuthenticated && user?.role === 'superuser' && activeTab === 'analytics',
   });
+
+  const {
+    data: campaignAttribution,
+    isLoading: campaignAttributionLoading,
+    isError: campaignAttributionError,
+  } = useGetCampaignAttribution(
+    { days: 30 },
+    {
+      query: {
+        enabled: isAuthenticated && user?.role === "superuser" && activeTab === "analytics",
+        queryKey: getGetCampaignAttributionQueryKey({ days: 30 }),
+      },
+    },
+  );
 
   const { data: productionAnalytics, isLoading: productionAnalyticsLoading } = useQuery<{
     httpStatusesByHour: Array<{ hour: string; status_code: number; count: string }>;
@@ -2286,6 +2301,62 @@ export default function Admin() {
                 </div>
               ) : (
                 <>
+                  <section className="glass-panel rounded-2xl overflow-hidden" aria-labelledby="campaign-attribution-title">
+                    <div className="p-4 border-b border-white/5 bg-white/5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 id="campaign-attribution-title" className="text-xl font-semibold text-white flex items-center gap-2">
+                            <Activity className="w-5 h-5 text-cyan-400" />
+                            Campaign landing visits
+                          </h2>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Tagged visits in the last 30 days. Counts are aggregated by campaign and day; no visitor IDs are stored here.
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-2xl font-bold text-cyan-400" data-testid="text-campaign-visits-total">
+                            {(campaignAttribution?.totalVisits ?? 0).toLocaleString()}
+                          </div>
+                          <div className="text-xs text-muted-foreground">landing visits</div>
+                        </div>
+                      </div>
+                    </div>
+                    {campaignAttributionLoading ? (
+                      <div className="p-8 text-center text-muted-foreground">Loading campaign visits...</div>
+                    ) : campaignAttributionError ? (
+                      <div className="p-8 text-center text-red-300">Campaign visit data could not be loaded.</div>
+                    ) : campaignAttribution?.campaigns.length ? (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="text-left text-muted-foreground">
+                            <tr>
+                              <th className="p-3 font-medium">Campaign</th>
+                              <th className="p-3 font-medium">Source / medium</th>
+                              <th className="p-3 font-medium">Landing page</th>
+                              <th className="p-3 text-right font-medium">Visits</th>
+                              <th className="p-3 text-right font-medium">Last seen</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {campaignAttribution.campaigns.map((campaign, index) => (
+                              <tr key={`${campaign.source}-${campaign.medium}-${campaign.campaign}-${campaign.content}-${campaign.landingPath}`} data-testid={`row-campaign-visit-${index}`}>
+                                <td className="p-3 text-white">{campaign.campaign}{campaign.content ? <span className="block text-xs text-muted-foreground">{campaign.content}</span> : null}</td>
+                                <td className="p-3 text-muted-foreground">{campaign.source} / {campaign.medium}</td>
+                                <td className="p-3 font-mono text-xs text-muted-foreground">{campaign.landingPath}</td>
+                                <td className="p-3 text-right font-semibold text-cyan-400">{campaign.visits.toLocaleString()}</td>
+                                <td className="p-3 text-right text-muted-foreground">{campaign.lastVisitDate}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center text-muted-foreground" data-testid="text-campaign-visits-empty">
+                        No tagged campaign visits recorded in this period yet.
+                      </div>
+                    )}
+                  </section>
+
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}

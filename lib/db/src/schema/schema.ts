@@ -3,6 +3,9 @@ import { pgTable, text, varchar, timestamp, integer, index, jsonb } from "drizzl
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
+export { campaignVisits, insertCampaignVisitSchema } from "./campaign-visits";
+export type { CampaignVisit, InsertCampaignVisit } from "./campaign-visits";
+
 // Session storage table for Replit Auth
 export const sessions = pgTable(
   "sessions",
