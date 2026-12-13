@@ -26,6 +26,36 @@ const MIME_TYPES = {
   ".xml": "application/xml; charset=utf-8",
 };
 
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https: wss:",
+  "frame-src 'self' https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://js.stripe.com https://hooks.stripe.com",
+  "form-action 'self' https://checkout.stripe.com",
+  "frame-ancestors 'none'",
+].join("; ");
+
+function securityHeaders(pathname) {
+  const isEmbeddableGrade = pathname.startsWith("/grade/");
+  const contentSecurityPolicy = isEmbeddableGrade
+    ? CONTENT_SECURITY_POLICY.replace(
+        "frame-ancestors 'none'",
+        "frame-ancestors https:",
+      )
+    : CONTENT_SECURITY_POLICY;
+
+  return {
+    "Content-Security-Policy": contentSecurityPolicy,
+    "X-Content-Type-Options": "nosniff",
+    ...(isEmbeddableGrade ? {} : { "X-Frame-Options": "DENY" }),
+  };
+}
+
 function safeFilePath(publicDir, pathname) {
   let decodedPath;
   try {
@@ -48,13 +78,19 @@ export function createWebServer({ publicDir }) {
   const baseIndexHtml = readFileSync(indexPath, "utf8");
 
   return createServer((req, res) => {
+    const requestUrl = new URL(req.url || "/", "http://localhost");
+    const writeHead = (status, headers = {}) =>
+      res.writeHead(status, {
+        ...securityHeaders(requestUrl.pathname),
+        ...headers,
+      });
+
     if (req.method !== "GET" && req.method !== "HEAD") {
-      res.writeHead(405, { Allow: "GET, HEAD" });
+      writeHead(405, { Allow: "GET, HEAD" });
       res.end();
       return;
     }
 
-    const requestUrl = new URL(req.url || "/", "http://localhost");
     // Keep previously shared cards and saved scan results working.
     const assetPath = requestUrl.pathname === "/og-image.png"
       ? "/opengraph.png" : requestUrl.pathname;
@@ -75,7 +111,6 @@ export function createWebServer({ publicDir }) {
           : "public, max-age=3600",
         "Last-Modified": stat.mtime.toUTCString(),
         "Accept-Ranges": "bytes",
-        "X-Content-Type-Options": "nosniff",
       };
       const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
 
@@ -89,7 +124,7 @@ export function createWebServer({ publicDir }) {
           end < start ||
           end >= stat.size
         ) {
-          res.writeHead(416, {
+          writeHead(416, {
             ...baseHeaders,
             "Content-Range": `bytes */${stat.size}`,
           });
@@ -97,7 +132,7 @@ export function createWebServer({ publicDir }) {
           return;
         }
 
-        res.writeHead(206, {
+        writeHead(206, {
           ...baseHeaders,
           "Content-Length": end - start + 1,
           "Content-Range": `bytes ${start}-${end}/${stat.size}`,
@@ -110,7 +145,7 @@ export function createWebServer({ publicDir }) {
         return;
       }
 
-      res.writeHead(200, {
+      writeHead(200, {
         ...baseHeaders,
         "Content-Length": stat.size,
       });
@@ -128,11 +163,10 @@ export function createWebServer({ publicDir }) {
       ? applyVibe2AMetadata(baseIndexHtml)
       : baseIndexHtml;
 
-    res.writeHead(200, {
+    writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-cache, no-store, must-revalidate",
       "Content-Length": Buffer.byteLength(html),
-      "X-Content-Type-Options": "nosniff",
     });
     res.end(req.method === "HEAD" ? undefined : html);
   });

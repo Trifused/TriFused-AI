@@ -53,6 +53,24 @@ Strict-Transport-Security: max-age=31536000
 Referrer-Policy: strict-origin-when-cross-origin`}
             />
           </div>
+
+          <div className="glass-panel p-6 rounded-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <Shield className="w-6 h-6 text-primary" />
+              <h3 className="text-lg font-semibold text-white">Report a Security Issue</h3>
+            </div>
+            <p className="text-muted-foreground">
+              If you believe you have found a security vulnerability affecting a TriFused
+              website or service, report it privately through our{" "}
+              <a href="https://trifused.com/#contact" className="text-primary hover:underline">
+                contact form
+              </a>
+              . Include the affected URL, the potential impact, and clear steps to reproduce
+              the issue. Avoid accessing other people&apos;s data, disrupting services, or
+              sharing vulnerability details publicly before we have had a chance to review
+              them.
+            </p>
+          </div>
         </div>
       </DocsSection>
 

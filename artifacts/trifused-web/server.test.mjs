@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
@@ -57,6 +57,11 @@ async function withServer(run) {
     await writeFile(path.join(publicDir, "app-ABC123.js"), "console.log('ok')");
     await writeFile(path.join(publicDir, "video.mp4"), "0123456789");
     await writeFile(path.join(publicDir, "opengraph.png"), "image fixture");
+    await mkdir(path.join(publicDir, ".well-known"));
+    await writeFile(
+      path.join(publicDir, ".well-known", "security.txt"),
+      "Contact: https://trifused.com/#contact\n",
+    );
     server = createWebServer({ publicDir });
   } catch {
     await rm(publicDir, { recursive: true, force: true });
@@ -142,6 +147,33 @@ test("keeps TriFused root metadata unchanged", async () => {
   await withServer(async (server) => {
     const response = await requestServer(server, { host: "trifused.com" });
     assert.equal(response.body, BASE_HTML);
+    assert.match(response.headers["content-security-policy"], /default-src 'self'/);
+    assert.match(response.headers["content-security-policy"], /frame-ancestors 'none'/);
+    assert.equal(response.headers["x-frame-options"], "DENY");
+    assert.equal(response.headers["x-content-type-options"], "nosniff");
+  });
+});
+
+test("serves a machine-readable security contact file", async () => {
+  await withServer(async (server) => {
+    const response = await requestServer(
+      server,
+      { host: "trifused.com" },
+      "/.well-known/security.txt",
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["content-type"], "text/plain; charset=utf-8");
+    assert.match(response.body, /^Contact: https:\/\/trifused\.com\/#contact/m);
+    assert.doesNotMatch(response.body, /<!DOCTYPE html>/);
+  });
+});
+
+test("allows HTTPS framing only on the public grade embed route", async () => {
+  await withServer(async (server) => {
+    const response = await requestServer(server, { host: "trifused.com" }, "/grade/example");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["x-frame-options"], undefined);
+    assert.match(response.headers["content-security-policy"], /frame-ancestors https:/);
   });
 });
 
