@@ -507,7 +507,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
-        <div className="container mx-auto px-4 py-20 text-center">
+        <div className="container mx-auto px-4 pt-36 pb-20 text-center">
           <h1 className="text-3xl font-bold text-white mb-4">Report Not Found</h1>
           <p className="text-muted-foreground">This report link may have expired or is invalid.</p>
           <Button className="mt-6" onClick={() => window.location.href = "/grader"}>
@@ -524,7 +524,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
       {result.overallScore >= 90 && <Fireworks duration={5000} />}
       <Navbar />
       
-      <main className="container mx-auto px-4 pt-24 pb-12">
+      <main className="container mx-auto px-4 pt-36 pb-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
