@@ -49,6 +49,7 @@ Report: https://vibe2a.com/report/abc123
 - [CLI Command Reference](/docs/cli) — All flags, JSON output, and exit codes.
 - [Public API Reference](/docs/api) — Call \`GET\` or \`POST /api/v1/grade\` directly.
 - [Report Guide](/docs/report-guide) — What each category checks and how to fix common issues.
+- [GitHub Action Guide](/docs/github-action) — Grade every PR and gate merges with a pass threshold.
 - [Platform Guides](/docs/platforms) — Grade, fix, and redeploy on Replit, Vercel, Netlify, and Cloudflare Pages.
 - [Troubleshooting](/docs/troubleshooting) — Unreachable sites, JS-only pages, and rate limits.
 `,
@@ -258,6 +259,50 @@ curl -X POST https://vibe2a.com/api/v1/grade \\
 
 - **Checks:** Heading hierarchy (\`h1\`–\`h6\`), semantic landmarks (\`header\`, \`main\`, \`nav\`, \`footer\`), and image \`alt\` attributes.
 - **Fast win:** Use one \`<h1>\`, wrap primary content in \`<main>\`, and add descriptive \`alt\` text to every content image.
+`,
+  },
+  {
+    slug: "github-action",
+    title: "GitHub Action Guide — Vibe2A Docs",
+    navTitle: "GitHub Action",
+    description:
+      "Run Vibe2A automatically on every pull request or deployment, comment the scorecard on PRs, and gate merges with fail-under.",
+    markdown: `# Vibe2A GitHub Action Guide
+
+> Grade every preview or production URL automatically on pull requests and deployments, post an updating scorecard comment, and optionally fail checks below your target score.
+
+## Copy-paste workflow (\`.github/workflows/vibe2a.yml\`)
+
+\`\`\`yaml
+name: Vibe2A Website Grade
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  vibe2a-grade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Grade live URL with Vibe2A
+        uses: ./.github/actions/vibe2a
+        with:
+          url: "https://yourdomain.com"
+          fail-under: "80"
+          api-key: \${{ secrets.VIBE2A_API_KEY }}
+\`\`\`
+
+## Setting a pass threshold
+
+- Set \`fail-under\` to any number between \`0\` and \`100\` (for example \`80\` or \`85\`).
+- When the site scores below \`fail-under\`, the workflow step fails with a clear message and still posts the PR scorecard showing which issues to fix.
+- Re-running the workflow updates the existing Vibe2A PR comment instead of creating duplicate comments.
 `,
   },
   {

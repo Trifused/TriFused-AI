@@ -1,0 +1,49 @@
+name: "Vibe2A Website Grader by TriFused"
+description: "Grade a live preview or production URL for SEO, security, performance, and AI readiness, comment the scorecard on PRs, and optionally gate merges with fail-under."
+author: "TriFused"
+branding:
+  icon: "award"
+  color: "green"
+
+inputs:
+  url:
+    description: "Live HTTP or HTTPS website URL to grade (e.g. https://preview.example.com)"
+    required: true
+  fail-under:
+    description: "Optional minimum overall score (0-100). Fails the step if the score is below this threshold."
+    required: false
+    default: ""
+  api-key:
+    description: "Optional Vibe2A/TriFused API key for higher rate limits (store in GitHub Secrets)"
+    required: false
+    default: ""
+  api-url:
+    description: "Override the Vibe2A API base URL"
+    required: false
+    default: "https://vibe2a.com"
+  refresh:
+    description: "Set to 'true' to bypass the 10-minute result cache and run a fresh scan"
+    required: false
+    default: "false"
+  comment-on-pr:
+    description: "Post or update a Vibe2A scorecard comment on pull requests ('true' or 'false')"
+    required: false
+    default: "true"
+  github-token:
+    description: "GitHub token used to post or update PR comments (requires pull-requests: write)"
+    required: false
+    default: "${{ github.token }}"
+
+outputs:
+  score:
+    description: "Overall Vibe2A score (0-100)"
+  grade:
+    description: "Overall letter grade (A-F)"
+  report-url:
+    description: "Shareable Vibe2A report URL"
+  passed:
+    description: "Whether the scan met the fail-under threshold ('true' or 'false')"
+
+runs:
+  using: "node20"
+  main: "index.mjs"

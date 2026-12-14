@@ -1,0 +1,25 @@
+name: Vibe2A Website Grade
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  vibe2a-grade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Grade live URL with Vibe2A
+        id: vibe2a
+        uses: ./.github/actions/vibe2a
+        with:
+          url: "https://your-preview-or-production-url.com"
+          fail-under: "80"
+          api-key: ${{ secrets.VIBE2A_API_KEY }}
+          comment-on-pr: "true"
+          github-token: ${{ secrets.GITHUB_TOKEN }}

@@ -81,6 +81,7 @@ export const VIBE2A_LLMS_TXT = `# Vibe2A by TriFused
 - [CLI Command Reference](https://vibe2a.com/docs/cli) ([Markdown](https://vibe2a.com/docs/cli.md))
 - [Public API Reference](https://vibe2a.com/docs/api) ([Markdown](https://vibe2a.com/docs/api.md))
 - [Report Guide](https://vibe2a.com/docs/report-guide) ([Markdown](https://vibe2a.com/docs/report-guide.md))
+- [GitHub Action Guide](https://vibe2a.com/docs/github-action) ([Markdown](https://vibe2a.com/docs/github-action.md))
 - [Platform Guides (Replit, Vercel, Netlify, Cloudflare)](https://vibe2a.com/docs/platforms) ([Markdown](https://vibe2a.com/docs/platforms.md))
 - [Troubleshooting](https://vibe2a.com/docs/troubleshooting) ([Markdown](https://vibe2a.com/docs/troubleshooting.md))
 
@@ -195,6 +196,12 @@ export const VIBE2A_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
   </url>
   <url>
     <loc>https://vibe2a.com/docs/report-guide</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/github-action</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
