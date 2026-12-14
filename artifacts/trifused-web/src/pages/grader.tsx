@@ -1127,7 +1127,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                               { label: "Structured Data", score: result.aiReadinessBreakdown.structuredData, desc: "JSON-LD / OpenGraph" },
                               { label: "MCP Compliance", score: result.aiReadinessBreakdown.mcpCompliance, desc: "/.well-known/mcp" },
                               { label: "Crawlability", score: result.aiReadinessBreakdown.crawlability, desc: "robots.txt / llms.txt" },
-                              ...(result.aiReadinessBreakdown.webmcp != null ? [{ label: "WebMCP", score: result.aiReadinessBreakdown.webmcp, desc: "/.well-known/webmcp" }] : []),
+                              ...(result.aiReadinessBreakdown.webmcp != null ? [{ label: "WebMCP", score: result.aiReadinessBreakdown.webmcp, desc: "Browser agent tools (optional)" }] : []),
                               ...(result.aiReadinessBreakdown.agentAccessibility != null ? [{ label: "Agent Access.", score: result.aiReadinessBreakdown.agentAccessibility, desc: "ARIA landmarks / alt text" }] : []),
                             ].map(({ label, score, desc }) => (
                               <div key={label} className="p-2 bg-black/30 rounded-lg">

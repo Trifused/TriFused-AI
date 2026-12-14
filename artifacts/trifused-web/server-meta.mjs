@@ -115,36 +115,23 @@ Disallow: /portal/
 Allow: /api/mcp
 Disallow: /api/
 
-# AI crawlers explicitly welcome
+# AI crawlers explicitly welcome. A crawler named in its own group ignores the
+# "*" group, so the private-path rules are repeated here.
 User-agent: GPTBot
-Allow: /
-
 User-agent: OAI-SearchBot
-Allow: /
-
 User-agent: ChatGPT-User
-Allow: /
-
 User-agent: ClaudeBot
-Allow: /
-
-User-agent: Claude-Web
-Allow: /
-
-User-agent: Anthropic-AI
-Allow: /
-
+User-agent: Claude-SearchBot
+User-agent: Claude-User
 User-agent: PerplexityBot
-Allow: /
-
+User-agent: Perplexity-User
 User-agent: Google-Extended
-Allow: /
-
 User-agent: Applebot-Extended
-Allow: /
-
 User-agent: CCBot
 Allow: /
+Disallow: /portal/
+Allow: /api/mcp
+Disallow: /api/
 
 # Sitemap and AI discovery
 Sitemap: https://vibe2a.com/sitemap.xml

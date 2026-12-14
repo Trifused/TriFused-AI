@@ -1,5 +1,13 @@
 import * as cheerio from 'cheerio';
 import { validateUrlForSSRF, pinnedFetchFull } from './utils/ssrfProtection';
+import {
+  AI_CRAWLERS,
+  collectJsonLdTypes,
+  hasSpecificGroup,
+  isPathAllowed,
+  looksLikeHtmlPage,
+  parseRobotsTxt,
+} from './utils/aiReadinessHelpers';
 
 export interface AIReadinessFinding {
   category: 'ai-readiness';
@@ -289,10 +297,10 @@ export async function getServerSideProps() {
         const parsed = JSON.parse(content);
         validJsonLd++;
         
-        const type = parsed['@type'] || (Array.isArray(parsed) ? parsed[0]?.['@type'] : null);
-        if (type === 'Organization' || type === 'LocalBusiness') hasOrganization = true;
-        if (type === 'WebSite') hasWebsite = true;
-        if (type === 'WebPage' || type === 'Article') hasWebPage = true;
+        const types = collectJsonLdTypes(parsed);
+        if (['Organization', 'LocalBusiness', 'Corporation', 'NGO', 'EducationalOrganization', 'GovernmentOrganization'].some((t) => types.has(t))) hasOrganization = true;
+        if (types.has('WebSite')) hasWebsite = true;
+        if (['WebPage', 'Article', 'BlogPosting', 'NewsArticle'].some((t) => types.has(t))) hasWebPage = true;
       } catch {
         findings.push({
           category: 'ai-readiness',
@@ -413,10 +421,12 @@ export async function getServerSideProps() {
       timeoutMs: 5000,
     });
     
-    if (mcpResponse.ok) {
+    const mcpBody = mcpResponse.ok ? await mcpResponse.text() : '';
+    // An HTML page here is the site's catch-all fallback, not an MCP endpoint.
+    if (mcpResponse.ok && !looksLikeHtmlPage(mcpResponse.headers['content-type'], mcpBody)) {
       hasMcpEndpoint = true;
       try {
-        const mcpData = await mcpResponse.json();
+        const mcpData = JSON.parse(mcpBody);
         if (mcpData.name && mcpData.tools) {
           findings.push({
             category: 'ai-readiness',
@@ -478,108 +488,67 @@ export async function getServerSideProps() {
   // 3b. WEBMCP ENDPOINT (Lighthouse Agentic Browsing)
   // ========================================
 
+  // WebMCP is a proposed browser JavaScript API (document/navigator.modelContext
+  // .registerTool), not a file at a fixed URL, and Lighthouse reports it as
+  // informational / not applicable when absent. So it is a bonus, never a penalty.
   let hasWebMcpEndpoint = false;
-  try {
-    if (!baseResolvedIp) throw new Error('baseUrl SSRF validation failed');
-    const webMcpResponse = await pinnedFetchFull(`${baseUrl}/.well-known/webmcp`, baseResolvedIp, {
-      method: 'GET',
-      timeoutMs: 5000,
-    });
-
-    if (webMcpResponse.ok) {
-      const webMcpText = await webMcpResponse.text();
-      try {
-        const webMcpData = JSON.parse(webMcpText);
-        const hasTools = Array.isArray(webMcpData?.tools) && webMcpData.tools.length > 0;
-        const hasName = typeof webMcpData?.name === 'string' && webMcpData.name.trim().length > 0;
-        const hasDescription = typeof webMcpData?.description === 'string' && webMcpData.description.trim().length > 0;
-        const isSchemaValid = hasTools && hasName && hasDescription;
-        hasWebMcpEndpoint = true;
-        if (isSchemaValid) {
-          findings.push({
-            category: 'ai-readiness',
-            subcategory: 'webmcp',
-            issue: `WebMCP endpoint registered with ${webMcpData.tools.length} tool(s)`,
-            impact: 'Passes Lighthouse agentic-browsing webmcp-registered-tools audit — AI agents can discover your actions',
-            priority: 'optional',
-            howToFix: '',
-            passed: true,
-          });
-          webmcpScore += 10;
-          crawlabilityScore += 5;
-        } else {
-          const missingFields: string[] = [];
-          if (!hasName) missingFields.push('"name"');
-          if (!hasDescription) missingFields.push('"description"');
-          if (!hasTools) missingFields.push('"tools" array with at least one entry');
-          findings.push({
-            category: 'ai-readiness',
-            subcategory: 'webmcp',
-            issue: `/.well-known/webmcp found but schema is incomplete (missing: ${missingFields.join(', ')})`,
-            impact: 'Lighthouse webmcp-registered-tools audit may fail — the tools array, name, and description are required',
-            priority: 'important',
-            howToFix: 'Ensure your /.well-known/webmcp response includes name, description, and a tools array',
-            codeExample: `// /.well-known/webmcp
-{
-  "name": "your-site",
-  "description": "Your site description",
-  "tools": [
-    { "name": "search", "description": "Search your site content" }
-  ]
-}`,
-            passed: false,
-          });
-          webmcpScore -= 20;
-        }
-      } catch {
-        findings.push({
-          category: 'ai-readiness',
-          subcategory: 'webmcp',
-          issue: '/.well-known/webmcp endpoint returns invalid JSON',
-          impact: 'AI agents cannot parse your WebMCP configuration',
-          priority: 'important',
-          howToFix: 'Return valid JSON from /.well-known/webmcp',
-          passed: false,
-        });
-        webmcpScore -= 15;
-      }
-    } else {
-      findings.push({
-        category: 'ai-readiness',
-        subcategory: 'webmcp',
-        issue: 'No WebMCP endpoint found (/.well-known/webmcp)',
-        impact: 'Lighthouse agentic-browsing webmcp-registered-tools audit will fail — WebMCP is distinct from /.well-known/mcp',
-        priority: 'important',
-        howToFix: 'Implement a /.well-known/webmcp endpoint exposing a "tools" array for browser-native AI agent discovery',
-        codeExample: `// /.well-known/webmcp
-{
-  "tools": [
-    { "name": "search", "description": "Search site content" },
-    { "name": "contact", "description": "Submit a contact enquiry" }
-  ]
-}`,
-        passed: false,
+  const pageScripts = [rawHtml, renderedHtml || ''].join('\n');
+  const registersWebMcpTools = /\bmodelContext\b[\s\S]{0,300}?\bregisterTool\s*\(/.test(pageScripts);
+  let webMcpManifestTools = 0;
+  if (!registersWebMcpTools) {
+    try {
+      if (!baseResolvedIp) throw new Error('baseUrl SSRF validation failed');
+      const webMcpResponse = await pinnedFetchFull(`${baseUrl}/.well-known/webmcp`, baseResolvedIp, {
+        method: 'GET',
+        timeoutMs: 5000,
       });
-      webmcpScore -= 30;
+      const body = webMcpResponse.ok ? await webMcpResponse.text() : '';
+      if (webMcpResponse.ok && !looksLikeHtmlPage(webMcpResponse.headers['content-type'], body)) {
+        const data = JSON.parse(body);
+        if (Array.isArray(data?.tools)) webMcpManifestTools = data.tools.length;
+      }
+    } catch {
+      // No manifest, or not JSON: treated as "no WebMCP", which is not penalised.
     }
-  } catch {
+  }
+
+  if (registersWebMcpTools || webMcpManifestTools > 0) {
+    hasWebMcpEndpoint = true;
     findings.push({
       category: 'ai-readiness',
       subcategory: 'webmcp',
-      issue: 'No WebMCP endpoint found (/.well-known/webmcp)',
-      impact: 'Lighthouse agentic-browsing webmcp-registered-tools audit will fail — WebMCP is distinct from /.well-known/mcp',
-      priority: 'important',
-      howToFix: 'Implement a /.well-known/webmcp endpoint exposing a "tools" array for browser-native AI agent discovery',
-      codeExample: `// /.well-known/webmcp
-{
-  "tools": [
-    { "name": "search", "description": "Search site content" },
-    { "name": "contact", "description": "Submit a contact enquiry" }
-  ]
-}`,
+      issue: registersWebMcpTools
+        ? 'WebMCP tools registered in page script (modelContext.registerTool)'
+        : `WebMCP tool manifest found with ${webMcpManifestTools} tool(s)`,
+      impact: 'Browser-based AI agents can discover and call your site actions directly',
+      priority: 'optional',
+      howToFix: '',
+      passed: true,
+    });
+    webmcpScore += 10;
+    crawlabilityScore += 5;
+  } else {
+    findings.push({
+      category: 'ai-readiness',
+      subcategory: 'webmcp',
+      issue: 'No WebMCP tools registered (optional, emerging standard)',
+      impact: 'Browser-based AI agents cannot call your site actions directly. WebMCP is still a draft, so this does not lower your score.',
+      priority: 'optional',
+      howToFix: 'If your site has actions agents should perform (search, booking, checkout), register them with the WebMCP API in page script',
+      codeExample: `<script>
+  const mc = document.modelContext ?? navigator.modelContext;
+  mc?.registerTool({
+    name: "search",
+    description: "Search site content",
+    inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+    async execute({ query }) {
+      const res = await fetch("/api/search?q=" + encodeURIComponent(query));
+      return { content: [{ type: "text", text: await res.text() }] };
+    },
+  });
+</script>`,
       passed: false,
     });
-    webmcpScore -= 30;
   }
 
   try {
@@ -589,9 +558,10 @@ export async function getServerSideProps() {
       timeoutMs: 5000,
     });
     
-    if (llmsResponse.ok) {
+    const llmsContent = llmsResponse.ok ? await llmsResponse.text() : '';
+    // An HTML page here is the site's catch-all fallback, not an llms.txt file.
+    if (llmsResponse.ok && llmsContent.trim() && !looksLikeHtmlPage(llmsResponse.headers['content-type'], llmsContent)) {
       hasLlmsTxt = true;
-      const llmsContent = await llmsResponse.text();
 
       // Lighthouse agentic-browsing llms-txt checks: H1 header AND links required
       const hasH1 = /^# /m.test(llmsContent);
@@ -696,67 +666,47 @@ https://yoursite.com/contact`,
       timeoutMs: 5000,
     });
     
-    if (robotsResponse.ok) {
-      const robotsContent = await robotsResponse.text();
-      
-      const aiCrawlers = ['GPTBot', 'ChatGPT-User', 'Claude-Web', 'Anthropic', 'PerplexityBot', 'Google-Extended'];
-      const blockedCrawlers = aiCrawlers.filter(crawler => 
-        robotsContent.toLowerCase().includes(`user-agent: ${crawler.toLowerCase()}`) &&
-        robotsContent.toLowerCase().includes('disallow: /')
-      );
-      
-      if (blockedCrawlers.length > 0) {
+    const robotsContent = robotsResponse.ok ? await robotsResponse.text() : '';
+    if (robotsResponse.ok && !looksLikeHtmlPage(robotsResponse.headers['content-type'], robotsContent)) {
+      const robots = parseRobotsTxt(robotsContent);
+      const blocked = AI_CRAWLERS.filter((c) => !isPathAllowed(robots, c.token, '/'));
+
+      if (blocked.length > 0) {
+        const everyoneBlocked = !isPathAllowed(robots, '*', '/') && blocked.length === AI_CRAWLERS.length;
         findings.push({
           category: 'ai-readiness',
           subcategory: 'crawlability',
-          issue: `AI crawlers blocked in robots.txt: ${blockedCrawlers.join(', ')}`,
-          impact: 'These AI systems cannot index your content',
+          issue: everyoneBlocked
+            ? 'robots.txt blocks all crawlers from the whole site, including AI crawlers'
+            : `AI crawlers blocked in robots.txt: ${blocked.map((c) => c.token).join(', ')}`,
+          impact: `Blocked from your homepage: ${blocked.map((c) => `${c.token} (${c.operator} ${c.purpose === 'training' ? 'model training' : c.purpose === 'search' ? 'AI search' : 'user-requested browsing'})`).join(', ')}`,
           priority: 'important',
-          howToFix: 'Review robots.txt and consider allowing AI crawlers if desired',
+          howToFix: 'If you want to appear in AI answers, allow the search and user crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot). Blocking only training crawlers (GPTBot, ClaudeBot, Google-Extended) keeps you out of model training while staying citable.',
+          codeExample: `User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+Allow: /`,
           passed: false,
         });
         crawlabilityScore -= 20;
-      } else if (robotsContent.includes('Disallow: /') && !robotsContent.includes('Allow:')) {
+      } else {
+        const explicitlyAllowed = AI_CRAWLERS.filter((c) => hasSpecificGroup(robots, c.token));
         findings.push({
           category: 'ai-readiness',
           subcategory: 'crawlability',
-          issue: 'robots.txt may be blocking all crawlers',
-          impact: 'AI systems may not be able to access your content',
-          priority: 'important',
-          howToFix: 'Review your robots.txt rules to ensure desired pages are accessible',
-          passed: false,
+          issue: explicitlyAllowed.length > 0
+            ? `AI crawlers explicitly allowed: ${explicitlyAllowed.map((c) => c.token).join(', ')}`
+            : 'robots.txt allows AI crawlers',
+          impact: 'AI crawlers can access your content',
+          priority: 'optional',
+          howToFix: '',
+          passed: true,
         });
-        crawlabilityScore -= 15;
-      } else {
-        const explicitlyAllowed = aiCrawlers.filter(crawler =>
-          robotsContent.toLowerCase().includes(`user-agent: ${crawler.toLowerCase()}`) &&
-          robotsContent.toLowerCase().includes('allow: /')
-        );
-        
-        if (explicitlyAllowed.length > 0) {
-          findings.push({
-            category: 'ai-readiness',
-            subcategory: 'crawlability',
-            issue: `AI crawlers explicitly allowed: ${explicitlyAllowed.join(', ')}`,
-            impact: 'Good! These AI systems can freely index your content',
-            priority: 'optional',
-            howToFix: '',
-            passed: true,
-          });
-        } else {
-          findings.push({
-            category: 'ai-readiness',
-            subcategory: 'crawlability',
-            issue: 'robots.txt allows general crawling',
-            impact: 'AI crawlers can access your content',
-            priority: 'optional',
-            howToFix: '',
-            passed: true,
-          });
-        }
       }
-      
-      if (robotsContent.toLowerCase().includes('sitemap:')) {
+
+      if (robots.sitemaps.length > 0) {
         findings.push({
           category: 'ai-readiness',
           subcategory: 'crawlability',
