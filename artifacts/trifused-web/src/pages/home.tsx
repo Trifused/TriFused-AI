@@ -58,9 +58,9 @@ export default function Home() {
                  <div className="text-2xl font-bold font-heading tracking-tight text-white group-hover:text-[#FF3366] transition-colors">Lovable</div>
                </div>
 
-               {/* Famous AI */}
+               {/* Claude */}
                <div className="flex items-center gap-2 group cursor-pointer hover:opacity-100 transition-opacity">
-                 <div className="text-2xl font-bold font-heading tracking-tight text-white group-hover:text-purple-400 transition-colors">Famous</div>
+                 <div className="text-2xl font-bold font-heading tracking-tight text-white group-hover:text-[#D97757] transition-colors">Claude</div>
                </div>
 
                {/* Vibe Coding */}

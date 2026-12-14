@@ -151,23 +151,106 @@ export function FindingsScene() {
   );
 }
 
-const AI = [['Structured data', 'JSON-LD, OpenGraph'], ['Crawlability', 'robots.txt, llms.txt'], ['Content access', 'SSR, semantic HTML'], ['Agent endpoints', '/.well-known/mcp']];
+const AI = [
+  ['Structured data', 'JSON-LD, OpenGraph'],
+  ['Crawlability', 'robots.txt, llms.txt'],
+  ['Content access', 'SSR, semantic HTML'],
+  ['Agent endpoints', '/.well-known/mcp'],
+];
 export function AiScene() {
+  const [handoff, setHandoff] = useState(false);
+  useSceneTimer([{ time: 2700, callback: () => setHandoff(true) }]);
+
   return (
-    <motion.div className={shell} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }}
-      exit={ex({ opacity: 0, scale: 0.5, transition: { duration: 0.4 } })}>
-      <Words text="AI readiness? Opt in when you want it." className="text-[6.4vh] mb-[5vh]" />
-      <div className="flex gap-[2.4vh]">
-        {AI.map(([t, d], i) => (
-          <motion.div key={t} className="rounded-[2vh] border px-[3vh] py-[2.6vh] w-[32vh]" style={{ borderColor: 'rgba(74,222,128,.4)', background: 'rgba(74,222,128,.06)' }}
-            initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + i * 0.12, duration: 0.5, ease }}>
-            <div className="text-[3vh] font-bold">{t}</div>
-            <div className="mono text-[2vh] mt-[0.8vh]" style={{ color: 'var(--muted)' }}>{d}</div>
+    <motion.div
+      className="absolute inset-0 flex flex-col items-center justify-center px-[6vh]"
+      initial={{ opacity: 0, scale: 0.94 }}
+      animate={handoff ? { opacity: 1, scale: 1.045, x: '1vw' } : { opacity: 1, scale: 1, x: 0 }}
+      transition={{ duration: handoff ? 0.48 : 0.5, ease }}
+      exit={ex({ opacity: 0, scale: 1.08, filter: 'blur(5px)', transition: { duration: 0.42, ease } })}
+      style={{ transformOrigin: '72% 52%' }}
+    >
+      <Words text="AI readiness, plus MCP." className="text-[6.2vh] mb-[3vh]" />
+      <div className="grid grid-cols-[57vh_91vh] gap-[3vh] items-stretch">
+        <motion.section
+          className="rounded-[2vh] border p-[2.2vh]"
+          style={{ borderColor: 'var(--line)', background: 'rgba(15,23,42,.78)' }}
+          initial={{ opacity: 0, x: -24 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.2, duration: 0.45, ease }}
+        >
+          <div className="mono uppercase tracking-[0.12em] text-[1.8vh] mb-[1.5vh]" style={{ color: 'var(--green)' }}>
+            Optional readiness signals
+          </div>
+          <div className="grid grid-cols-2 gap-[1.2vh]">
+            {AI.map(([title, detail], i) => (
+              <motion.div
+                key={title}
+                className="min-h-[12.5vh] rounded-[1.3vh] border px-[1.6vh] py-[1.4vh]"
+                style={{ borderColor: 'rgba(74,222,128,.25)', background: 'rgba(74,222,128,.055)' }}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.35 + i * 0.1, duration: 0.36, ease }}
+              >
+                <div className="text-[2.45vh] font-bold leading-tight">{title}</div>
+                <div className="mono text-[1.75vh] mt-[0.8vh] leading-snug" style={{ color: 'var(--muted)' }}>{detail}</div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.section>
+
+        <motion.section
+          className="relative overflow-hidden rounded-[2vh] border p-[2.5vh] flex flex-col justify-between"
+          style={{ borderColor: 'rgba(34,211,238,.42)', background: 'linear-gradient(135deg, rgba(8,22,38,.96), rgba(15,23,42,.92))' }}
+          initial={{ opacity: 0, x: 34, scale: 0.96 }}
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          transition={{ delay: 0.28, duration: 0.52, ease }}
+        >
+          <div className="absolute top-0 left-0 h-[0.35vh] w-full origin-left" style={{ background: 'var(--cyan)' }}>
+            <motion.div className="h-full w-full origin-left" style={{ background: 'var(--green)' }}
+              initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.55, duration: 0.85, ease }} />
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="mono uppercase tracking-[0.14em] text-[1.9vh]" style={{ color: 'var(--cyan)' }}>
+              Claude Code · local MCP setup
+            </div>
+            <div className="mono uppercase text-[1.55vh] tracking-[0.08em] px-[1vh] py-[0.55vh] rounded-full border"
+              style={{ borderColor: 'rgba(74,222,128,.38)', color: 'var(--green)', background: 'rgba(74,222,128,.08)' }}>
+              Vibe2A
+            </div>
+          </div>
+          <motion.div className="rounded-[1.2vh] border px-[1.8vh] py-[1.65vh] mt-[1.9vh]"
+            style={{ borderColor: 'rgba(148,163,184,.18)', background: 'rgba(2,6,23,.72)' }}
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.65, duration: 0.4, ease }}>
+            <div className="mono text-[1.65vh] mb-[0.8vh]" style={{ color: 'var(--muted)' }}>ONE-LINE INSTALL</div>
+            <div className="flex items-center gap-[1.1vh] whitespace-nowrap">
+              <span className="mono text-[2.5vh] font-bold" style={{ color: 'var(--green)' }}>$</span>
+              <code className="mono text-[2.25vh] tracking-[-0.045em] font-semibold" style={{ color: 'var(--ink)' }}>
+                claude mcp add vibe2a -- npx -y vibe2a mcp
+              </code>
+            </div>
           </motion.div>
-        ))}
+          <div className="flex items-center gap-[1.6vh] mt-[1.5vh]">
+            <div className="mono uppercase tracking-[0.1em] text-[1.65vh] whitespace-nowrap" style={{ color: 'var(--muted)' }}>Tools exposed</div>
+            <motion.div className="h-px flex-1 origin-left" style={{ background: 'rgba(34,211,238,.46)' }}
+              initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 1.05, duration: 0.45, ease }} />
+            <div className="flex gap-[1vh]">
+              {['grade_site', 'get_issue_fix'].map((tool, i) => (
+                <motion.div key={tool} className="mono text-[2.1vh] font-semibold px-[1.45vh] py-[1.1vh] rounded-[1vh] border"
+                  style={{ borderColor: 'rgba(34,211,238,.32)', color: 'var(--cyan)', background: 'rgba(34,211,238,.08)' }}
+                  initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: 1.15 + i * 0.14, duration: 0.38, ease }}>
+                  {tool}
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </motion.section>
       </div>
-      <motion.div className="text-[2.4vh] mt-[4vh]" style={{ color: 'var(--muted)' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }}>
-        Checks readiness signals. Not a guarantee of AI visibility.
+      <motion.div className="text-[2.2vh] mt-[2.2vh]" style={{ color: 'var(--muted)' }}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.45, duration: 0.35 }}>
+        Readiness signals only. No guarantee of AI visibility.
       </motion.div>
     </motion.div>
   );
