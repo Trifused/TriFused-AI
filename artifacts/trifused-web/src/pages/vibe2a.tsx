@@ -396,10 +396,12 @@ export default function Vibe2A() {
 
     // Get the base URL for the image
     const baseUrl = window.location.origin;
+    const isVibe2AHost = window.location.hostname.includes('vibe2a');
     const vibe2aOgImage = `${baseUrl}/vibe2a-og-image.jpg`;
+    const canonicalUrl = isVibe2AHost ? `${baseUrl}/` : `${baseUrl}/vibe2a`;
 
-    // Update title - include AI-era SEO keywords for better search visibility
-    document.title = 'Vibe2A | Website SEO Grader & AI Readiness Report Card - Free Score';
+    // Update title - include AI-era SEO keywords and TriFused connection
+    document.title = 'Vibe2A | Free Website Grader by TriFused — SEO, Security & AI Readiness';
 
     // Update meta tags
     const updateMeta = (selector: string, attribute: string, value: string) => {
@@ -409,17 +411,17 @@ export default function Vibe2A() {
       }
     };
 
-    // Meta description optimized with high-impact SEO keywords (within 150-160 range)
-    const metaDescription = 'Free website SEO grader with AI readiness score. Get your site health, performance grade, security audit & actionable improvement fixes in 30 seconds.';
+    // Meta description optimized with high-impact SEO keywords
+    const metaDescription = 'Vibe2A by TriFused is a free website grader for SEO, security, performance, accessibility, and AI readiness. Get a report card and actionable fixes in 30 seconds.';
 
     updateMeta('meta[property="og:image"]', 'content', vibe2aOgImage);
     updateMeta('meta[name="twitter:image"]', 'content', vibe2aOgImage);
-    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | Website SEO Grader & AI Readiness Report Card');
-    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | Website SEO Grader & AI Readiness Report Card');
+    updateMeta('meta[property="og:title"]', 'content', 'Vibe2A | Free Website Grader by TriFused — SEO, Security & AI Readiness');
+    updateMeta('meta[name="twitter:title"]', 'content', 'Vibe2A | Free Website Grader by TriFused — SEO, Security & AI Readiness');
     updateMeta('meta[property="og:description"]', 'content', metaDescription);
     updateMeta('meta[name="twitter:description"]', 'content', metaDescription);
     updateMeta('meta[name="description"]', 'content', metaDescription);
-    updateMeta('meta[property="og:url"]', 'content', `${baseUrl}/vibe2a`);
+    updateMeta('meta[property="og:url"]', 'content', canonicalUrl);
 
     // Cleanup: restore original meta tags when component unmounts
     return () => {
@@ -563,11 +565,22 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
       )}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-slate-950/80 backdrop-blur-xl border-b border-white/5">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-cyan-500 flex items-center justify-center">
               <Award className="w-5 h-5 text-slate-900" />
             </div>
-            <span className="text-xl font-bold text-white">Vibe2A</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl font-bold text-white">Vibe2A</span>
+              <a
+                href="https://trifused.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-slate-400 hover:text-cyan-300 transition-colors"
+                data-testid="link-trifused-nav"
+              >
+                by TriFused
+              </a>
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <LanguageSwitcher />

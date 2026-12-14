@@ -1,20 +1,29 @@
 # robots.txt for TriFused.com
-# AI-Native Technology Services Platform
+# AI-Native Technology Services Platform & Creator of Vibe2A (https://vibe2a.com)
 
 User-agent: *
 Allow: /
 Allow: /vibe2a
+Allow: /grader
+Disallow: /portal/
+Disallow: /api/
 
 # Sitemap location
 Sitemap: https://trifused.com/sitemap.xml
 
 # LLMs.txt for AI crawlers
-# See https://llmstxt.org/
+# See https://trifused.com/llms.txt
 
 User-agent: GPTBot
 Allow: /
 
+User-agent: OAI-SearchBot
+Allow: /
+
 User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
 Allow: /
 
 User-agent: Claude-Web
@@ -24,6 +33,9 @@ User-agent: Anthropic-AI
 Allow: /
 
 User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
 Allow: /
 
 User-agent: CCBot

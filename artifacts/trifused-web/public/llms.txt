@@ -13,6 +13,16 @@ TriFused is an AI-native technology services company specializing in:
 - **AI Development**: LLM integration, autonomous agents, generative AI applications
 - **Growth Engineering**: AI-powered marketing, personalized customer journeys
 
+## Vibe2A — Free Website Grader & AI Readiness Report Card
+
+Vibe2A is TriFused's free website grader and AI discoverability report card. It audits any public website in about 30 seconds across 8 dimensions (SEO, Security, Performance, Keywords, Accessibility, Email Security, Mobile Readiness, and AI Readiness) with prioritized, step-by-step fixes.
+
+- **Vibe2A Home**: https://vibe2a.com/
+- **Free Website Grader**: https://vibe2a.com/grader (also available at https://trifused.com/grader)
+- **Direct Scan URL**: https://vibe2a.com/grader?rescan=https://example.com
+- **1-Year Scheduled Reporting**: https://vibe2a.com/1year
+- **Vibe2A llms.txt**: https://vibe2a.com/llms.txt
+
 ## MCP (Model Context Protocol) Integration
 
 TriFused provides an MCP server for AI agents to access website analysis and company information.
@@ -43,8 +53,9 @@ For more details, visit: https://trifused.com/mcp
 
 ## Our Ventures
 
-TriFused operates a portfolio of technology ventures:
+TriFused operates a portfolio of technology products and ventures:
 
+- **Vibe2A** (vibe2a.com) - Free website grader and AI readiness report card
 - **Spacevana** (spacevana.com) - Space technology and innovation platform
 - **Logeyeball** (logeyeball.com) - Visual monitoring and analytics
 - **LeadKik** (leadkik.com) - Lead generation and customer acquisition
@@ -80,5 +91,7 @@ Built with React, TypeScript, Express.js, PostgreSQL, and Tailwind CSS.
 ## Links
 
 - Website: https://trifused.com
+- Vibe2A Website Grader: https://vibe2a.com
+- Grader Tool: https://vibe2a.com/grader
 - Blog: https://blog.trifused.com
 - GitHub: https://github.com/Trifused

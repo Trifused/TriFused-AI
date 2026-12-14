@@ -23,7 +23,7 @@ const BASE_HTML = `<!DOCTYPE html><html><head>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/favicon.png">
 <script type="application/ld+json">{"name":"TriFused"}</script>
-</head><body><h1 id="seo-h1">TriFused</h1><div id="root"></div></body></html>`;
+</head><body><h1 id="seo-h1">TriFused</h1><div id="root"></div><noscript><p>Please enable JavaScript for the full interactive experience.</p></noscript></body></html>`;
 
 async function requestServer(server, headers, pathname = "/") {
   const address = server.address();
@@ -57,6 +57,9 @@ async function withServer(run) {
     await writeFile(path.join(publicDir, "app-ABC123.js"), "console.log('ok')");
     await writeFile(path.join(publicDir, "video.mp4"), "0123456789");
     await writeFile(path.join(publicDir, "opengraph.png"), "image fixture");
+    await writeFile(path.join(publicDir, "llms.txt"), "# TriFused llms.txt\n");
+    await writeFile(path.join(publicDir, "robots.txt"), "Sitemap: https://trifused.com/sitemap.xml\n");
+    await writeFile(path.join(publicDir, "sitemap.xml"), "<urlset><url><loc>https://trifused.com/</loc></url></urlset>\n");
     await mkdir(path.join(publicDir, ".well-known"));
     await writeFile(
       path.join(publicDir, ".well-known", "security.txt"),
@@ -79,16 +82,74 @@ async function withServer(run) {
   }
 }
 
-test("serves Vibe2A metadata at the branded root", async () => {
+test("serves Vibe2A metadata and meaningful plain HTML at the branded root", async () => {
   await withServer(async (server) => {
     const response = await requestServer(server, { host: "vibe2a.com" });
     assert.equal(response.status, 200);
-    assert.match(response.body, /<title>Vibe2A \| Free Website Grader/);
+    assert.match(response.body, /<title>Vibe2A \| Free Website Grader by TriFused/);
     assert.match(response.body, /https:\/\/vibe2a\.com\/vibe2a-og-image\.jpg/);
     assert.match(response.body, /rel="canonical" href="https:\/\/vibe2a\.com\/"/);
-    assert.match(response.body, /property="og:site_name" content="Vibe2A"/);
+    assert.match(response.body, /property="og:site_name" content="Vibe2A by TriFused"/);
     assert.doesNotMatch(response.body, /content="https:\/\/trifused\.com\/og-image\.png"/);
+    assert.match(response.body, /<div id="root">[\s\S]*<h1>Vibe2A by TriFused/);
+    assert.match(response.body, /8 Dimensions Vibe2A Analyzes/);
+    assert.match(response.body, /href="\/grader"/);
+    assert.match(response.body, /href="https:\/\/trifused\.com"/);
+    assert.doesNotMatch(response.body, /Please enable JavaScript/);
+    assert.doesNotMatch(response.body, /id="seo-h1"/);
   });
+});
+
+test("serves Vibe2A-branded plain HTML and canonical on vibe2a.com/grader", async () => {
+  await withServer(async (server) => {
+    const response = await requestServer(server, { host: "vibe2a.com" }, "/grader");
+    assert.equal(response.status, 200);
+    assert.match(response.body, /<title>Vibe2A Website Grader by TriFused/);
+    assert.match(response.body, /rel="canonical" href="https:\/\/vibe2a\.com\/grader"/);
+    assert.match(response.body, /<div id="root">[\s\S]*<h1>Vibe2A Website Grader by TriFused<\/h1>/);
+  });
+});
+
+test("serves Vibe2A-specific llms.txt, robots.txt, and sitemap.xml on vibe2a.com", async () => {
+  await withServer(async (server) => {
+    const llms = await requestServer(server, { host: "vibe2a.com" }, "/llms.txt");
+    assert.equal(llms.status, 200);
+    assert.equal(llms.headers["content-type"], "text/plain; charset=utf-8");
+    assert.match(llms.body, /^# Vibe2A by TriFused/m);
+    assert.match(llms.body, /https:\/\/vibe2a\.com\/grader/);
+    assert.match(llms.body, /https:\/\/trifused\.com/);
+
+    const robots = await requestServer(server, { host: "www.vibe2a.com" }, "/robots.txt");
+    assert.equal(robots.status, 200);
+    assert.equal(robots.headers["content-type"], "text/plain; charset=utf-8");
+    assert.match(robots.body, /User-agent: ClaudeBot/);
+    assert.match(robots.body, /User-agent: GPTBot/);
+    assert.match(robots.body, /Sitemap: https:\/\/vibe2a\.com\/sitemap\.xml/);
+
+    const sitemap = await requestServer(server, { host: "vibe2a.com" }, "/sitemap.xml");
+    assert.equal(sitemap.status, 200);
+    assert.equal(sitemap.headers["content-type"], "application/xml; charset=utf-8");
+    assert.match(sitemap.body, /<loc>https:\/\/vibe2a\.com\/<\/loc>/);
+    assert.match(sitemap.body, /<loc>https:\/\/vibe2a\.com\/grader<\/loc>/);
+    assert.doesNotMatch(sitemap.body, /https:\/\/trifused\.com/);
+
+    const trifusedLlms = await requestServer(server, { host: "trifused.com" }, "/llms.txt");
+    assert.equal(trifusedLlms.status, 200);
+    assert.match(trifusedLlms.body, /# TriFused llms\.txt/);
+  });
+});
+
+test("TriFused public discovery files connect Vibe2A and allow AI crawlers", () => {
+  const llms = readFileSync(new URL("./public/llms.txt", import.meta.url), "utf8");
+  const robots = readFileSync(new URL("./public/robots.txt", import.meta.url), "utf8");
+  const sitemap = readFileSync(new URL("./public/sitemap.xml", import.meta.url), "utf8");
+
+  assert.match(llms, /## Vibe2A/);
+  assert.match(llms, /https:\/\/vibe2a\.com\/grader/);
+  assert.match(robots, /User-agent: ClaudeBot/);
+  assert.match(robots, /Sitemap: https:\/\/trifused\.com\/sitemap\.xml/);
+  assert.match(sitemap, /<loc>https:\/\/trifused\.com\/vibe2a<\/loc>/);
+  assert.doesNotMatch(sitemap, /<loc>https:\/\/vibe2a\.com\/<\/loc>/);
 });
 
 test("new TriFused icons do not replace Vibe2A icons", async () => {

@@ -2,7 +2,14 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyVibe2AMetadata, isVibe2ARequest } from "./server-meta.mjs";
+import {
+  applyVibe2AMetadata,
+  isVibe2AHost,
+  isVibe2ARequest,
+  VIBE2A_LLMS_TXT,
+  VIBE2A_ROBOTS_TXT,
+  VIBE2A_SITEMAP_XML,
+} from "./server-meta.mjs";
 
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -91,6 +98,37 @@ export function createWebServer({ publicDir }) {
       return;
     }
 
+    const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+    const hostValue = Array.isArray(host) ? host[0] : host;
+
+    if (isVibe2AHost(hostValue)) {
+      const hostSpecificFiles = {
+        "/llms.txt": {
+          body: VIBE2A_LLMS_TXT,
+          contentType: "text/plain; charset=utf-8",
+        },
+        "/robots.txt": {
+          body: VIBE2A_ROBOTS_TXT,
+          contentType: "text/plain; charset=utf-8",
+        },
+        "/sitemap.xml": {
+          body: VIBE2A_SITEMAP_XML,
+          contentType: "application/xml; charset=utf-8",
+        },
+      };
+      const hostFile = hostSpecificFiles[requestUrl.pathname];
+      if (hostFile) {
+        writeHead(200, {
+          "Content-Type": hostFile.contentType,
+          "Cache-Control": "public, max-age=3600",
+          Vary: "Host, X-Forwarded-Host",
+          "Content-Length": Buffer.byteLength(hostFile.body),
+        });
+        res.end(req.method === "HEAD" ? undefined : hostFile.body);
+        return;
+      }
+    }
+
     // Keep previously shared cards and saved scan results working.
     const assetPath = requestUrl.pathname === "/og-image.png"
       ? "/opengraph.png" : requestUrl.pathname;
@@ -157,15 +195,17 @@ export function createWebServer({ publicDir }) {
       return;
     }
 
-    const host = req.headers["x-forwarded-host"] || req.headers.host || "";
-    const hostValue = Array.isArray(host) ? host[0] : host;
     const html = isVibe2ARequest(hostValue, requestUrl.pathname)
-      ? applyVibe2AMetadata(baseIndexHtml)
+      ? applyVibe2AMetadata(baseIndexHtml, {
+          pathname: requestUrl.pathname,
+          host: hostValue,
+        })
       : baseIndexHtml;
 
     writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-cache, no-store, must-revalidate",
+      Vary: "Host, X-Forwarded-Host",
       "Content-Length": Buffer.byteLength(html),
     });
     res.end(req.method === "HEAD" ? undefined : html);
