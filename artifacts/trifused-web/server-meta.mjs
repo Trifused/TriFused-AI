@@ -112,6 +112,7 @@ export const VIBE2A_ROBOTS_TXT = `# robots.txt for Vibe2A (https://vibe2a.com)
 User-agent: *
 Allow: /
 Disallow: /portal/
+Allow: /api/mcp
 Disallow: /api/
 
 # AI crawlers explicitly welcome

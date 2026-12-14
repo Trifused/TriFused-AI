@@ -140,7 +140,7 @@ const GET_WEBSITE_GRADE_TOOL: Tool = {
 
 const LIST_GRADED_WEBSITES_TOOL: Tool = {
   name: "list_graded_websites",
-  description: "List recently graded websites with their scores",
+  description: "List websites recently graded by your own account, with their scores. Requires an API key (Authorization: Bearer <key> or x-api-key); scans run by other users are never returned.",
   inputSchema: {
     type: "object",
     properties: {
@@ -313,7 +313,7 @@ const SCAN_COMPLIANCE_TOOL: Tool = {
 
 const BOOK_CONSULTATION_TOOL: Tool = {
   name: "book_consultation",
-  description: "Submit a consultation request to discuss website improvements or TriFused services. Creates a contact submission for follow-up.",
+  description: "Submit a consultation request to discuss website improvements or TriFused services. Creates a contact submission for follow-up. Limited to a few requests per hour per caller.",
   inputSchema: {
     type: "object",
     properties: {
@@ -342,13 +342,71 @@ const BOOK_CONSULTATION_TOOL: Tool = {
   },
 };
 
+/**
+ * Who is calling an MCP tool. Supplied by the HTTP route from the validated
+ * API key (never from request params), so tools can enforce per-caller access.
+ */
+export interface MCPCallContext {
+  /** Owner of the validated API key, if the caller sent one. */
+  userId?: string | null;
+  /** Client IP, used to rate-limit unauthenticated write tools. */
+  ipAddress?: string | null;
+}
+
+export const MCP_SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+
+/** Pick the protocol version to answer `initialize` with (spec: echo it if supported, else our latest). */
+export function negotiateProtocolVersion(requested: unknown): string {
+  return typeof requested === "string" &&
+    (MCP_SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+    ? requested
+    : MCP_SUPPORTED_PROTOCOL_VERSIONS[0];
+}
+
+/** Simple fixed-window limiter for book_consultation, keyed by user or IP. */
+export class ConsultationRateLimiter {
+  private hits = new Map<string, number[]>();
+  constructor(private maxRequests = 3, private windowMs = 60 * 60 * 1000) {}
+
+  /** Records an attempt and returns false if the key is over its limit. */
+  tryConsume(key: string, now: number = Date.now()): boolean {
+    const recent = (this.hits.get(key) || []).filter((t) => now - t < this.windowMs);
+    if (recent.length >= this.maxRequests) {
+      this.hits.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    this.hits.set(key, recent);
+    if (this.hits.size > 10_000) {
+      for (const [k, times] of this.hits) {
+        if (times.every((t) => now - t >= this.windowMs)) this.hits.delete(k);
+      }
+    }
+    return true;
+  }
+}
+
+const CONSULTATION_EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+const CONSULTATION_LIMITS = { name: 200, email: 254, company: 200, website: 500, message: 5000 };
+
+export interface MCPServiceDeps {
+  listGradesForUser?: (userId: string, limit: number) => Promise<Array<{ url: string; overallScore: number; domain: string | null; createdAt: Date | null }>>;
+  createContactSubmission?: typeof storage.createContactSubmission;
+  consultationLimiter?: ConsultationRateLimiter;
+}
+
+const defaultConsultationLimiter = new ConsultationRateLimiter();
+
 export class MCPHealthCheckService {
   private baseUrl: string;
   private gradeOptions?: RunPublicGradeOptions;
 
-  constructor(baseUrl: string = "", gradeOptions?: RunPublicGradeOptions) {
+  private deps: MCPServiceDeps;
+
+  constructor(baseUrl: string = "", gradeOptions?: RunPublicGradeOptions, deps: MCPServiceDeps = {}) {
     this.baseUrl = baseUrl;
     this.gradeOptions = gradeOptions;
+    this.deps = deps;
   }
 
   getDiscoveryDocument() {
@@ -614,8 +672,17 @@ export class MCPHealthCheckService {
     };
   }
 
-  async listGradedWebsites(limit: number = 10) {
-    const grades = await storage.getRecentGrades(Math.min(limit, 50));
+  async listGradedWebsites(limit: number = 10, context: MCPCallContext = {}) {
+    // Scan history is per-user data: never return other callers' scans.
+    if (!context.userId) {
+      return {
+        error: "list_graded_websites requires an API key. Send it as Authorization: Bearer <key> or x-api-key to list your own graded websites.",
+        success: false,
+      };
+    }
+    const safeLimit = Math.max(1, Math.min(Number.isFinite(limit) ? Math.floor(limit) : 10, 50));
+    const listGrades = this.deps.listGradesForUser ?? ((userId: string, n: number) => storage.getRecentGradesForUser(userId, n));
+    const grades = await listGrades(context.userId, safeLimit);
     return grades.map((g: any) => ({
       url: g.url,
       overallScore: g.overallScore,
@@ -1338,49 +1405,69 @@ export class MCPHealthCheckService {
     return result;
   }
 
-  async bookConsultation(name: string, email: string, message: string, company?: string, website?: string) {
-    // Validate required fields
-    if (!name || typeof name !== 'string' || name.trim().length === 0) {
-      return { error: "Missing required field: name", success: false };
-    }
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
+  async bookConsultation(
+    name: string,
+    email: string,
+    message: string,
+    company?: string,
+    website?: string,
+    context: MCPCallContext = {},
+  ) {
+    const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const fields = { name: str(name), email: str(email), message: str(message), company: str(company), website: str(website) };
+
+    if (!fields.name) return { error: "Missing required field: name", success: false };
+    if (!fields.email || !CONSULTATION_EMAIL_RE.test(fields.email)) {
       return { error: "Missing or invalid required field: email", success: false };
     }
-    if (!message || typeof message !== 'string' || message.trim().length === 0) {
-      return { error: "Missing required field: message", success: false };
+    if (!fields.message) return { error: "Missing required field: message", success: false };
+    for (const [field, max] of Object.entries(CONSULTATION_LIMITS)) {
+      if (fields[field as keyof typeof fields].length > max) {
+        return { error: `Field ${field} is too long (max ${max} characters)`, success: false };
+      }
+    }
+
+    const limiter = this.deps.consultationLimiter ?? defaultConsultationLimiter;
+    const limitKey = context.userId ? `user:${context.userId}` : `ip:${context.ipAddress || "unknown"}`;
+    if (!limiter.tryConsume(limitKey)) {
+      return {
+        error: "Too many consultation requests. Please try again later or email hello@trifused.com.",
+        success: false,
+      };
     }
 
     try {
-      const submission = await storage.createContactSubmission({
-        name: name.trim(),
-        email: email.trim(),
-        company: company?.trim() || null,
-        message: `[MCP Consultation Request]${website ? ` Website: ${website}` : ''}\n\n${message.trim()}`,
+      const createSubmission = this.deps.createContactSubmission ?? storage.createContactSubmission.bind(storage);
+      const submission = await createSubmission({
+        name: fields.name,
+        email: fields.email,
+        company: fields.company || null,
+        message: `[MCP Consultation Request]${fields.website ? ` Website: ${fields.website}` : ''}\n\n${fields.message}`,
       });
 
       return {
         success: true,
-        message: "Consultation request submitted successfully. A TriFused team member will contact you within 24 hours.",
+        message: "Consultation request submitted successfully. A TriFused team member will follow up by email.",
         referenceId: submission.id,
         details: {
-          name: name.trim(),
-          email: email.trim(),
-          company: company?.trim() || 'Not provided',
-          website: website?.trim() || 'Not provided',
+          name: fields.name,
+          email: fields.email,
+          company: fields.company || 'Not provided',
+          website: fields.website || 'Not provided',
         },
         nextSteps: [
-          "You'll receive a confirmation email shortly",
           "A team member will review your request",
           "Expect a response within 24 business hours",
           "For urgent matters, email hello@trifused.com directly",
         ],
       };
     } catch (error: any) {
-      return { error: `Failed to submit consultation request: ${error.message}`, success: false };
+      console.error("[MCP] book_consultation failed:", error);
+      return { error: "Failed to submit consultation request. Please email hello@trifused.com.", success: false };
     }
   }
 
-  async handleToolCall(name: string, args: Record<string, unknown>) {
+  async handleToolCall(name: string, args: Record<string, unknown>, context: MCPCallContext = {}) {
     switch (name) {
       case "grade_site":
         return await this.gradeSite(
@@ -1428,7 +1515,7 @@ export class MCPHealthCheckService {
         return await this.scanCompliance(args.url as string);
 
       case "list_graded_websites":
-        return await this.listGradedWebsites(args.limit as number | undefined);
+        return await this.listGradedWebsites(args.limit as number | undefined, context);
 
       case "get_blog_posts":
         return await this.getBlogPosts(args.limit as number | undefined);
@@ -1448,7 +1535,8 @@ export class MCPHealthCheckService {
           args.email as string,
           args.message as string,
           args.company as string | undefined,
-          args.website as string | undefined
+          args.website as string | undefined,
+          context,
         );
 
       default:
@@ -1464,7 +1552,8 @@ export async function handleMCPRequest(
     method: string;
     params?: Record<string, unknown>;
   },
-  mcpService: MCPHealthCheckService
+  mcpService: MCPHealthCheckService,
+  context: MCPCallContext = {},
 ): Promise<{
   jsonrpc: string;
   id?: number | string;
@@ -1488,7 +1577,7 @@ export async function handleMCPRequest(
           jsonrpc: "2.0",
           id,
           result: {
-            protocolVersion: "2024-11-05",
+            protocolVersion: negotiateProtocolVersion(params?.protocolVersion),
             capabilities: {
               tools: {},
             },
@@ -1512,7 +1601,8 @@ export async function handleMCPRequest(
         const toolParams = params as { name: string; arguments: Record<string, unknown> };
         const toolResult = await mcpService.handleToolCall(
           toolParams.name,
-          toolParams.arguments || {}
+          toolParams.arguments || {},
+          context,
         );
         return {
           jsonrpc: "2.0",

@@ -7,7 +7,14 @@ import {
   PublicGradeRateLimiter,
   runPublicGrade,
 } from "../publicGradeService";
-import { handleMCPRequest, MCPHealthCheckService } from "../mcpService";
+import {
+  ConsultationRateLimiter,
+  handleMCPRequest,
+  MCPHealthCheckService,
+  MCP_SUPPORTED_PROTOCOL_VERSIONS,
+  type MCPCallContext,
+} from "../mcpService";
+import { mcpJsonParseErrorHandler } from "../lib/mcpJsonParseError";
 import type { Vibe2AResult } from "../shared/vibe2a";
 
 function makeMockVibe2AResult(url: string): Vibe2AResult {
@@ -302,5 +309,108 @@ describe("Vibe2A MCP server tools", () => {
     expect(llmsFix.found).toBe(true);
     expect(llmsFix.category).toBe("ai-readiness");
     expect(llmsFix.codeExample).toContain("# Your Product");
+  });
+});
+
+describe("MCP access control and protocol handling", () => {
+  const callTool = (
+    service: MCPHealthCheckService,
+    name: string,
+    args: Record<string, unknown>,
+    context?: MCPCallContext,
+  ) =>
+    handleMCPRequest(
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+      service,
+      context,
+    ).then((r) => JSON.parse((r.result as any).content[0].text));
+
+  it("refuses list_graded_websites without an API key", async () => {
+    let called = false;
+    const service = new MCPHealthCheckService("https://vibe2a.com", undefined, {
+      listGradesForUser: async () => {
+        called = true;
+        return [];
+      },
+    });
+    const result = await callTool(service, "list_graded_websites", {}, { ipAddress: "203.0.113.5" });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("requires an API key");
+    expect(called).toBe(false);
+  });
+
+  it("lists only the API key owner's grades, with a clamped limit", async () => {
+    const seen: Array<{ userId: string; limit: number }> = [];
+    const service = new MCPHealthCheckService("https://vibe2a.com", undefined, {
+      listGradesForUser: async (userId, limit) => {
+        seen.push({ userId, limit });
+        return [{ url: "https://mine.example", overallScore: 90, domain: "mine.example", createdAt: null }];
+      },
+    });
+    const result = await callTool(service, "list_graded_websites", { limit: 999 }, { userId: "user-1" });
+    expect(seen).toEqual([{ userId: "user-1", limit: 50 }]);
+    expect(result).toEqual([{ url: "https://mine.example", overallScore: 90, domain: "mine.example", createdAt: null }]);
+  });
+
+  it("validates and rate-limits book_consultation", async () => {
+    const created: any[] = [];
+    const service = new MCPHealthCheckService("https://vibe2a.com", undefined, {
+      consultationLimiter: new ConsultationRateLimiter(2, 60_000),
+      createContactSubmission: (async (data: any) => {
+        created.push(data);
+        return { id: `sub-${created.length}`, ...data };
+      }) as any,
+    });
+    const ctx = { ipAddress: "203.0.113.9" };
+    const valid = { name: "Pat", email: "pat@example.com", message: "Hi" };
+
+    expect((await callTool(service, "book_consultation", { ...valid, email: "not-an-email@" }, ctx)).success).toBe(false);
+    expect((await callTool(service, "book_consultation", { ...valid, message: "x".repeat(5001) }, ctx)).error).toContain("too long");
+    expect(created).toHaveLength(0);
+
+    expect((await callTool(service, "book_consultation", valid, ctx)).success).toBe(true);
+    expect((await callTool(service, "book_consultation", valid, ctx)).success).toBe(true);
+    const limited = await callTool(service, "book_consultation", valid, ctx);
+    expect(limited.success).toBe(false);
+    expect(limited.error).toContain("Too many");
+    expect(created).toHaveLength(2);
+
+    // A different caller is not affected by the first caller's limit.
+    expect((await callTool(service, "book_consultation", valid, { ipAddress: "203.0.113.10" })).success).toBe(true);
+  });
+
+  it("negotiates the protocol version on initialize", async () => {
+    const service = new MCPHealthCheckService("https://vibe2a.com");
+    const init = (protocolVersion?: string) =>
+      handleMCPRequest(
+        { jsonrpc: "2.0", id: 1, method: "initialize", params: protocolVersion ? { protocolVersion } : {} },
+        service,
+      ).then((r) => (r.result as any).protocolVersion);
+    expect(await init("2024-11-05")).toBe("2024-11-05");
+    expect(await init("2025-06-18")).toBe("2025-06-18");
+    expect(await init("1999-01-01")).toBe(MCP_SUPPORTED_PROTOCOL_VERSIONS[0]);
+    expect(await init()).toBe(MCP_SUPPORTED_PROTOCOL_VERSIONS[0]);
+  });
+
+  it("returns a JSON-RPC parse error for malformed JSON on MCP paths only", () => {
+    const makeRes = () => {
+      const res: any = { statusCode: 0, body: undefined };
+      res.status = (c: number) => ((res.statusCode = c), res);
+      res.json = (b: unknown) => ((res.body = b), res);
+      return res;
+    };
+    const parseErr = Object.assign(new SyntaxError("bad"), { type: "entity.parse.failed" });
+
+    const res = makeRes();
+    let nextArg: unknown = "unset";
+    mcpJsonParseErrorHandler(parseErr, { path: "/api/mcp" } as any, res, (e?: unknown) => (nextArg = e));
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error.code).toBe(-32700);
+    expect(nextArg).toBe("unset");
+
+    const other = makeRes();
+    mcpJsonParseErrorHandler(parseErr, { path: "/api/contact" } as any, other, (e?: unknown) => (nextArg = e));
+    expect(nextArg).toBe(parseErr);
+    expect(other.statusCode).toBe(0);
   });
 });

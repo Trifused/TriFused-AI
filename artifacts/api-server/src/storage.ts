@@ -186,6 +186,7 @@ export interface IStorage {
   getWebsiteGradesByUrlForUser(url: string, userId: string, limit?: number): Promise<WebsiteGrade[]>;
   getAllWebsiteGrades(): Promise<WebsiteGrade[]>;
   getRecentGrades(limit?: number): Promise<WebsiteGrade[]>;
+  getRecentGradesForUser(userId: string, limit?: number): Promise<WebsiteGrade[]>;
   getWebsiteGradesCount(source?: "grader" | "vibe2a"): Promise<number>;
   updateWebsiteGradeShareInfo(id: string, shareToken: string, qrCodeData: string): Promise<WebsiteGrade | undefined>;
   
@@ -865,6 +866,15 @@ class Storage implements IStorage {
 
   async getAllWebsiteGrades(): Promise<WebsiteGrade[]> {
     return await db.select().from(websiteGrades).orderBy(desc(websiteGrades.createdAt));
+  }
+
+  async getRecentGradesForUser(userId: string, limit: number = 10): Promise<WebsiteGrade[]> {
+    return await db
+      .select()
+      .from(websiteGrades)
+      .where(eq(websiteGrades.userId, userId))
+      .orderBy(desc(websiteGrades.createdAt))
+      .limit(limit);
   }
 
   async getRecentGrades(limit: number = 10): Promise<WebsiteGrade[]> {

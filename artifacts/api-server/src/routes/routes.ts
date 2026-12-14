@@ -9993,7 +9993,13 @@ Your primary goal is to help users AND capture their contact information natural
     const toolArgs = method === 'tools/call' ? req.body?.params?.arguments : null;
     
     console.log(`[MCP] Request: method=${method}, id=${requestId}, tier=${tier}, keyId=${keyId ? keyId.substring(0, 8) + '...' : 'anonymous'}`);
-    
+
+    // JSON-RPC notifications (no "id", e.g. notifications/initialized) get no
+    // response body. Streamable HTTP requires 202 Accepted for these.
+    if (req.body && typeof req.body === 'object' && !Array.isArray(req.body) && !('id' in req.body)) {
+      return res.status(202).end();
+    }
+
     try {
       // SSRF protection: validate URL for site grading / health check tool calls
       if (
@@ -10024,7 +10030,10 @@ Your primary goal is to help users AND capture their contact information natural
       const baseUrl = `${protocol}://${host}`;
       
       const service = new MCPHealthCheckService(baseUrl);
-      const response = await handleMCPRequest(req.body, service);
+      const response = await handleMCPRequest(req.body, service, {
+        userId: res.locals.userId || null,
+        ipAddress: req.ip || req.socket.remoteAddress || null,
+      });
       
       const duration = Date.now() - startTime;
       const success = !response.error;

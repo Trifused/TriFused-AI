@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./webhookHandlers";
 import { sendOperationalAlert } from "./operationalAlertService";
+import { mcpJsonParseErrorHandler } from "./lib/mcpJsonParseError";
 
 const app: Express = express();
 app.disable("x-powered-by");
@@ -58,6 +59,8 @@ app.post(
 );
 
 app.use(express.json());
+// MCP clients expect a JSON-RPC parse error, not Express's HTML 400 page.
+app.use(mcpJsonParseErrorHandler);
 app.use(express.urlencoded({ extended: true }));
 
 app.get("/api/healthz", (_req, res) => {
