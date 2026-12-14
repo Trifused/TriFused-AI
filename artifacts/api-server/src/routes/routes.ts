@@ -3452,7 +3452,11 @@ Your primary goal is to help users AND capture their contact information natural
       'home', 'page', 'link', 'button', 'submit', 'cancel', 'yes', 'get', 'started'
     ]);
 
-    const words = text.toLowerCase().replace(/[^a-z\s]/g, '').split(/\s+/).filter(w => w.length > 2 && !stopWords.has(w));
+    const words = text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length > 2 && /[a-z]/.test(w) && !stopWords.has(w));
     const wordCounts: Record<string, number> = {};
     words.forEach(w => { wordCounts[w] = (wordCounts[w] || 0) + 1; });
     
@@ -4522,11 +4526,19 @@ Your primary goal is to help users AND capture their contact information natural
         });
       }
 
-      // Check for minified JS
+      // Check for minified JS (explicit .min.js or content-hashed production bundles)
       const scripts = $('script[src]');
+      const isMinifiedBundleUrl = (assetUrl: string, ext: 'js' | 'css') => {
+        const clean = assetUrl.split('?')[0].split('#')[0].toLowerCase();
+        if (clean.includes(`.min.${ext}`)) return true;
+        // Standard content-hashed production bundles (Vite, Webpack, Next.js, Parcel, esbuild)
+        return (
+          new RegExp(`/(?:assets|_next/static|static/${ext}|dist|build)/.*[-.][a-z0-9_-]{6,}\\.${ext}$`).test(clean)
+        );
+      };
       const hasMinifiedJs = scripts.toArray().some(el => {
         const src = $(el).attr('src') || '';
-        return src.includes('.min.js');
+        return isMinifiedBundleUrl(src, 'js');
       });
       
       if (hasMinifiedJs) {
@@ -4554,7 +4566,7 @@ Your primary goal is to help users AND capture their contact information natural
       const stylesheets = $('link[rel="stylesheet"]');
       const hasMinifiedCss = stylesheets.toArray().some(el => {
         const href = $(el).attr('href') || '';
-        return href.includes('.min.css');
+        return isMinifiedBundleUrl(href, 'css');
       });
       
       if (hasMinifiedCss) {

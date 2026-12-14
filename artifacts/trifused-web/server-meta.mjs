@@ -2,9 +2,9 @@ const VIBE2A_HOSTS = new Set(["vibe2a.com", "www.vibe2a.com"]);
 
 const VIBE2A_META = {
   title:
-    "Vibe2A | Free Website Grader by TriFused — SEO, Security & AI Readiness",
+    "Vibe2A | Free Website Grader by TriFused — SEO & AI",
   description:
-    "Vibe2A by TriFused is a free website grader for SEO, security, performance, accessibility, and AI readiness. Get a report card and actionable fixes in 30 seconds.",
+    "Vibe2A by TriFused is a free website grader for SEO, security, speed, accessibility, and AI readiness. Get a report card and actionable fixes in 30 seconds.",
   canonical: "https://vibe2a.com/",
   image: "https://vibe2a.com/vibe2a-og-image.jpg",
   icon: "/vibe2a-icon.png",
@@ -12,9 +12,9 @@ const VIBE2A_META = {
 
 const VIBE2A_GRADER_META = {
   title:
-    "Vibe2A Website Grader by TriFused | Free SEO, Security & AI Readiness Audit",
+    "Vibe2A Website Grader by TriFused | Free Site Audit",
   description:
-    "Run a free Vibe2A website audit by TriFused. Check SEO, HTTPS security, Core Web Vitals, accessibility, email authentication, mobile UX, and AI crawler readiness.",
+    "Run a free Vibe2A website audit by TriFused. Check SEO, HTTPS security, Core Web Vitals, accessibility, email auth, mobile UX, and AI crawler readiness.",
   canonical: "https://vibe2a.com/grader",
   image: "https://vibe2a.com/vibe2a-og-image.jpg",
   icon: "/vibe2a-icon.png",
@@ -274,8 +274,8 @@ function buildVibe2APlainHtml({ isGrader }) {
     : "Vibe2A by TriFused — Free Website Grader for SEO, Security & AI Readiness";
 
   const lead = isGrader
-    ? "Enter any public website URL to run a free 8-dimension audit covering SEO, security, performance, accessibility, email authentication, mobile usability, and AI crawler readiness."
-    : "Vibe2A is a free website report card built by TriFused. Scan any website in about 30 seconds — no signup required — to get a clear letter grade and prioritized fixes for SEO, security, performance, and AI discoverability.";
+    ? "Enter any public URL to run a free 8-dimension audit covering SEO, security, performance, accessibility, email authentication, mobile usability, and AI crawler readiness."
+    : "Scan any public URL in about 30 seconds — no signup required — to get a clear letter grade and prioritized fixes for SEO, security, performance, accessibility, and AI discoverability.";
 
   return `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:880px;margin:0 auto;padding:32px 20px;line-height:1.6;color:#e2e8f0;background:#020617;">
       <header style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.1);">
@@ -304,9 +304,9 @@ function buildVibe2APlainHtml({ isGrader }) {
           ${dimensionsMarkup}
           </ul>
         </section>
-        <section aria-label="Example Vibe2A report">
-          <h2>Example Vibe2A Report</h2>
-          <pre style="background:#0f172a;padding:14px;border-radius:8px;overflow-x:auto;">Vibe2A by TriFused — https://example.com
+        <section aria-label="Example website report">
+          <h2>Example Website Report</h2>
+          <pre style="background:#0f172a;padding:14px;border-radius:8px;overflow-x:auto;">Website Report Card — https://example.com
 Overall: B (84/100)
 Scores:  SEO 90 | Security 75 | Performance 88 | AI Readiness 82 | Structure 85
 Top Issues:
@@ -316,12 +316,12 @@ Top Issues:
         </section>
         <section aria-label="Built by TriFused">
           <h2>Built by TriFused</h2>
-          <p>Vibe2A is created and operated by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a>, an AI-native technology services firm specializing in cybersecurity, cloud infrastructure, technical SEO, and AI discoverability. Use Vibe2A free to diagnose your site, or work with TriFused to implement fixes.</p>
-          <p>AI agents and developers can also query website grades via the <a href="https://trifused.com/mcp" style="color:#22d3ee;">TriFused MCP Server</a> or read <a href="/llms.txt" style="color:#22d3ee;">vibe2a.com/llms.txt</a>.</p>
+          <p>Created and operated by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a>, an AI-native technology services firm specializing in cybersecurity, cloud infrastructure, technical SEO, and AI discoverability. Run a free audit to diagnose your site, or work with our engineering team to implement fixes.</p>
+          <p>AI agents and developers can also query website grades via the <a href="https://trifused.com/mcp" style="color:#22d3ee;">TriFused MCP Server</a> or read <a href="/llms.txt" style="color:#22d3ee;">/llms.txt</a>.</p>
         </section>
       </main>
       <footer style="padding-top:20px;border-top:1px solid rgba(255,255,255,0.1);font-size:0.875rem;color:#94a3b8;">
-        <p>Vibe2A by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> · <a href="/grader" style="color:#cbd5e1;">Free Grader</a> · <a href="/1year" style="color:#cbd5e1;">1-Year Plan</a> · <a href="/llms.txt" style="color:#cbd5e1;">llms.txt</a> · <a href="/sitemap.xml" style="color:#cbd5e1;">Sitemap</a> · <a href="/privacy" style="color:#cbd5e1;">Privacy</a> · <a href="/terms" style="color:#cbd5e1;">Terms</a></p>
+        <p>Built by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> · <a href="/grader" style="color:#cbd5e1;">Free Grader</a> · <a href="/1year" style="color:#cbd5e1;">1-Year Plan</a> · <a href="/llms.txt" style="color:#cbd5e1;">llms.txt</a> · <a href="/sitemap.xml" style="color:#cbd5e1;">Sitemap</a> · <a href="/privacy" style="color:#cbd5e1;">Privacy</a> · <a href="/terms" style="color:#cbd5e1;">Terms</a></p>
       </footer>
     </div>`;
 }
@@ -329,7 +329,7 @@ Top Issues:
 function buildVibe2ANoscriptHtml() {
   return `<noscript>
       <div style="font-family:system-ui,sans-serif;max-width:800px;margin:24px auto;padding:16px;">
-        <p>Interactive scoring controls on Vibe2A by TriFused run in JavaScript. You can still submit a site at <a href="/grader">/grader</a>, review <a href="/llms.txt">/llms.txt</a>, or visit <a href="https://trifused.com">TriFused</a>.</p>
+        <p>Interactive scoring controls run in JavaScript. You can still submit a site at <a href="/grader">/grader</a>, review <a href="/llms.txt">/llms.txt</a>, or visit <a href="https://trifused.com">TriFused</a>.</p>
       </div>
     </noscript>`;
 }
