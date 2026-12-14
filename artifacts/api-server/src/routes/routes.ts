@@ -7754,6 +7754,20 @@ Your primary goal is to help users AND capture their contact information natural
   // Public Vibe2A Grading API (GET & POST /api/v1/grade)
   // ----------------------------------------
   const handlePublicGradeRequest = async (req: Request, res: Response) => {
+    const startedAt = Date.now();
+    const logGradeApiUsage = (statusCode: number) => {
+      void apiService.logApiCall(
+        req.path,
+        req.method,
+        statusCode,
+        Date.now() - startedAt,
+        res.locals.userId || null,
+        res.locals.apiKey?.id || null,
+        req.ip || undefined,
+        req.headers["user-agent"] as string | undefined,
+        { tier: res.locals.apiTier || "anonymous" },
+      );
+    };
     const tier = res.locals.apiTier || "anonymous";
     const identifier = res.locals.apiKey?.id || res.locals.userId || req.ip || "unknown";
 
@@ -7765,6 +7779,7 @@ Your primary goal is to help users AND capture their contact information natural
 
     if (!rateResult.allowed) {
       res.setHeader("Retry-After", String(rateResult.retryAfter));
+      logGradeApiUsage(429);
       return res.status(429).json({
         success: false,
         code: "RATE_LIMITED",
@@ -7792,9 +7807,11 @@ Your primary goal is to help users AND capture their contact information natural
     });
 
     if (!outcome.ok) {
+      logGradeApiUsage(outcome.status);
       return res.status(outcome.status).json(outcome.error);
     }
 
+    logGradeApiUsage(200);
     return res.status(200).json(outcome.report);
   };
 

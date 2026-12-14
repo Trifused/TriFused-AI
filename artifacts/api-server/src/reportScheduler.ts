@@ -2,6 +2,8 @@ import { db } from '@workspace/db';
 import { scheduledReports } from '@workspace/db';
 import { eq, and, lte, sql } from 'drizzle-orm';
 import { sendAndLogEmail } from './emailService';
+import { renderApiAnalyticsSection } from './apiAnalyticsReport';
+import { getApiAnalyticsStats } from './apiAnalyticsService';
 
 async function getStatusReportData() {
   const leadStats = await db.execute(sql`
@@ -44,6 +46,7 @@ async function getStatusReportData() {
     LIMIT 3
   `);
 
+  const apiAnalytics = await getApiAnalyticsStats(new Date(Date.now() - 24 * 60 * 60 * 1000));
   const graderRow = (graderStats.rows as any[]).find(r => r.source === 'grader') ?? { total_scans: 0, scans_today: 0, avg_score: null };
   const vibe2aRow = (graderStats.rows as any[]).find(r => r.source === 'vibe2a') ?? { total_scans: 0, scans_today: 0 };
 
@@ -53,7 +56,8 @@ async function getStatusReportData() {
     grader: graderRow,
     vibe2a: vibe2aRow,
     visits: visitStats.rows[0] as any,
-    recentScans: recentScans.rows as any[]
+    recentScans: recentScans.rows as any[],
+    apiAnalytics,
   };
 }
 
@@ -120,6 +124,8 @@ function generateStatusReportHtml(data: any, reportName: string) {
       <tr><td>Website Grader</td><td>${data.grader?.total_scans || 0}</td><td>${data.grader?.scans_today || 0}</td><td>${data.grader?.avg_score || 'N/A'}</td></tr>
       <tr><td>Vibe2a</td><td>${data.vibe2a?.total_scans || 0}</td><td>${data.vibe2a?.scans_today || 0}</td><td>—</td></tr>
     </table>
+
+    ${renderApiAnalyticsSection(data.apiAnalytics)}
 
     ${data.recentScans?.length ? `
     <h3 style="color: #e2e8f0;">Recent Scans</h3>

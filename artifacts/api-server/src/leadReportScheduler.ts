@@ -1,6 +1,8 @@
 import { storage } from './storage';
 import { sendAndLogEmail } from './emailService';
 import { format, subMinutes } from 'date-fns';
+import { getApiAnalyticsStats } from './apiAnalyticsService';
+import { renderApiAnalyticsSection, type ApiAnalyticsReportData } from './apiAnalyticsReport';
 
 const SETTING_KEY = 'lead_report';
 
@@ -73,6 +75,7 @@ interface UsageStats {
     recent: Awaited<ReturnType<typeof storage.getChatSessions>>;
     awaitingReply: Awaited<ReturnType<typeof storage.getChatSessions>>;
   };
+  apiAnalytics: ApiAnalyticsReportData;
   latestActivity: ReportActivity[];
 }
 
@@ -135,6 +138,7 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
   const totalVibe2aScans = await storage.getWebsiteGradesCount("vibe2a");
   const totalScans = await storage.getDiagnosticScansCount();
   const totalSessions = await storage.getChatSessionsCount();
+  const apiAnalytics = await getApiAnalyticsStats(since);
   const recentGrades = allGrades.filter(g => new Date(g.createdAt) > since);
   const latestActivity: ReportActivity[] = [];
   const latestGrade = allGrades[0];
@@ -180,6 +184,7 @@ async function getUsageStats(since: Date): Promise<UsageStats> {
       recent: allSessions.filter(s => s.lastMessageAt && new Date(s.lastMessageAt) > since),
       awaitingReply: allSessions.filter(s => isChatAwaitingReply(s.lastMessageRole) && s.lastMessageAt),
     },
+    apiAnalytics,
     latestActivity,
   };
 }
@@ -439,6 +444,8 @@ function generateLeadReportHtml(
             <p style="color: #f97316; font-size: 32px; font-weight: bold; margin: 0;">${usageStats.chatSessions.recent.length} <span style="color: #64748b; font-size: 14px;">/ ${totalMetrics.chatSessions}</span></p>
           </div>
         </div>
+
+        ${renderApiAnalyticsSection(usageStats.apiAnalytics)}
 
         ${data.contactSubmissions.length > 0 ? `
         <div style="margin-bottom: 32px;">
