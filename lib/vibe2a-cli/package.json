@@ -1,0 +1,40 @@
+{
+  "name": "vibe2a",
+  "version": "0.1.0",
+  "description": "Vibe2A by TriFused CLI and MCP server — grade live websites for SEO, security, performance, and AI readiness",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "vibe2a": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "vibe2a",
+    "trifused",
+    "seo",
+    "website-grader",
+    "ai-readiness",
+    "mcp",
+    "claude-code",
+    "cli"
+  ],
+  "homepage": "https://vibe2a.com",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js",
+    "prepublishOnly": "pnpm run build",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "pnpm run build && rm -rf .test-dist && tsc -p tsconfig.test.json && node --test .test-dist/cli.test.js && rm -rf .test-dist"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}
