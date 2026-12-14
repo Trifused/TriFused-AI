@@ -2,6 +2,7 @@ import { getStripeSync, getUncachableStripeClient } from './stripeClient';
 import { storage } from './storage';
 import { apiService } from './apiService';
 import { tokenService } from './tokenService';
+import { syncStripePaymentToQuickBooks, getActiveConnection } from './quickbooksService';
 import Stripe from 'stripe';
 
 export class WebhookHandlers {
@@ -225,7 +226,6 @@ export class WebhookHandlers {
 
     // Sync to QuickBooks if connected
     try {
-      const { syncStripePaymentToQuickBooks, getActiveConnection } = await import('./quickbooksService');
       const qbConnection = await getActiveConnection();
       if (qbConnection) {
         const result = await syncStripePaymentToQuickBooks(

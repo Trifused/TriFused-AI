@@ -28,7 +28,7 @@ import { lighthouseService } from "../lighthouseService";
 import { runSecurityScan, type SecurityScanResult } from "../securityScanner";
 import { analyzeCanonicalization } from "../canonicalizationService";
 import { analyzeAEOReadiness, AEOReadinessResult } from "../aeoReadinessService";
-import { getStripePublishableKey, getUncachableStripeClient } from "../stripeClient";
+import { getStripePublishableKey, getStripeSync, getUncachableStripeClient } from "../stripeClient";
 import { db } from "@workspace/db";
 import { sql, eq, gte, max, sum, desc } from "drizzle-orm";
 import { campaignVisits } from "@workspace/db";
@@ -52,7 +52,30 @@ import {
 } from "../publicGradeService";
 import { validateAIReadiness, type AIReadinessResult } from "../aiReadinessService";
 import { validateSEOCard, type SEOCardResult } from "../seoCardService";
-import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSignupNotification } from "../emailService";
+import {
+  sendServiceLeadNotificationEmail,
+  sendChatLeadNotification,
+  sendEmailSignupNotification,
+  sendWelcomeEmail,
+  sendVibe2ASignupNotification,
+  sendPortalInviteEmail,
+  getEmailServiceStatus,
+  sendTestEmail,
+} from "../emailService";
+import { getWelcomeEmailSettings, updateWelcomeEmailSettings } from "../welcomeEmailSettings";
+import { getAllBreakerStats, resetBreaker } from "../circuitBreaker";
+import { vibe2aService } from "../vibe2aService";
+import { Vibe2AAnalyzeRequestSchema } from "../shared/vibe2a";
+import * as quickbooksService from "../quickbooksService";
+import {
+  getScheduledReports,
+  createScheduledReport,
+  deleteScheduledReport,
+  toggleScheduledReport,
+  sendScheduledReport,
+  runDueReports,
+} from "../reportScheduler";
+import { generateDownloadId } from "../pdfFingerprintService";
 import { runReconnaissance, type ReconResult } from "../reconService";
 import { sendOperationalAlert } from "../operationalAlertService";
 import { fetchAINews, formatNewsForAI } from "../aiNewsService";
@@ -929,9 +952,6 @@ export async function registerRoutes(
         return res.status(400).json({ message: "User has no email address" });
       }
 
-      const { sendWelcomeEmail } = await import('./emailService');
-      const { getWelcomeEmailSettings } = await import('./welcomeEmailSettings');
-      
       const settings = await getWelcomeEmailSettings();
       
       const result = await sendWelcomeEmail({
@@ -2271,7 +2291,6 @@ export async function registerRoutes(
   // Welcome email settings endpoints
   app.get("/api/admin/welcome-email/settings", isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
-      const { getWelcomeEmailSettings } = await import('./welcomeEmailSettings');
       const settings = await getWelcomeEmailSettings();
       res.json(settings);
     } catch (error: any) {
@@ -2283,7 +2302,6 @@ export async function registerRoutes(
   app.put("/api/admin/welcome-email/settings", isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
       const { ccEmail, autoSendOnVerification } = req.body;
-      const { updateWelcomeEmailSettings, getWelcomeEmailSettings } = await import('./welcomeEmailSettings');
       await updateWelcomeEmailSettings({
         ccEmail,
         autoSendOnVerification,
@@ -2380,7 +2398,6 @@ export async function registerRoutes(
 
   app.get("/api/admin/circuit-breakers", isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
-      const { getAllBreakerStats } = await import('./circuitBreaker');
       const stats = getAllBreakerStats();
       res.json(stats);
     } catch (error: any) {
@@ -2391,7 +2408,6 @@ export async function registerRoutes(
 
   app.post("/api/admin/circuit-breakers/:name/reset", isAuthenticated, isSuperuser, async (req: any, res) => {
     try {
-      const { resetBreaker } = await import('./circuitBreaker');
       const success = resetBreaker(req.params.name);
       if (success) {
         res.json({ success: true, message: `Circuit breaker ${req.params.name} reset` });
@@ -7731,8 +7747,6 @@ Your primary goal is to help users AND capture their contact information natural
         return res.status(400).json({ error: "Email is required" });
       }
       
-      const { sendVibe2ASignupNotification } = await import('./emailService');
-      
       console.log(`[Vibe2A] Signup attempt logged: ${email}, type: ${attemptType}, offer: ${selectedOffer || 'none'}`);
       
       // Send admin notification (fire and forget)
@@ -7758,9 +7772,6 @@ Your primary goal is to help users AND capture their contact information natural
   // ----------------------------------------
   // Vibe2A External API v1 - For GPT Actions & External Integrations
   // ----------------------------------------
-  
-  const { vibe2aService } = await import('../vibe2aService');
-  const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
 
   // ----------------------------------------
   // Public Vibe2A Grading API (GET & POST /api/v1/grade)
@@ -7865,7 +7876,6 @@ Your primary goal is to help users AND capture their contact information natural
 
       // Persist a lightweight scan record so daily reports can count Vibe2a usage
       try {
-        const { storage } = await import('./storage');
         await storage.createWebsiteGrade({
           url,
           overallScore: result.overallScore ?? 0,
@@ -8806,7 +8816,6 @@ Your primary goal is to help users AND capture their contact information natural
       });
 
       // Sync data
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -8865,7 +8874,6 @@ Your primary goal is to help users AND capture their contact information natural
   // Trigger Stripe data sync (admin only)
   app.post("/api/admin/stripe/sync", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       res.json({ success: true, message: "Stripe data synced successfully" });
@@ -9038,8 +9046,7 @@ Your primary goal is to help users AND capture their contact information natural
 
       let syncPending = false;
       try {
-        const { getStripeSync } = await import("../stripeClient");
-        const stripeSync = await getStripeSync();
+          const stripeSync = await getStripeSync();
         await stripeSync.syncBackfill();
       } catch (syncError) {
         syncPending = true;
@@ -9096,7 +9103,6 @@ Your primary goal is to help users AND capture their contact information natural
 
       await stripeService.updateProduct(productId, updates);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -9113,7 +9119,6 @@ Your primary goal is to help users AND capture their contact information natural
       const { productId } = req.params;
       await stripeService.archiveProduct(productId);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -9228,7 +9233,6 @@ Your primary goal is to help users AND capture their contact information natural
       
       const customer = await stripeService.createCustomer(email, name, metadata);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9311,7 +9315,6 @@ Your primary goal is to help users AND capture their contact information natural
       // Send invite email
       let emailSent = false;
       try {
-        const { sendPortalInviteEmail } = await import('./emailService');
         const emailResult = await sendPortalInviteEmail(email, customerName || null, inviteLink);
         emailSent = emailResult.success;
       } catch (emailError) {
@@ -9389,7 +9392,6 @@ Your primary goal is to help users AND capture their contact information natural
       });
       
       // Trigger a sync to update the cache
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9420,7 +9422,6 @@ Your primary goal is to help users AND capture their contact information natural
       
       await stripeService.updateCustomer(req.params.customerId, updates);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9436,7 +9437,6 @@ Your primary goal is to help users AND capture their contact information natural
     try {
       await stripeService.deleteCustomer(req.params.customerId);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9457,7 +9457,6 @@ Your primary goal is to help users AND capture their contact information natural
       
       const results = await stripeService.importCustomers(customers);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9485,7 +9484,6 @@ Your primary goal is to help users AND capture their contact information natural
       const { immediate } = req.body;
       const result = await stripeService.cancelSubscription(req.params.subId, !immediate);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9505,7 +9503,6 @@ Your primary goal is to help users AND capture their contact information natural
       }
       const refund = await stripeService.createRefund(chargeId, amount, reason);
       
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
       
@@ -9522,7 +9519,6 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.get("/api/admin/email/status", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getEmailServiceStatus } = await import('./emailService');
       const status = await getEmailServiceStatus();
       res.json(status);
     } catch (error) {
@@ -9537,7 +9533,6 @@ Your primary goal is to help users AND capture their contact information natural
       if (!email) {
         return res.status(400).json({ error: "Email address required" });
       }
-      const { sendTestEmail } = await import('./emailService');
       const result = await sendTestEmail(email);
       if (result.success) {
         res.json({ success: true, message: "Test email sent successfully" });
@@ -9556,8 +9551,7 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.get("/api/admin/quickbooks/status", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getStatus } = await import('./quickbooksService');
-      const status = await getStatus();
+      const status = await quickbooksService.getStatus();
       res.json(status);
     } catch (error: any) {
       console.error("QuickBooks status error:", error);
@@ -9567,13 +9561,12 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.get("/api/admin/quickbooks/auth-url", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getAuthorizationUrl, isQuickBooksConfigured } = await import('./quickbooksService');
-      if (!isQuickBooksConfigured()) {
+      if (!quickbooksService.isQuickBooksConfigured()) {
         return res.status(400).json({ error: "QuickBooks credentials not configured" });
       }
       const state = crypto.randomBytes(32).toString('hex');
       (req.session as any).quickbooksOAuthState = state;
-      const url = getAuthorizationUrl(state);
+      const url = quickbooksService.getAuthorizationUrl(state);
       res.json({ url });
     } catch (error: any) {
       console.error("QuickBooks auth URL error:", error);
@@ -9589,9 +9582,8 @@ Your primary goal is to help users AND capture their contact information natural
         return res.redirect(`/portal?qb_error=${encodeURIComponent('Invalid OAuth state parameter')}`);
       }
       delete (req.session as any).quickbooksOAuthState;
-      const { handleCallback } = await import('./quickbooksService');
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-      const result = await handleCallback(fullUrl);
+      const result = await quickbooksService.handleCallback(fullUrl);
       res.redirect(`/portal?qb_connected=true&company=${encodeURIComponent(result.companyName)}`);
     } catch (error: any) {
       console.error("QuickBooks callback error:", error);
@@ -9601,12 +9593,11 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.post("/api/admin/quickbooks/disconnect", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { disconnect, getActiveConnection } = await import('./quickbooksService');
-      const connection = await getActiveConnection();
+      const connection = await quickbooksService.getActiveConnection();
       if (!connection) {
         return res.status(400).json({ error: "No active QuickBooks connection" });
       }
-      await disconnect(connection.realmId);
+      await quickbooksService.disconnect(connection.realmId);
       res.json({ success: true });
     } catch (error: any) {
       console.error("QuickBooks disconnect error:", error);
@@ -9616,9 +9607,8 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.get("/api/admin/quickbooks/sync-logs", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getSyncLogs } = await import('./quickbooksService');
       const limit = parseInt(req.query.limit as string) || 50;
-      const logs = await getSyncLogs(limit);
+      const logs = await quickbooksService.getSyncLogs(limit);
       res.json(logs);
     } catch (error: any) {
       console.error("QuickBooks sync logs error:", error);
@@ -9628,12 +9618,11 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.post("/api/admin/quickbooks/test-sync", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { syncStripePaymentToQuickBooks, getActiveConnection } = await import('./quickbooksService');
-      const connection = await getActiveConnection();
+      const connection = await quickbooksService.getActiveConnection();
       if (!connection) {
         return res.status(400).json({ error: "QuickBooks not connected" });
       }
-      const result = await syncStripePaymentToQuickBooks(
+      const result = await quickbooksService.syncStripePaymentToQuickBooks(
         "test@example.com",
         "Test Customer",
         "Test Product",
@@ -9653,7 +9642,6 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.get("/api/admin/reports/scheduled", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { getScheduledReports } = await import('./reportScheduler');
       const reports = await getScheduledReports();
       res.json(reports);
     } catch (error: any) {
@@ -9668,7 +9656,6 @@ Your primary goal is to help users AND capture their contact information natural
       if (!name || !recipientEmail || !schedule) {
         return res.status(400).json({ error: "Name, email, and schedule are required" });
       }
-      const { createScheduledReport } = await import('./reportScheduler');
       const report = await createScheduledReport({ name, reportType, recipientEmail, schedule });
       res.json(report);
     } catch (error: any) {
@@ -9680,7 +9667,6 @@ Your primary goal is to help users AND capture their contact information natural
   app.delete("/api/admin/reports/scheduled/:id", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
-      const { deleteScheduledReport } = await import('./reportScheduler');
       await deleteScheduledReport(id);
       res.json({ success: true });
     } catch (error: any) {
@@ -9693,7 +9679,6 @@ Your primary goal is to help users AND capture their contact information natural
     try {
       const { id } = req.params;
       const { isActive } = req.body;
-      const { toggleScheduledReport } = await import('./reportScheduler');
       await toggleScheduledReport(id, isActive);
       res.json({ success: true });
     } catch (error: any) {
@@ -9705,7 +9690,6 @@ Your primary goal is to help users AND capture their contact information natural
   app.post("/api/admin/reports/scheduled/:id/send", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
-      const { sendScheduledReport } = await import('./reportScheduler');
       const result = await sendScheduledReport(id);
       res.json(result);
     } catch (error: any) {
@@ -9716,7 +9700,6 @@ Your primary goal is to help users AND capture their contact information natural
 
   app.post("/api/admin/reports/run-due", isAuthenticated, isSuperuser, async (req: Request, res: Response) => {
     try {
-      const { runDueReports } = await import('./reportScheduler');
       const result = await runDueReports();
       res.json(result);
     } catch (error: any) {
@@ -9812,7 +9795,6 @@ Your primary goal is to help users AND capture their contact information natural
         created.push(product.name);
       }
 
-      const { getStripeSync } = await import("../stripeClient");
       const stripeSync = await getStripeSync();
       await stripeSync.syncBackfill();
 
@@ -10506,9 +10488,6 @@ Always respond helpfully and stay focused on AI, technology, and Trifused's serv
         return res.status(401).json({ error: "User not found" });
       }
 
-      // Import fingerprint service
-      const { fingerprintPdf, generateDownloadId } = await import("../pdfFingerprintService");
-      
       // Generate unique download ID
       const downloadId = generateDownloadId();
       const downloadedAt = new Date().toISOString();
