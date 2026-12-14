@@ -67,6 +67,23 @@ export const VIBE2A_LLMS_TXT = `# Vibe2A by TriFused
 - [1-Year Scheduled Reporting](https://vibe2a.com/1year): Ongoing site scans with scheduled monthly reports and score trend tracking.
 - [Scoring Methodology](https://trifused.com/docs/scoring): Documentation of how Vibe2A and TriFused calculate website health and AI readiness scores.
 
+## CLI & Claude Code MCP Setup
+
+- **Grade from the terminal**: \`npx vibe2a grade example.com\` (supports \`--json\`, \`--fail-under <score>\`, \`--refresh\`, and \`--api-key\`)
+- **One-line Claude Code MCP install**: \`claude mcp add vibe2a -- npx -y vibe2a mcp\`
+- **Remote HTTP MCP Endpoint**: https://vibe2a.com/api/mcp (exposes \`grade_site\` and \`get_issue_fix\`)
+- **Public Grading API**: \`GET\` or \`POST https://vibe2a.com/api/v1/grade\` (free anonymous tier: 5 scans / 10 min; free API key: 30 scans / 10 min)
+
+## Documentation (Plain HTML & Markdown)
+
+- [Quick Start](https://vibe2a.com/docs) ([Markdown](https://vibe2a.com/docs.md))
+- [Claude Code & MCP Setup](https://vibe2a.com/docs/claude-code) ([Markdown](https://vibe2a.com/docs/claude-code.md))
+- [CLI Command Reference](https://vibe2a.com/docs/cli) ([Markdown](https://vibe2a.com/docs/cli.md))
+- [Public API Reference](https://vibe2a.com/docs/api) ([Markdown](https://vibe2a.com/docs/api.md))
+- [Report Guide](https://vibe2a.com/docs/report-guide) ([Markdown](https://vibe2a.com/docs/report-guide.md))
+- [Platform Guides (Replit, Vercel, Netlify, Cloudflare)](https://vibe2a.com/docs/platforms) ([Markdown](https://vibe2a.com/docs/platforms.md))
+- [Troubleshooting](https://vibe2a.com/docs/troubleshooting) ([Markdown](https://vibe2a.com/docs/troubleshooting.md))
+
 ## What Vibe2A Checks
 
 1. **SEO Analysis**: Titles, meta descriptions, headings, canonical links, Open Graph tags, sitemap.xml, and robots.txt.
@@ -153,6 +170,48 @@ export const VIBE2A_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://vibe2a.com/docs</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/claude-code</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/cli</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/api</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/report-guide</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/platforms</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/docs/troubleshooting</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://vibe2a.com/privacy</loc>
     <lastmod>2026-12-13</lastmod>
     <changefreq>yearly</changefreq>
@@ -217,6 +276,7 @@ function buildVibe2APlainHtml({ isGrader }) {
         </div>
         <nav aria-label="Primary">
           <a href="/grader" style="color:#4ade80;margin-right:16px;">Website Grader</a>
+          <a href="/vibe2a/docs" style="color:#cbd5e1;margin-right:16px;">CLI &amp; MCP Docs</a>
           <a href="/1year" style="color:#cbd5e1;margin-right:16px;">1-Year Reporting</a>
           <a href="/llms.txt" style="color:#cbd5e1;margin-right:16px;">llms.txt</a>
           <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a>
@@ -235,6 +295,16 @@ function buildVibe2APlainHtml({ isGrader }) {
           <ul>
           ${dimensionsMarkup}
           </ul>
+        </section>
+        <section aria-label="Example Vibe2A report">
+          <h2>Example Vibe2A Report</h2>
+          <pre style="background:#0f172a;padding:14px;border-radius:8px;overflow-x:auto;">Vibe2A by TriFused — https://example.com
+Overall: B (84/100)
+Scores:  SEO 90 | Security 75 | Performance 88 | AI Readiness 82 | Structure 85
+Top Issues:
+  [IMPORTANT] Missing Content-Security-Policy header
+  [IMPORTANT] No llms.txt file found</pre>
+          <p>Run from your terminal with <code>npx vibe2a grade yourdomain.com</code> or connect Claude Code via <code>claude mcp add vibe2a -- npx -y vibe2a mcp</code>. Read the <a href="/vibe2a/docs" style="color:#22d3ee;">plain-HTML &amp; Markdown docs</a>.</p>
         </section>
         <section aria-label="Built by TriFused">
           <h2>Built by TriFused</h2>

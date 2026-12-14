@@ -5,6 +5,27 @@ import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import { metaImagesPlugin } from './vite-plugin-meta-images';
+// @ts-ignore - ESM helper shared with server.mjs
+import { resolveVibe2ADocRoute } from './vibe2a-docs.mjs';
+
+function vibe2aDocsDevPlugin() {
+  return {
+    name: 'vibe2a-docs-dev',
+    configureServer(server: { middlewares: { use: (fn: any) => void } }) {
+      server.middlewares.use((req: any, res: any, next: () => void) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        const url = new URL(req.url || '/', 'http://localhost');
+        const host = req.headers['x-forwarded-host'] || req.headers.host || '';
+        const hostValue = Array.isArray(host) ? host[0] : host;
+        const doc = resolveVibe2ADocRoute(hostValue, url.pathname);
+        if (!doc) return next();
+        res.statusCode = 200;
+        res.setHeader('Content-Type', doc.contentType);
+        res.end(req.method === 'HEAD' ? undefined : doc.body);
+      });
+    },
+  };
+}
 
 const rawPort = process.env.PORT;
 
@@ -31,6 +52,7 @@ if (!basePath) {
 export default defineConfig({
   base: basePath,
   plugins: [
+    vibe2aDocsDevPlugin(),
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),

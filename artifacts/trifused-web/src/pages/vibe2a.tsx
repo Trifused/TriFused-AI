@@ -583,6 +583,13 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
             </div>
           </div>
           <div className="flex items-center gap-4">
+            <a
+              href="/vibe2a/docs"
+              className="text-sm font-medium text-slate-300 hover:text-cyan-300 transition-colors"
+              data-testid="link-vibe2a-docs-nav"
+            >
+              Docs
+            </a>
             <LanguageSwitcher />
             <Button
               onClick={() => {
@@ -1319,6 +1326,98 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                 </motion.div>
               );
             })}
+          </div>
+        </section>
+
+        <section className="container mx-auto px-4 mb-16" aria-label="Example Vibe2A report and CLI">
+          <div className="max-w-5xl mx-auto rounded-2xl border border-white/10 bg-slate-900/70 p-6 md:p-8">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400 mb-1">
+                  Example Report &amp; Agent Workflow
+                </p>
+                <h2 className="text-2xl md:text-3xl font-bold text-white">
+                  See What Vibe2A Returns in 30 Seconds
+                </h2>
+              </div>
+              <a
+                href="/vibe2a/docs"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-300 hover:text-cyan-200 transition-colors"
+                data-testid="link-vibe2a-docs-example"
+              >
+                Read CLI &amp; MCP Docs
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-6">
+              <div className="rounded-xl bg-slate-950/90 border border-white/10 p-5 font-mono text-xs md:text-sm text-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <span className="text-slate-400">https://example.com</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-semibold">
+                    Grade B · 84/100
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div className="rounded-lg bg-white/5 p-2">
+                    <div className="text-green-400 font-bold">90</div>
+                    <div className="text-[11px] text-slate-400">SEO</div>
+                  </div>
+                  <div className="rounded-lg bg-white/5 p-2">
+                    <div className="text-yellow-400 font-bold">75</div>
+                    <div className="text-[11px] text-slate-400">Security</div>
+                  </div>
+                  <div className="rounded-lg bg-white/5 p-2">
+                    <div className="text-cyan-400 font-bold">88</div>
+                    <div className="text-[11px] text-slate-400">Perf</div>
+                  </div>
+                  <div className="rounded-lg bg-white/5 p-2">
+                    <div className="text-cyan-400 font-bold">82</div>
+                    <div className="text-[11px] text-slate-400">AI Ready</div>
+                  </div>
+                </div>
+                <div className="space-y-2 pt-1">
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-3">
+                    <div className="text-amber-300 font-semibold">[IMPORTANT] Missing Content-Security-Policy header</div>
+                    <div className="text-slate-400 mt-1">Fix: Add a Content-Security-Policy response header restricting script, style, and frame sources.</div>
+                  </div>
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-3">
+                    <div className="text-amber-300 font-semibold">[IMPORTANT] No llms.txt file found</div>
+                    <div className="text-slate-400 mt-1">Fix: Publish /llms.txt at the site root summarizing your product and linking key pages.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-slate-950/90 border border-white/10 p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-white mb-2">
+                    Run Vibe2A from Your Terminal or Claude Code
+                  </h3>
+                  <p className="text-sm text-slate-400 mb-4">
+                    Grade any live deploy without leaving your editor, gate CI with <code className="text-cyan-300">--fail-under</code>, or let Claude Code call <code className="text-cyan-300">grade_site</code> and <code className="text-cyan-300">get_issue_fix</code> automatically.
+                  </p>
+                  <div className="space-y-3 font-mono text-xs md:text-sm">
+                    <div className="rounded-lg bg-white/5 border border-white/10 p-3">
+                      <div className="text-slate-400 text-[11px] mb-1">CLI Quick Start</div>
+                      <code className="text-green-400">npx vibe2a grade yourdomain.com --fail-under 80</code>
+                    </div>
+                    <div className="rounded-lg bg-white/5 border border-white/10 p-3">
+                      <div className="text-slate-400 text-[11px] mb-1">Claude Code MCP Install</div>
+                      <code className="text-cyan-300">claude mcp add vibe2a -- npx -y vibe2a mcp</code>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs text-slate-400 pt-2 border-t border-white/10">
+                  <a href="/vibe2a/docs" className="text-cyan-300 hover:underline">Plain-HTML Docs</a>
+                  <span>·</span>
+                  <a href="/vibe2a/docs.md" className="text-cyan-300 hover:underline">Markdown (.md)</a>
+                  <span>·</span>
+                  <a href="/llms.txt" className="text-cyan-300 hover:underline">llms.txt</a>
+                  <span>·</span>
+                  <a href="https://trifused.com" className="text-slate-300 hover:text-white">Built by TriFused</a>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

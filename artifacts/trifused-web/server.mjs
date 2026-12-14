@@ -10,6 +10,7 @@ import {
   VIBE2A_ROBOTS_TXT,
   VIBE2A_SITEMAP_XML,
 } from "./server-meta.mjs";
+import { resolveVibe2ADocRoute } from "./vibe2a-docs.mjs";
 
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -127,6 +128,19 @@ export function createWebServer({ publicDir }) {
         res.end(req.method === "HEAD" ? undefined : hostFile.body);
         return;
       }
+    }
+
+    // Plain server-rendered HTML & Markdown docs for developers and AI agents (no JS required)
+    const vibeDoc = resolveVibe2ADocRoute(hostValue, requestUrl.pathname);
+    if (vibeDoc) {
+      writeHead(200, {
+        "Content-Type": vibeDoc.contentType,
+        "Cache-Control": "public, max-age=3600",
+        Vary: "Host, X-Forwarded-Host",
+        "Content-Length": Buffer.byteLength(vibeDoc.body),
+      });
+      res.end(req.method === "HEAD" ? undefined : vibeDoc.body);
+      return;
     }
 
     // Keep previously shared cards and saved scan results working.

@@ -117,6 +117,10 @@ test("serves Vibe2A-specific llms.txt, robots.txt, and sitemap.xml on vibe2a.com
     assert.equal(llms.headers["content-type"], "text/plain; charset=utf-8");
     assert.match(llms.body, /^# Vibe2A by TriFused/m);
     assert.match(llms.body, /https:\/\/vibe2a\.com\/grader/);
+    assert.match(llms.body, /npx vibe2a grade example\.com/);
+    assert.match(llms.body, /claude mcp add vibe2a -- npx -y vibe2a mcp/);
+    assert.match(llms.body, /https:\/\/vibe2a\.com\/api\/v1\/grade/);
+    assert.match(llms.body, /https:\/\/vibe2a\.com\/docs/);
     assert.match(llms.body, /https:\/\/trifused\.com/);
 
     const robots = await requestServer(server, { host: "www.vibe2a.com" }, "/robots.txt");
@@ -136,6 +140,36 @@ test("serves Vibe2A-specific llms.txt, robots.txt, and sitemap.xml on vibe2a.com
     const trifusedLlms = await requestServer(server, { host: "trifused.com" }, "/llms.txt");
     assert.equal(trifusedLlms.status, 200);
     assert.match(trifusedLlms.body, /# TriFused llms\.txt/);
+  });
+});
+
+test("serves server-rendered plain-HTML and Markdown docs for Vibe2A without JS", async () => {
+  await withServer(async (server) => {
+    const htmlDoc = await requestServer(server, { host: "vibe2a.com" }, "/docs");
+    assert.equal(htmlDoc.status, 200);
+    assert.equal(htmlDoc.headers["content-type"], "text/html; charset=utf-8");
+    assert.match(htmlDoc.body, /Vibe2A Quick Start/);
+    assert.match(htmlDoc.body, /npx vibe2a grade example\.com/);
+    assert.match(htmlDoc.body, /href="\/docs\.md"/);
+    assert.doesNotMatch(htmlDoc.body, /<script/);
+
+    const mdDoc = await requestServer(server, { host: "vibe2a.com" }, "/docs/claude-code.md");
+    assert.equal(mdDoc.status, 200);
+    assert.equal(mdDoc.headers["content-type"], "text/markdown; charset=utf-8");
+    assert.match(mdDoc.body, /^# Add Vibe2A to Your Claude Code Workflow/m);
+    assert.match(mdDoc.body, /claude mcp add vibe2a -- npx -y vibe2a mcp/);
+
+    const platformDoc = await requestServer(server, { host: "trifused.com" }, "/vibe2a/docs/platforms");
+    assert.equal(platformDoc.status, 200);
+    assert.match(platformDoc.body, /Replit/);
+    assert.match(platformDoc.body, /Vercel/);
+    assert.match(platformDoc.body, /Netlify/);
+    assert.match(platformDoc.body, /Cloudflare Pages/);
+
+    // TriFused /docs still falls back to TriFused SPA
+    const trifusedDocs = await requestServer(server, { host: "trifused.com" }, "/docs");
+    assert.equal(trifusedDocs.status, 200);
+    assert.match(trifusedDocs.body, /TriFused default/);
   });
 });
 
