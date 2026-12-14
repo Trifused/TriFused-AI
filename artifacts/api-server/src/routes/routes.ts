@@ -46,6 +46,10 @@ import { sendInstantReport, startWebsiteReportScheduler } from "../websiteReport
 import { websiteReportFrequencies } from "@workspace/db";
 import { tokenPricing } from "@workspace/db";
 import { mcpService, handleMCPRequest, MCPHealthCheckService } from "../mcpService";
+import {
+  publicGradeRateLimiter,
+  runPublicGrade,
+} from "../publicGradeService";
 import { validateAIReadiness, type AIReadinessResult } from "../aiReadinessService";
 import { validateSEOCard, type SEOCardResult } from "../seoCardService";
 import { sendServiceLeadNotificationEmail, sendChatLeadNotification, sendEmailSignupNotification } from "../emailService";
@@ -7746,6 +7750,57 @@ Your primary goal is to help users AND capture their contact information natural
   const { vibe2aService } = await import('../vibe2aService');
   const { Vibe2AAnalyzeRequestSchema } = await import('../shared/vibe2a');
 
+  // ----------------------------------------
+  // Public Vibe2A Grading API (GET & POST /api/v1/grade)
+  // ----------------------------------------
+  const handlePublicGradeRequest = async (req: Request, res: Response) => {
+    const tier = res.locals.apiTier || "anonymous";
+    const identifier = res.locals.apiKey?.id || res.locals.userId || req.ip || "unknown";
+
+    const rateResult = publicGradeRateLimiter.check(identifier, tier);
+    res.setHeader("X-RateLimit-Limit", String(rateResult.limit));
+    res.setHeader("X-RateLimit-Remaining", String(rateResult.remaining));
+    res.setHeader("X-RateLimit-Reset", String(rateResult.retryAfter));
+    res.setHeader("X-RateLimit-Tier", rateResult.tier);
+
+    if (!rateResult.allowed) {
+      res.setHeader("Retry-After", String(rateResult.retryAfter));
+      return res.status(429).json({
+        success: false,
+        code: "RATE_LIMITED",
+        error: "Rate limit exceeded",
+        message: `Limit of ${rateResult.limit} grades per 10 minutes reached for the ${rateResult.tier} tier. Retry in ${rateResult.retryAfter} seconds or pass a free API key for higher limits.`,
+        retryAfter: rateResult.retryAfter,
+        limit: rateResult.limit,
+        tier: rateResult.tier,
+      });
+    }
+
+    const rawUrl = req.method === "GET" ? req.query.url : req.body?.url;
+    const forceRefresh =
+      req.method === "GET"
+        ? req.query.refresh === "true" || req.query.forceRefresh === "true"
+        : Boolean(req.body?.forceRefresh ?? req.body?.refresh);
+
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+    const host = req.headers["x-forwarded-host"] || req.get("host") || "vibe2a.com";
+    const baseUrl = `${protocol}://${host}`;
+
+    const outcome = await runPublicGrade(rawUrl, {
+      forceRefresh,
+      baseUrl,
+    });
+
+    if (!outcome.ok) {
+      return res.status(outcome.status).json(outcome.error);
+    }
+
+    return res.status(200).json(outcome.report);
+  };
+
+  app.get("/api/v1/grade", optionalApiKeyAuth, handlePublicGradeRequest);
+  app.post("/api/v1/grade", optionalApiKeyAuth, handlePublicGradeRequest);
+
   // POST /api/v1/vibe2a/analyze - Main analysis endpoint for external tools
   // expensiveOperationRateLimit (5 req/min) caps resource use on top of
   // apiKeyAuth so no single API key can flood the server with analysis work.
@@ -9906,7 +9961,7 @@ Your primary goal is to help users AND capture their contact information natural
   // --------------------------------------------
 
   // MCP Discovery endpoint - tells AI agents what capabilities are available
-  app.get("/.well-known/mcp", (req: Request, res: Response) => {
+  const handleMcpDiscovery = (req: Request, res: Response) => {
     const protocol = req.headers['x-forwarded-proto'] || req.protocol;
     const host = req.headers['x-forwarded-host'] || req.get('host');
     const baseUrl = `${protocol}://${host}`;
@@ -9918,18 +9973,20 @@ Your primary goal is to help users AND capture their contact information natural
     
     res.setHeader('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
     res.json(discovery);
-  });
+  };
+
+  app.get("/.well-known/mcp", handleMcpDiscovery);
+  app.get("/api/mcp", handleMcpDiscovery);
 
   // MCP JSON-RPC endpoint - handles tool calls from AI agents
-  app.post("/mcp/v1", optionalApiKeyAuth, apiRateLimit, async (req: Request, res: Response) => {
+  const handleMcpJsonRpc = async (req: Request, res: Response) => {
     const startTime = Date.now();
-    const requestId = req.body?.id || 'unknown';
+    const requestId = req.body?.id ?? 'unknown';
     const method = req.body?.method || 'unknown';
     
     // Get API key info for logging
-    const apiKeyInfo = (req as any).apiKeyInfo;
-    const keyId = apiKeyInfo?.keyId || null;
-    const tier = apiKeyInfo?.tier || 'free';
+    const keyId = res.locals.apiKey?.id || (req as any).apiKeyInfo?.keyId || null;
+    const tier = res.locals.apiTier || (req as any).apiKeyInfo?.tier || 'anonymous';
     
     // Extract tool info for logging
     const toolName = method === 'tools/call' ? req.body?.params?.name : null;
@@ -9938,9 +9995,17 @@ Your primary goal is to help users AND capture their contact information natural
     console.log(`[MCP] Request: method=${method}, id=${requestId}, tier=${tier}, keyId=${keyId ? keyId.substring(0, 8) + '...' : 'anonymous'}`);
     
     try {
-      // SSRF protection: validate URL for check_website_health tool calls
-      if (method === 'tools/call' && toolName === 'check_website_health' && toolArgs?.url) {
-        const ssrfCheck = await validateUrl(toolArgs.url as string);
+      // SSRF protection: validate URL for site grading / health check tool calls
+      if (
+        method === 'tools/call' &&
+        (toolName === 'check_website_health' || toolName === 'grade_site') &&
+        typeof toolArgs?.url === 'string' &&
+        toolArgs.url.trim()
+      ) {
+        const candidateUrl = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(toolArgs.url.trim())
+          ? toolArgs.url.trim()
+          : `https://${toolArgs.url.trim()}`;
+        const ssrfCheck = await validateUrl(candidateUrl);
         if (!ssrfCheck.valid) {
           const errorResponse = {
             jsonrpc: "2.0",
@@ -10018,7 +10083,10 @@ Your primary goal is to help users AND capture their contact information natural
         error: { code: -32000, message: error.message || "Internal error" },
       });
     }
-  });
+  };
+
+  app.post("/api/mcp", optionalApiKeyAuth, apiRateLimit, handleMcpJsonRpc);
+  app.post("/mcp/v1", optionalApiKeyAuth, apiRateLimit, handleMcpJsonRpc);
 
   // MCP tools list endpoint (REST fallback)
   app.get("/mcp/v1/tools", optionalApiKeyAuth, (req: Request, res: Response) => {

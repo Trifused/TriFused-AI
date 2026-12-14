@@ -70,6 +70,7 @@ export class Vibe2AService {
       const $ = cheerio.load(html);
 
       const seoAnalysis = this.analyzeSEO($, url);
+      const securityAnalysis = this.analyzeSecurity(url, headers);
       const structureAnalysis = this.analyzeStructure($, url);
       const performanceAnalysis = this.analyzePerformance($, html);
       
@@ -99,6 +100,7 @@ export class Vibe2AService {
 
       const allFindings: Vibe2AFinding[] = [
         ...seoAnalysis.findings,
+        ...securityAnalysis.findings,
         ...structureAnalysis.findings,
         ...performanceAnalysis.findings,
       ];
@@ -191,6 +193,7 @@ export class Vibe2AService {
 
       const categoryScores: Vibe2ACategoryScores = {
         seo: seoAnalysis.score,
+        security: securityAnalysis.score,
         aiReadiness: aiReadinessResult?.score ?? 70,
         structure: structureAnalysis.score,
         performance: performanceAnalysis.score,
@@ -199,10 +202,11 @@ export class Vibe2AService {
       };
 
       const overallScore = Math.round(
-        (categoryScores.seo * 0.25) +
-        (categoryScores.aiReadiness * 0.30) +
-        (categoryScores.structure * 0.25) +
-        (categoryScores.performance * 0.20)
+        (categoryScores.seo * 0.20) +
+        (securityAnalysis.score * 0.20) +
+        (categoryScores.aiReadiness * 0.25) +
+        (categoryScores.structure * 0.20) +
+        (categoryScores.performance * 0.15)
       );
 
       const aiReadinessBreakdown: Vibe2AAIReadinessBreakdown | undefined = aiReadinessResult ? {
@@ -487,6 +491,126 @@ export class Vibe2AService {
         category: "seo",
         issue: "Canonical URL present",
         impact: "Helps prevent duplicate content issues",
+        priority: "optional",
+        howToFix: "",
+        passed: true,
+      });
+    }
+
+    return { score: Math.max(0, Math.min(100, score)), findings };
+  }
+
+  private analyzeSecurity(url: string, headers: Record<string, string>): { score: number; findings: Vibe2AFinding[] } {
+    const findings: Vibe2AFinding[] = [];
+    let score = 100;
+    const isHttps = url.startsWith("https://");
+
+    if (!isHttps) {
+      findings.push({
+        category: "security",
+        issue: "Site is not served over HTTPS",
+        impact: "Unencrypted HTTP traffic exposes visitors to interception and harms search rankings",
+        priority: "critical",
+        howToFix: "Enable TLS/HTTPS on your host and issue a 301 redirect from http:// to https://",
+        passed: false,
+      });
+      score -= 35;
+    } else {
+      findings.push({
+        category: "security",
+        issue: "Site is served over HTTPS",
+        impact: "Encrypted transport protects visitors and satisfies browser security baselines",
+        priority: "optional",
+        howToFix: "",
+        passed: true,
+      });
+    }
+
+    if (isHttps && !headers["strict-transport-security"]) {
+      findings.push({
+        category: "security",
+        issue: "Missing Strict-Transport-Security (HSTS) header",
+        impact: "Browsers may allow downgrade attacks to plain HTTP on first visit",
+        priority: "important",
+        howToFix: "Add a Strict-Transport-Security response header with a long max-age",
+        codeExample: "Strict-Transport-Security: max-age=63072000; includeSubDomains",
+        passed: false,
+      });
+      score -= 15;
+    } else if (isHttps) {
+      findings.push({
+        category: "security",
+        issue: "Strict-Transport-Security (HSTS) header present",
+        impact: "Browsers enforce HTTPS automatically",
+        priority: "optional",
+        howToFix: "",
+        passed: true,
+      });
+    }
+
+    if (!headers["content-security-policy"]) {
+      findings.push({
+        category: "security",
+        issue: "Missing Content-Security-Policy header",
+        impact: "Leaves pages more vulnerable to cross-site scripting (XSS) and unauthorized script injection",
+        priority: "important",
+        howToFix: "Add a Content-Security-Policy response header restricting script, style, and frame sources",
+        codeExample: "Content-Security-Policy: default-src 'self'; object-src 'none'; frame-ancestors 'none'",
+        passed: false,
+      });
+      score -= 20;
+    } else {
+      findings.push({
+        category: "security",
+        issue: "Content-Security-Policy header present",
+        impact: "Restricts untrusted script execution and framing",
+        priority: "optional",
+        howToFix: "",
+        passed: true,
+      });
+    }
+
+    const csp = headers["content-security-policy"] || "";
+    const hasFrameProtection = Boolean(headers["x-frame-options"]) || /frame-ancestors/i.test(csp);
+    if (!hasFrameProtection) {
+      findings.push({
+        category: "security",
+        issue: "Missing clickjacking protection (X-Frame-Options or CSP frame-ancestors)",
+        impact: "Other sites could embed your pages in hidden iframes for clickjacking attacks",
+        priority: "important",
+        howToFix: "Set X-Frame-Options: DENY (or SAMEORIGIN) and CSP frame-ancestors 'none'",
+        codeExample: "X-Frame-Options: DENY",
+        passed: false,
+      });
+      score -= 15;
+    } else {
+      findings.push({
+        category: "security",
+        issue: "Clickjacking protection configured",
+        impact: "Prevents unauthorized iframe embedding",
+        priority: "optional",
+        howToFix: "",
+        passed: true,
+      });
+    }
+
+    const xcto = (headers["x-content-type-options"] || "").toLowerCase();
+    if (xcto !== "nosniff") {
+      findings.push({
+        category: "security",
+        issue: "Missing X-Content-Type-Options: nosniff header",
+        impact: "Browsers may MIME-sniff responses into executable scripts",
+        priority: "important",
+        howToFix: "Set the X-Content-Type-Options response header to nosniff",
+        codeExample: "X-Content-Type-Options: nosniff",
+        passed: false,
+      });
+      score -= 15;
+    } else {
+      findings.push({
+        category: "security",
+        issue: "X-Content-Type-Options: nosniff header present",
+        impact: "Prevents browser MIME-type sniffing",
         priority: "optional",
         howToFix: "",
         passed: true,

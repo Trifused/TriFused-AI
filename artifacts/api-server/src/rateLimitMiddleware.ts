@@ -94,13 +94,26 @@ async function logRateLimitEvent(event: {
   }
 }
 
+function extractApiKey(req: Request): string | undefined {
+  const headerKey = req.headers['x-api-key'];
+  if (typeof headerKey === 'string' && headerKey.trim()) {
+    return headerKey.trim();
+  }
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  return undefined;
+}
+
 export const apiKeyAuth = async (req: Request, res: Response, next: NextFunction) => {
-  const apiKey = req.headers['x-api-key'] as string;
+  const apiKey = extractApiKey(req);
   
   if (!apiKey) {
     return res.status(401).json({ 
       error: 'API key required',
-      message: 'Please provide an API key via x-api-key header'
+      message: 'Please provide an API key via x-api-key header or Authorization: Bearer <key>'
     });
   }
 
@@ -132,7 +145,7 @@ export const apiKeyAuth = async (req: Request, res: Response, next: NextFunction
 };
 
 export const optionalApiKeyAuth = async (req: Request, res: Response, next: NextFunction) => {
-  const apiKey = req.headers['x-api-key'] as string;
+  const apiKey = extractApiKey(req);
   
   if (!apiKey) {
     res.locals.apiTier = 'anonymous';

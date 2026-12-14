@@ -9,6 +9,11 @@ import { storage } from "./storage";
 import dns from "dns/promises";
 import { checkBlacklists } from "./reputation";
 import { validateUrlForSSRF, pinnedFetch } from "./utils/ssrfProtection";
+import {
+  getIssueFixGuidance,
+  runPublicGrade,
+  type RunPublicGradeOptions,
+} from "./publicGradeService";
 
 export interface HealthCheckResult {
   status: "healthy" | "degraded" | "unhealthy";
@@ -46,6 +51,53 @@ export interface HealthCheckResult {
   overallScore?: number;
   message: string;
 }
+
+const GRADE_SITE_TOOL: Tool = {
+  name: "grade_site",
+  description:
+    "Grade a live website URL with Vibe2A by TriFused across SEO, security headers, performance, structure, and AI crawler readiness. Call this after deploying a site or whenever asked to audit, check, or improve a website's SEO, security, performance, or AI discoverability. Returns an overall letter grade, numeric score, category scores, a shareable report URL, and prioritized issues with concrete fixes.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: {
+        type: "string",
+        description: "Public website URL or domain to grade (e.g., https://example.com or example.com)",
+      },
+      forceRefresh: {
+        type: "boolean",
+        description: "Optional: bypass the 10-minute cache and run a fresh scan after deploying fixes. Default: false",
+      },
+    },
+    required: ["url"],
+  },
+};
+
+const GET_ISSUE_FIX_TOOL: Tool = {
+  name: "get_issue_fix",
+  description:
+    "Get step-by-step fix instructions, code snippets, and verification steps for a specific Vibe2A website issue (for example an issueId returned by grade_site, or a topic like Content-Security-Policy, HSTS, llms.txt, meta description, robots.txt, or JSON-LD). Call this when implementing fixes after grading a site.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      issueId: {
+        type: "string",
+        description: "Exact issue ID from a grade_site report (e.g., security-missing-content-security-policy-header)",
+      },
+      issue: {
+        type: "string",
+        description: "Short issue description or keyword (e.g., 'missing llms.txt', 'CSP header', 'meta description')",
+      },
+      category: {
+        type: "string",
+        description: "Optional category hint (seo, security, performance, structure, ai-readiness)",
+      },
+      url: {
+        type: "string",
+        description: "Optional website URL from a recent grade_site call to pull site-specific findings",
+      },
+    },
+  },
+};
 
 const CHECK_WEBSITE_HEALTH_TOOL: Tool = {
   name: "check_website_health",
@@ -292,38 +344,47 @@ const BOOK_CONSULTATION_TOOL: Tool = {
 
 export class MCPHealthCheckService {
   private baseUrl: string;
+  private gradeOptions?: RunPublicGradeOptions;
 
-  constructor(baseUrl: string = "") {
+  constructor(baseUrl: string = "", gradeOptions?: RunPublicGradeOptions) {
     this.baseUrl = baseUrl;
+    this.gradeOptions = gradeOptions;
   }
 
   getDiscoveryDocument() {
+    const tools = this.getTools();
     return {
       version: "1.0",
-      name: "TriFused Website Health Check",
-      description: "MCP service for checking website health, performance, SEO, and security",
+      name: "Vibe2A by TriFused — Website Grader & Health Check MCP",
+      description:
+        "MCP server for grading live websites across SEO, security, performance, structure, and AI readiness, and retrieving actionable fixes.",
       endpoints: {
-        mcp: `${this.baseUrl}/mcp/v1`,
+        mcp: `${this.baseUrl}/api/mcp`,
+        legacyMcp: `${this.baseUrl}/mcp/v1`,
+        publicGradeApi: `${this.baseUrl}/api/v1/grade`,
       },
-      tools: this.getTools(),
+      tools,
       capabilities: {
-        tools: ["check_website_health", "get_website_grade", "get_website_scorecard", "analyze_ai_readiness", "get_improvement_recommendations", "compare_websites", "scan_domain", "scan_email_security", "scan_compliance", "list_graded_websites", "get_blog_posts", "get_services", "get_api_documentation", "get_about", "book_consultation"],
+        tools: tools.map((t) => t.name),
         resources: [],
         prompts: [],
       },
       authentication: {
-        type: "bearer",
-        description: "Use your TriFused API key as Bearer token",
+        type: "optional-bearer",
+        description:
+          "Free anonymous tier available without authentication. Pass a TriFused/Vibe2A API key via Authorization: Bearer <key> or x-api-key for higher rate limits.",
       },
       rateLimit: {
-        requests: 100,
-        period: "hour",
+        anonymous: { requests: 5, period: "10 minutes" },
+        freeApiKey: { requests: 30, period: "10 minutes" },
       },
     };
   }
 
   getTools(): Tool[] {
     return [
+      GRADE_SITE_TOOL,
+      GET_ISSUE_FIX_TOOL,
       CHECK_WEBSITE_HEALTH_TOOL, 
       GET_WEBSITE_GRADE_TOOL, 
       GET_WEBSITE_SCORECARD_TOOL,
@@ -340,6 +401,27 @@ export class MCPHealthCheckService {
       GET_ABOUT_TOOL,
       BOOK_CONSULTATION_TOOL,
     ];
+  }
+
+  async gradeSite(url: string, forceRefresh: boolean = false) {
+    const outcome = await runPublicGrade(url, {
+      ...this.gradeOptions,
+      forceRefresh,
+      baseUrl: this.baseUrl || this.gradeOptions?.baseUrl || "https://vibe2a.com",
+    });
+    if (!outcome.ok) {
+      return outcome.error;
+    }
+    return outcome.report;
+  }
+
+  getIssueFix(params: {
+    issueId?: string;
+    issue?: string;
+    category?: string;
+    url?: string;
+  }) {
+    return getIssueFixGuidance(params, this.gradeOptions?.cache);
   }
 
   async checkWebsiteHealth(
@@ -1300,6 +1382,20 @@ export class MCPHealthCheckService {
 
   async handleToolCall(name: string, args: Record<string, unknown>) {
     switch (name) {
+      case "grade_site":
+        return await this.gradeSite(
+          args.url as string,
+          Boolean(args.forceRefresh),
+        );
+
+      case "get_issue_fix":
+        return this.getIssueFix({
+          issueId: args.issueId as string | undefined,
+          issue: args.issue as string | undefined,
+          category: args.category as string | undefined,
+          url: args.url as string | undefined,
+        });
+
       case "check_website_health":
         return await this.checkWebsiteHealth(
           args.url as string,
@@ -1397,7 +1493,7 @@ export async function handleMCPRequest(
               tools: {},
             },
             serverInfo: {
-              name: "trifused-health-check",
+              name: "vibe2a-mcp",
               version: "1.0.0",
             },
           },
