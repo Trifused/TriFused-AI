@@ -151,7 +151,7 @@ test("serves server-rendered plain-HTML and Markdown docs for Vibe2A without JS"
     assert.match(htmlDoc.body, /Vibe2A Quick Start/);
     assert.match(htmlDoc.body, /npx vibe2a grade example\.com/);
     assert.match(htmlDoc.body, /href="\/docs\.md"/);
-    assert.doesNotMatch(htmlDoc.body, /<script/);
+    assert.doesNotMatch(htmlDoc.body, /<script(?![^>]*type=["']application\/ld\+json["'])/i);
 
     const mdDoc = await requestServer(server, { host: "vibe2a.com" }, "/docs/claude-code.md");
     assert.equal(mdDoc.status, 200);
@@ -290,5 +290,266 @@ test("supports byte ranges for existing media", async () => {
     assert.equal(response.status, 206);
     assert.equal(response.body, "2345");
     assert.equal(response.headers["content-range"], "bytes 2-5/10");
+  });
+});
+
+test("returns HTTP 404 for unknown routes instead of 200 SPA shell", async () => {
+  await withServer(async (server) => {
+    const vibeNotFound = await requestServer(server, { host: "vibe2a.com" }, "/some-nonsense");
+    assert.equal(vibeNotFound.status, 404);
+    assert.equal(vibeNotFound.headers["content-type"], "text/html; charset=utf-8");
+    assert.match(vibeNotFound.body, /404 — Page Not Found \| Vibe2A by TriFused/);
+    assert.match(vibeNotFound.body, /name="robots" content="noindex"/);
+    assert.doesNotMatch(vibeNotFound.body, /<div id="root">/);
+
+    const trifusedNotFound = await requestServer(server, { host: "trifused.com" }, "/does-not-exist");
+    assert.equal(trifusedNotFound.status, 404);
+    assert.match(trifusedNotFound.body, /404 — Page Not Found \| TriFused/);
+    assert.doesNotMatch(trifusedNotFound.body, /TriFused default/);
+
+    const extraSegment = await requestServer(server, { host: "vibe2a.com" }, "/report/abc123/extra");
+    assert.equal(extraSegment.status, 404);
+
+    const validReport = await requestServer(server, { host: "vibe2a.com" }, "/report/abc123");
+    assert.equal(validReport.status, 200);
+  });
+});
+
+test("returns plain-text 404 for missing files instead of HTML", async () => {
+  await withServer(async (server) => {
+    for (const pathname of [
+      "/nonexistent.txt",
+      "/docs/nonexistent.md",
+      "/.well-known/does-not-exist",
+      "/assets/missing-bundle.js",
+    ]) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 404, pathname);
+      assert.equal(response.headers["content-type"], "text/plain; charset=utf-8", pathname);
+      assert.doesNotMatch(response.body, /<!DOCTYPE html>/i, pathname);
+    }
+  });
+});
+
+test("opens Vibe2A core pages and all docs pages with an upfront definition", async () => {
+  await withServer(async (server) => {
+    const pages = [
+      "/",
+      "/grader",
+      "/1year",
+      "/about",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/docs",
+      "/docs/claude-code",
+      "/docs/cli",
+      "/docs/api",
+      "/docs/report-guide",
+      "/docs/github-action",
+      "/docs/platforms",
+      "/docs/troubleshooting",
+    ];
+    for (const pathname of pages) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const match = response.body.match(/<h1[^>]*>[\s\S]*?<\/h1>\s*<p[^>]*>([\s\S]*?)<\/p>/i);
+      assert.ok(match, `expected opening paragraph after h1 on ${pathname}`);
+      const openingText = match[1].replace(/<[^>]+>/g, "").trim();
+      assert.match(
+        openingText,
+        /^[A-Z][^.]+\b(?:is|are)\s+(?:a|an|the|step-by-step)\b/,
+        `expected upfront "X is/are ..." definition on ${pathname}, got: ${openingText}`,
+      );
+    }
+  });
+});
+
+test("includes valid JSON-LD structured data on Vibe2A pages and docs", async () => {
+  const parseJsonLdBlocks = (html) =>
+    [...html.matchAll(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/gi)].map((m) =>
+      JSON.parse(m[1]),
+    );
+
+  const parseTitle = (html) =>
+    html.match(/<title>([\s\S]*?)<\/title>/i)[1].replaceAll("&amp;", "&");
+
+  await withServer(async (server) => {
+    for (const pathname of ["/", "/grader", "/1year"]) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const title = parseTitle(response.body);
+      const blocks = parseJsonLdBlocks(response.body);
+      const webPage = blocks.find((b) => b["@type"] === "WebPage");
+      const org = blocks.find((b) => b["@type"] === "Organization");
+      assert.ok(webPage, `expected WebPage JSON-LD on ${pathname}`);
+      assert.equal(webPage.headline, title, `WebPage headline matches title on ${pathname}`);
+      assert.ok(org, `expected Organization JSON-LD on ${pathname}`);
+      assert.ok(Array.isArray(org.sameAs) && org.sameAs.length >= 3, `expected 3+ Organization sameAs on ${pathname}`);
+    }
+
+    for (const pathname of ["/docs", "/docs/cli", "/docs/claude-code", "/docs/troubleshooting"]) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const title = parseTitle(response.body);
+      const blocks = parseJsonLdBlocks(response.body);
+      const article = blocks.find((b) => b["@type"] === "Article");
+      assert.ok(article, `expected Article JSON-LD on ${pathname}`);
+      assert.equal(article.headline, title, `Article headline matches title on ${pathname}`);
+      assert.equal(article.author?.["@type"], "Person", `Article author must be Person on ${pathname}`);
+      assert.ok(article.author?.url && Array.isArray(article.author?.sameAs) && article.author.sameAs.length >= 2, `Article author url+sameAs on ${pathname}`);
+      assert.ok(article.datePublished && article.dateModified, `expected Article dates on ${pathname}`);
+    }
+  });
+});
+
+test("keeps every Vibe2A core and doc page title unique and 30-60 characters", async () => {
+  await withServer(async (server) => {
+    const routes = [
+      "/",
+      "/grader",
+      "/1year",
+      "/about",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/docs",
+      "/docs/claude-code",
+      "/docs/cli",
+      "/docs/api",
+      "/docs/report-guide",
+      "/docs/github-action",
+      "/docs/platforms",
+      "/docs/troubleshooting",
+    ];
+    const seen = new Set();
+    for (const pathname of routes) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const title = response.body.match(/<title>([\s\S]*?)<\/title>/i)[1].replaceAll("&amp;", "&");
+      assert.ok(
+        title.length >= 30 && title.length <= 60,
+        `expected 30-60 char title on ${pathname}, got ${title.length}: ${title}`,
+      );
+      assert.ok(!seen.has(title), `duplicate title "${title}" on ${pathname}`);
+      seen.add(title);
+
+      const desc = response.body.match(/<meta\s+name="description"\s+content="([^"]+)"/i)?.[1] || "";
+      assert.ok(
+        desc.length >= 110 && desc.length <= 160,
+        `expected 110-160 char meta description on ${pathname}, got ${desc.length}`,
+      );
+      assert.match(response.body, /property="og:title"/, `og:title on ${pathname}`);
+      assert.match(response.body, /property="og:description"/, `og:description on ${pathname}`);
+      assert.match(response.body, /property="og:image"/, `og:image on ${pathname}`);
+      assert.match(response.body, /name="twitter:card" content="summary_large_image"/, `twitter:card on ${pathname}`);
+      assert.match(response.body, /<footer[\s\S]*href="\/about"[\s\S]*href="\/contact"[\s\S]*<\/footer>/, `footer about+contact on ${pathname}`);
+    }
+  });
+});
+
+test("301-redirects /vibe2a/docs/* to /docs/* on vibe2a.com while preserving trifused.com", async () => {
+  await withServer(async (server) => {
+    const redirectRes = await requestServer(server, { host: "vibe2a.com" }, "/vibe2a/docs/cli");
+    assert.equal(redirectRes.status, 301);
+    assert.equal(redirectRes.headers.location, "/docs/cli");
+
+    const redirectIndex = await requestServer(server, { host: "vibe2a.com" }, "/vibe2a/docs");
+    assert.equal(redirectIndex.status, 301);
+    assert.equal(redirectIndex.headers.location, "/docs");
+
+    const trifusedRes = await requestServer(server, { host: "trifused.com" }, "/vibe2a/docs/cli");
+    assert.equal(trifusedRes.status, 200);
+  });
+});
+
+test("meets depth, question headings, internal links, and sentence length on all Vibe2A docs", async () => {
+  await withServer(async (server) => {
+    const docRoutes = [
+      "/docs",
+      "/docs/claude-code",
+      "/docs/cli",
+      "/docs/api",
+      "/docs/report-guide",
+      "/docs/github-action",
+      "/docs/platforms",
+      "/docs/troubleshooting",
+    ];
+    for (const pathname of docRoutes) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const mainHtml = response.body.match(/<main[^>]*>([\s\S]*?)<\/main>/i)?.[1] || "";
+      const prose = mainHtml
+        .replace(/<pre[\s\S]*?<\/pre>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const words = prose.split(/\s+/).filter(Boolean).length;
+      assert.ok(words >= 800, `expected >= 800 prose words on ${pathname}, got ${words}`);
+
+      const sentences = prose
+        .split(/[.!?]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.split(/\s+/).length >= 3);
+      const avgSentenceLen =
+        sentences.reduce((sum, s) => sum + s.split(/\s+/).length, 0) / sentences.length;
+      assert.ok(
+        avgSentenceLen >= 10 && avgSentenceLen <= 25,
+        `expected 10-25 avg sentence words on ${pathname}, got ${avgSentenceLen.toFixed(1)}`,
+      );
+
+      const questionH2s = [...mainHtml.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].filter((m) =>
+        m[1].includes("?"),
+      ).length;
+      assert.ok(questionH2s >= 2, `expected >= 2 question H2s on ${pathname}, got ${questionH2s}`);
+
+      const internalLinks = [...mainHtml.matchAll(/href="\/(docs|grader|about|contact|1year)/gi)].length;
+      assert.ok(internalLinks >= 3, `expected >= 3 internal links on ${pathname}, got ${internalLinks}`);
+
+      assert.match(mainHtml, /<img\s+src="\/vibe2a-docs-workflow\.svg"[^>]*alt="[^"]{20,}"/i, `expected diagram img with alt on ${pathname}`);
+      assert.match(mainHtml, /href="\/author\/lawrence-billinghurst"[^>]*rel="author"/i, `expected author page link on ${pathname}`);
+
+      const externalHosts = new Set(
+        [...mainHtml.matchAll(/href="(https:\/\/[^"]+)"/gi)]
+          .map((m) => new URL(m[1]).hostname)
+          .filter((h) => !h.endsWith("vibe2a.com") && !h.endsWith("trifused.com")),
+      );
+      assert.ok(
+        externalHosts.size >= 2,
+        `expected >= 2 distinct independent external sources on ${pathname}, got ${externalHosts.size}`,
+      );
+
+      const paragraphs = [...mainHtml.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)].map((m) =>
+        m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+      );
+      for (const b of paragraphs) {
+        const sents = b.split(/[.!?]+(?:\s|$)/).map((s) => s.trim()).filter(Boolean);
+        assert.ok(sents.length <= 6, `paragraph exceeded 6 sentences (${sents.length}) on ${pathname}: ${b.slice(0, 100)}`);
+      }
+    }
+
+    const authorRes = await requestServer(server, { host: "vibe2a.com" }, "/author/lawrence-billinghurst");
+    assert.equal(authorRes.status, 200);
+    assert.match(authorRes.body, /"@type":"ProfilePage"/);
+    assert.match(authorRes.body, /"@type":"Person"/);
+    assert.match(authorRes.body, /Lawrence Billinghurst/);
+  });
+});
+
+test("supports HeyCatch short-link 302 redirects on vibe2a.com and allows ingest in CSP", async () => {
+  await withServer(async (server) => {
+    const xRes = await requestServer(server, { host: "vibe2a.com" }, "/x");
+    assert.equal(xRes.status, 302);
+    assert.equal(xRes.headers.location, "/?utm_source=x&utm_campaign=heycatch&utm_content=x");
+
+    const customRes = await requestServer(server, { host: "vibe2a.com" }, "/a");
+    assert.equal(customRes.status, 302);
+    assert.equal(customRes.headers.location, "/?utm_campaign=heycatch&utm_content=a");
+
+    const trifusedX = await requestServer(server, { host: "trifused.com" }, "/x");
+    assert.equal(trifusedX.status, 404);
+
+    const rootRes = await requestServer(server, { host: "vibe2a.com" }, "/");
+    assert.match(rootRes.headers["content-security-policy"], /https:\/\/in\.heycatch\.ai/);
   });
 });

@@ -20,6 +20,61 @@ const VIBE2A_GRADER_META = {
   icon: "/vibe2a-icon.png",
 };
 
+const VIBE2A_CAMPAIGN_META = {
+  title:
+    "Vibe2A 1-Year Site Scan & Scheduled Reporting Plan",
+  description:
+    "Vibe2A 1-Year Reporting is a 12-month website monitoring plan with scheduled monthly reports tracking SEO, security, performance, and AI readiness over time.",
+  canonical: "https://vibe2a.com/1year",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
+const VIBE2A_ABOUT_META = {
+  title: "About Vibe2A & TriFused | Website Grader Team",
+  description:
+    "Vibe2A is built and operated by TriFused, an AI-native technology services company focused on cybersecurity, cloud infrastructure, SEO, and AI readiness.",
+  canonical: "https://vibe2a.com/about",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
+const VIBE2A_AUTHOR_META = {
+  title: "Lawrence Billinghurst — Author | Vibe2A by TriFused",
+  description:
+    "Lawrence Billinghurst is the founder and principal engineer at TriFused and the author of the Vibe2A website grader, CLI, MCP server, and documentation.",
+  canonical: "https://vibe2a.com/author/lawrence-billinghurst",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
+const VIBE2A_CONTACT_META = {
+  title: "Contact Vibe2A & TriFused Support | Vibe2A",
+  description:
+    "Contact the TriFused team behind Vibe2A for technical support, API keys, scheduled reporting, or security and SEO engineering inquiries by email.",
+  canonical: "https://vibe2a.com/contact",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
+const VIBE2A_PRIVACY_META = {
+  title: "Privacy Policy | Vibe2A by TriFused",
+  description:
+    "Read the Vibe2A Privacy Policy explaining how TriFused handles scanned URLs, report links, API keys, and account data with minimal data retention.",
+  canonical: "https://vibe2a.com/privacy",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
+const VIBE2A_TERMS_META = {
+  title: "Terms of Service | Vibe2A by TriFused",
+  description:
+    "Read the Vibe2A Terms of Service governing use of the free website grader, public HTTP API, CLI, MCP server, and scheduled reporting plans.",
+  canonical: "https://vibe2a.com/terms",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
 const VIBE2A_DIMENSIONS = [
   {
     title: "SEO Analysis",
@@ -207,6 +262,24 @@ export const VIBE2A_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://vibe2a.com/about</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/author/lawrence-billinghurst</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://vibe2a.com/contact</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://vibe2a.com/privacy</loc>
     <lastmod>2026-12-13</lastmod>
     <changefreq>yearly</changefreq>
@@ -250,19 +323,90 @@ function setLink(html, rel, href, type) {
     : html.replace("</head>", `  ${tag}\n  </head>`);
 }
 
-function buildVibe2APlainHtml({ isGrader }) {
+function buildVibe2AStaticPageHtml({ headline, lead, bodyHtml }) {
+  return `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:880px;margin:0 auto;padding:32px 20px;line-height:1.6;color:#e2e8f0;background:#020617;">
+      <header style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.1);">
+        <div>
+          <a href="/" style="color:#ffffff;font-weight:700;text-decoration:none;">Vibe2A</a> <span style="color:#94a3b8;">by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a></span>
+        </div>
+        <nav aria-label="Primary">
+          <a href="/grader" style="color:#4ade80;margin-right:16px;">Website Grader</a>
+          <a href="/docs" style="color:#cbd5e1;margin-right:16px;">CLI &amp; MCP Docs</a>
+          <a href="/1year" style="color:#cbd5e1;margin-right:16px;">1-Year Reporting</a>
+          <a href="/about" style="color:#cbd5e1;margin-right:16px;">About</a>
+          <a href="/contact" style="color:#cbd5e1;">Contact</a>
+        </nav>
+      </header>
+      <main id="main-content" style="padding:32px 0;">
+        <h1>${escapeHtml(headline)}</h1>
+        <p>${escapeHtml(lead)}</p>
+        ${bodyHtml}
+      </main>
+      <footer style="padding-top:20px;border-top:1px solid rgba(255,255,255,0.1);font-size:0.875rem;color:#94a3b8;">
+        <p>Built by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> · <a href="/grader" style="color:#cbd5e1;">Free Grader</a> · <a href="/docs" style="color:#cbd5e1;">Docs</a> · <a href="/about" style="color:#cbd5e1;">About</a> · <a href="/contact" style="color:#cbd5e1;">Contact</a> · <a href="/llms.txt" style="color:#cbd5e1;">llms.txt</a> · <a href="/privacy" style="color:#cbd5e1;">Privacy</a> · <a href="/terms" style="color:#cbd5e1;">Terms</a></p>
+      </footer>
+    </div>`;
+}
+
+function buildVibe2APlainHtml({ isGrader, isCampaign = false, pathname = "/" }) {
+  if (pathname === "/author/lawrence-billinghurst") {
+    return buildVibe2AStaticPageHtml({
+      headline: "Lawrence Billinghurst",
+      lead: "Lawrence Billinghurst is the founder and principal engineer at TriFused, where he designs and maintains Vibe2A, the TriFused MCP server, and AI-native web security and SEO tooling.",
+      bodyHtml: `<section><h2>Experience &amp; Engineering Focus</h2><p>Lawrence leads engineering and research at <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> across cybersecurity hardening, autonomous cloud infrastructure, technical SEO, and AI crawler discoverability. He created the Vibe2A scoring engine, the zero-dependency npm CLI, the Claude Code MCP tools, and the technical documentation on vibe2a.com.</p><p>Profiles: <a href="https://github.com/Trifused" style="color:#22d3ee;">GitHub</a> · <a href="https://www.linkedin.com/company/trifused" style="color:#22d3ee;">LinkedIn</a> · <a href="https://www.youtube.com/@TriFused" style="color:#22d3ee;">YouTube</a> · <a href="https://www.npmjs.com/package/vibe2a" style="color:#22d3ee;">npm</a></p></section>
+        <section><h2>Guides Written by Lawrence Billinghurst</h2><ul><li><a href="/docs" style="color:#22d3ee;">Vibe2A Quick Start</a></li><li><a href="/docs/claude-code" style="color:#22d3ee;">Claude Code &amp; MCP Setup</a></li><li><a href="/docs/cli" style="color:#22d3ee;">CLI Command Reference</a></li><li><a href="/docs/api" style="color:#22d3ee;">Public Grading API Reference</a></li><li><a href="/docs/report-guide" style="color:#22d3ee;">Report &amp; Category Guide</a></li><li><a href="/docs/github-action" style="color:#22d3ee;">GitHub Action Guide</a></li><li><a href="/docs/platforms" style="color:#22d3ee;">Replit, Vercel &amp; Netlify Guides</a></li><li><a href="/docs/troubleshooting" style="color:#22d3ee;">Troubleshooting Vibe2A</a></li></ul></section>`,
+    });
+  }
+  if (pathname === "/about") {
+    return buildVibe2AStaticPageHtml({
+      headline: "About Vibe2A & TriFused",
+      lead: "Vibe2A is a free website grader and AI readiness platform built and operated by TriFused, an AI-native technology services company founded to help teams automate, protect, and grow their web presence.",
+      bodyHtml: `<section><h2>Who builds Vibe2A?</h2><p>TriFused engineers build and maintain Vibe2A alongside cybersecurity, autonomous cloud infrastructure, and technical SEO services at <a href="https://trifused.com" style="color:#22d3ee;">trifused.com</a>. We launched the platform in 2025 so developers, founders, and AI coding agents can audit live websites in seconds.</p></section>
+        <section><h2>How can you reach the team?</h2><p>Email <a href="mailto:hello@trifused.com" style="color:#22d3ee;">hello@trifused.com</a> for general questions or <a href="mailto:support@trifused.com" style="color:#22d3ee;">support@trifused.com</a> for technical support, or visit our <a href="/contact" style="color:#22d3ee;">Contact page</a>.</p></section>
+        <section><h2>Where can you verify our profiles?</h2><p>Follow TriFused on <a href="https://github.com/Trifused" style="color:#22d3ee;">GitHub</a>, <a href="https://www.linkedin.com/company/trifused" style="color:#22d3ee;">LinkedIn</a>, <a href="https://www.youtube.com/@TriFused" style="color:#22d3ee;">YouTube</a>, and <a href="https://www.npmjs.com/package/vibe2a" style="color:#22d3ee;">npm</a>.</p></section>`,
+    });
+  }
+  if (pathname === "/contact") {
+    return buildVibe2AStaticPageHtml({
+      headline: "Contact Vibe2A by TriFused",
+      lead: "Vibe2A Support is the direct contact channel for TriFused, the engineering team behind the Vibe2A website grader, public API, CLI, and MCP server.",
+      bodyHtml: `<section><h2>How do you contact support or sales?</h2><ul><li><strong>General inquiries:</strong> <a href="mailto:hello@trifused.com" style="color:#22d3ee;">hello@trifused.com</a></li><li><strong>Technical support &amp; API keys:</strong> <a href="mailto:support@trifused.com" style="color:#22d3ee;">support@trifused.com</a></li><li><strong>Project contact form:</strong> <a href="https://trifused.com/#contact" style="color:#22d3ee;">https://trifused.com/#contact</a></li></ul></section>
+        <section><h2>Need documentation first?</h2><p>Read the <a href="/docs" style="color:#22d3ee;">Vibe2A Quick Start</a>, check <a href="/docs/troubleshooting" style="color:#22d3ee;">Troubleshooting</a>, or run a scan on the <a href="/grader" style="color:#22d3ee;">Free Website Grader</a>.</p></section>`,
+    });
+  }
+  if (pathname === "/privacy") {
+    return buildVibe2AStaticPageHtml({
+      headline: "Vibe2A Privacy Policy",
+      lead: "The Vibe2A Privacy Policy is the TriFused statement explaining how public scan requests, report links, API keys, and optional account details are collected and protected.",
+      bodyHtml: `<section><h2>What data does Vibe2A collect?</h2><p>Anonymous scans only process the public URL you submit and cache the resulting scorecard for up to 10 minutes. Optional portal accounts store your email address and saved scan history.</p></section>
+        <section><h2>How do you request data deletion?</h2><p>Email <a href="mailto:support@trifused.com" style="color:#22d3ee;">support@trifused.com</a> or visit our <a href="/contact" style="color:#22d3ee;">Contact page</a> to request account or report removal.</p></section>`,
+    });
+  }
+  if (pathname === "/terms") {
+    return buildVibe2AStaticPageHtml({
+      headline: "Vibe2A Terms of Service",
+      lead: "The Vibe2A Terms of Service are the usage rules governing the Vibe2A website grader, public HTTP API, CLI, MCP server, and scheduled reporting plans operated by TriFused.",
+      bodyHtml: `<section><h2>What is permitted use?</h2><p>You may scan public HTTP and HTTPS websites you own or are authorized to evaluate. Private network addresses, automated abuse, and rate-limit evasion are prohibited.</p></section>
+        <section><h2>Who operates Vibe2A?</h2><p>Vibe2A is operated by TriFused. Review our <a href="/privacy" style="color:#22d3ee;">Privacy Policy</a>, learn more on our <a href="/about" style="color:#22d3ee;">About page</a>, or contact <a href="mailto:support@trifused.com" style="color:#22d3ee;">support@trifused.com</a>.</p></section>`,
+    });
+  }
+
   const dimensionsMarkup = VIBE2A_DIMENSIONS.map(
     (dimension) =>
       `<li><strong>${escapeHtml(dimension.title)}</strong>: ${escapeHtml(dimension.summary)}</li>`,
   ).join("\n          ");
 
-  const headline = isGrader
-    ? "Vibe2A Website Grader by TriFused"
-    : "Vibe2A by TriFused — Free Website Grader for SEO, Security & AI Readiness";
+  const headline = isCampaign
+    ? "Vibe2A 1-Year Site Scan & Scheduled Reporting"
+    : isGrader
+      ? "Vibe2A Website Grader by TriFused"
+      : "Vibe2A by TriFused — Free Website Grader for SEO, Security & AI Readiness";
 
-  const lead = isGrader
-    ? "Enter any public URL to run a free 8-dimension audit covering SEO, security, performance, accessibility, email authentication, mobile usability, and AI crawler readiness."
-    : "Scan any public URL in about 30 seconds — no signup required — to get a clear letter grade and prioritized fixes for SEO, security, performance, accessibility, and AI discoverability.";
+  const lead = isCampaign
+    ? "Vibe2A 1-Year Reporting is a 12-month website monitoring plan that runs full 8-dimension site scans and delivers scheduled monthly reports tracking SEO, security, performance, and AI readiness over time."
+    : isGrader
+      ? "The Vibe2A Website Grader is a free online audit tool that checks any public URL across eight dimensions: SEO, security, performance, keywords, accessibility, email authentication, mobile usability, and AI crawler readiness."
+      : "Vibe2A is a free website grader that scans any public URL in about 30 seconds — no signup required — and returns a clear letter grade with prioritized fixes for SEO, security, performance, accessibility, and AI discoverability.";
 
   return `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:880px;margin:0 auto;padding:32px 20px;line-height:1.6;color:#e2e8f0;background:#020617;">
       <header style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.1);">
@@ -271,10 +415,11 @@ function buildVibe2APlainHtml({ isGrader }) {
         </div>
         <nav aria-label="Primary">
           <a href="/grader" style="color:#4ade80;margin-right:16px;">Website Grader</a>
-          <a href="/vibe2a/docs" style="color:#cbd5e1;margin-right:16px;">CLI &amp; MCP Docs</a>
+          <a href="/docs" style="color:#cbd5e1;margin-right:16px;">CLI &amp; MCP Docs</a>
           <a href="/1year" style="color:#cbd5e1;margin-right:16px;">1-Year Reporting</a>
-          <a href="/llms.txt" style="color:#cbd5e1;margin-right:16px;">llms.txt</a>
-          <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a>
+          <a href="/about" style="color:#cbd5e1;margin-right:16px;">About</a>
+          <a href="/contact" style="color:#cbd5e1;margin-right:16px;">Contact</a>
+          <a href="/llms.txt" style="color:#cbd5e1;">llms.txt</a>
         </nav>
       </header>
       <main id="main-content" style="padding:32px 0;">
@@ -283,7 +428,7 @@ function buildVibe2APlainHtml({ isGrader }) {
         <form action="/grader" method="GET" style="margin:24px 0;">
           <label for="vibe2a-url" style="display:block;margin-bottom:8px;">Website URL to grade</label>
           <input id="vibe2a-url" type="url" name="rescan" placeholder="https://yourdomain.com" style="padding:10px 12px;width:300px;max-width:100%;" />
-          <button type="submit" style="padding:10px 18px;margin-left:8px;">Grade My Website Free</button>
+          <button type="submit" style="padding:10px 18px;margin-left:8px;">Grade My Site Free</button>
         </form>
         <section aria-label="8 dimensions of website health">
           <h2>8 Dimensions Vibe2A Analyzes</h2>
@@ -299,7 +444,7 @@ Scores:  SEO 90 | Security 75 | Performance 88 | AI Readiness 82 | Structure 85
 Top Issues:
   [IMPORTANT] Missing Content-Security-Policy header
   [IMPORTANT] No llms.txt file found</pre>
-          <p>Run from your terminal with <code>npx vibe2a grade yourdomain.com</code> or connect Claude Code via <code>claude mcp add vibe2a -- npx -y vibe2a mcp</code>. Read the <a href="/vibe2a/docs" style="color:#22d3ee;">plain-HTML &amp; Markdown docs</a>.</p>
+          <p>Run from your terminal with <code>npx vibe2a grade yourdomain.com</code> or connect Claude Code via <code>claude mcp add vibe2a -- npx -y vibe2a mcp</code>. Read the <a href="/docs" style="color:#22d3ee;">plain-HTML &amp; Markdown docs</a>.</p>
         </section>
         <section aria-label="Built by TriFused">
           <h2>Built by TriFused</h2>
@@ -308,7 +453,7 @@ Top Issues:
         </section>
       </main>
       <footer style="padding-top:20px;border-top:1px solid rgba(255,255,255,0.1);font-size:0.875rem;color:#94a3b8;">
-        <p>Built by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> · <a href="/grader" style="color:#cbd5e1;">Free Grader</a> · <a href="/1year" style="color:#cbd5e1;">1-Year Plan</a> · <a href="/llms.txt" style="color:#cbd5e1;">llms.txt</a> · <a href="/sitemap.xml" style="color:#cbd5e1;">Sitemap</a> · <a href="/privacy" style="color:#cbd5e1;">Privacy</a> · <a href="/terms" style="color:#cbd5e1;">Terms</a></p>
+        <p>Built by <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> · <a href="/grader" style="color:#cbd5e1;">Free Grader</a> · <a href="/docs" style="color:#cbd5e1;">Docs</a> · <a href="/1year" style="color:#cbd5e1;">1-Year Plan</a> · <a href="/about" style="color:#cbd5e1;">About</a> · <a href="/contact" style="color:#cbd5e1;">Contact</a> · <a href="/llms.txt" style="color:#cbd5e1;">llms.txt</a> · <a href="/sitemap.xml" style="color:#cbd5e1;">Sitemap</a> · <a href="/privacy" style="color:#cbd5e1;">Privacy</a> · <a href="/terms" style="color:#cbd5e1;">Terms</a></p>
       </footer>
     </div>`;
 }
@@ -332,20 +477,43 @@ export function isVibe2AHost(hostHeader = "") {
 export function isVibe2ARequest(hostHeader, pathname) {
   const isVibeHost = isVibe2AHost(hostHeader);
   if (isVibeHost) {
-    return pathname === "/" || pathname === "/vibe2a" || pathname === "/grader";
+    return (
+      pathname === "/" ||
+      pathname === "/vibe2a" ||
+      pathname === "/grader" ||
+      pathname === "/1year" ||
+      pathname === "/about" ||
+      pathname === "/author/lawrence-billinghurst" ||
+      pathname === "/contact" ||
+      pathname === "/privacy" ||
+      pathname === "/terms"
+    );
   }
-  return pathname === "/vibe2a";
+  return pathname === "/vibe2a" || pathname === "/1year" || pathname === "/author/lawrence-billinghurst";
 }
 
 export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" } = {}) {
   const isGrader = pathname === "/grader";
+  const isCampaign = pathname === "/1year";
+  const isAuthor = pathname === "/author/lawrence-billinghurst";
   const isVibeHost = isVibe2AHost(host);
-  const baseMeta = isGrader ? VIBE2A_GRADER_META : VIBE2A_META;
+  const routeMetaMap = {
+    "/grader": VIBE2A_GRADER_META,
+    "/1year": VIBE2A_CAMPAIGN_META,
+    "/about": VIBE2A_ABOUT_META,
+    "/author/lawrence-billinghurst": VIBE2A_AUTHOR_META,
+    "/contact": VIBE2A_CONTACT_META,
+    "/privacy": VIBE2A_PRIVACY_META,
+    "/terms": VIBE2A_TERMS_META,
+  };
+  const baseMeta = routeMetaMap[pathname] || VIBE2A_META;
   const canonical = isVibeHost
     ? baseMeta.canonical
-    : isGrader
-      ? "https://trifused.com/grader"
-      : "https://vibe2a.com/";
+    : isCampaign
+      ? "https://vibe2a.com/1year"
+      : isGrader
+        ? "https://trifused.com/grader"
+        : "https://vibe2a.com/";
 
   let output = html.replace(
     /<title>[\s\S]*?<\/title>/i,
@@ -373,10 +541,60 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   output = setLink(output, "icon", baseMeta.icon, "image/png");
   output = setLink(output, "apple-touch-icon", baseMeta.icon);
 
-  const jsonLd = JSON.stringify({
+  const webPageJsonLd = JSON.stringify(
+    isAuthor
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          headline: baseMeta.title,
+          description: baseMeta.description,
+          url: canonical,
+          mainEntity: {
+            "@type": "Person",
+            name: "Lawrence Billinghurst",
+            url: canonical,
+            jobTitle: "Founder & Principal Engineer, TriFused",
+            worksFor: {
+              "@type": "Organization",
+              name: "TriFused",
+              url: "https://trifused.com",
+            },
+            sameAs: [
+              "https://github.com/Trifused",
+              "https://www.linkedin.com/company/trifused",
+              "https://www.youtube.com/@TriFused",
+            ],
+          },
+        }
+      : {
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          headline: baseMeta.title,
+          description: baseMeta.description,
+          url: canonical,
+          mainEntityOfPage: canonical,
+        },
+  );
+
+  const organizationJsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "TriFused",
+    alternateName: "Vibe2A by TriFused",
+    url: "https://trifused.com",
+    logo: "https://vibe2a.com/vibe2a-icon.png",
+    sameAs: [
+      "https://www.linkedin.com/company/trifused",
+      "https://github.com/Trifused",
+      "https://www.youtube.com/@TriFused",
+      "https://www.npmjs.com/package/vibe2a",
+    ],
+  });
+
+  const webAppJsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "Vibe2A",
+    name: isCampaign ? "Vibe2A 1-Year Reporting" : "Vibe2A",
     alternateName: "Vibe2A by TriFused",
     url: canonical,
     image: baseMeta.image,
@@ -384,12 +602,16 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
     applicationCategory: "SEO Tool",
     operatingSystem: "Any",
     featureList: VIBE2A_DIMENSIONS.map((d) => d.title),
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
-    },
+    ...(isCampaign
+      ? {}
+      : {
+          offers: {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "USD",
+            availability: "https://schema.org/InStock",
+          },
+        }),
     brand: {
       "@type": "Brand",
       name: "Vibe2A",
@@ -410,16 +632,18 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
     /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,
     "",
   );
-  output = output.replace(
-    "</head>",
-    `  <script type="application/ld+json">${jsonLd}</script>\n  </head>`,
-  );
+  const jsonLdScripts = [
+    `  <script type="application/ld+json">${webPageJsonLd}</script>`,
+    `  <script type="application/ld+json">${organizationJsonLd}</script>`,
+    `  <script type="application/ld+json">${webAppJsonLd}</script>`,
+  ].join("\n");
+  output = output.replace("</head>", `${jsonLdScripts}\n  </head>`);
 
   // Remove the hidden duplicate H1 since the semantic plain-HTML root includes the real H1.
   output = output.replace(/<h1\s+id=["']seo-h1["'][^>]*>[\s\S]*?<\/h1>\s*/i, "");
 
   // Populate #root with meaningful plain HTML for crawlers and AI tools; React replaces it on mount.
-  const plainHtml = buildVibe2APlainHtml({ isGrader });
+  const plainHtml = buildVibe2APlainHtml({ isGrader, isCampaign, pathname });
   output = output.replace(
     /<div\s+id=["']root["'][^>]*><\/div>/i,
     `<div id="root">${plainHtml}</div>`,

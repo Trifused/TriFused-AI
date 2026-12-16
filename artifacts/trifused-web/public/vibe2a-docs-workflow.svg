@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" width="880" height="280" role="img" aria-label="Vibe2A Website Grading Workflow: Deploy URL, Run CLI/API/MCP/GitHub Action, Score 5 Categories, Apply Fixes and Regrade">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#4ade80" />
+    </linearGradient>
+  </defs>
+  <rect width="880" height="280" rx="14" fill="url(#bg)" stroke="#1e293b" stroke-width="2" />
+  <text x="440" y="36" text-anchor="middle" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Vibe2A by TriFused — Automated Website Grading &amp; Fix Loop</text>
+
+  <!-- Step 1 -->
+  <rect x="28" y="64" width="176" height="148" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+  <text x="116" y="92" text-anchor="middle" fill="#22d3ee" font-family="system-ui, sans-serif" font-size="12" font-weight="700">1. DEPLOY</text>
+  <text x="116" y="118" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Live Public URL</text>
+  <text x="116" y="144" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">Replit · Vercel</text>
+  <text x="116" y="162" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">Netlify · Cloudflare</text>
+  <text x="116" y="186" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10">https://yourdomain.com</text>
+
+  <!-- Arrow 1 -->
+  <line x1="204" y1="138" x2="236" y2="138" stroke="url(#accent)" stroke-width="2.5" />
+  <polygon points="236,132 246,138 236,144" fill="#4ade80" />
+
+  <!-- Step 2 -->
+  <rect x="248" y="64" width="184" height="148" rx="10" fill="#1e293b" stroke="#22d3ee" stroke-width="1.5" />
+  <text x="340" y="92" text-anchor="middle" fill="#22d3ee" font-family="system-ui, sans-serif" font-size="12" font-weight="700">2. GRADE</text>
+  <text x="340" y="118" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Vibe2A Interfaces</text>
+  <text x="340" y="144" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11">npx vibe2a grade</text>
+  <text x="340" y="164" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11">Claude Code MCP</text>
+  <text x="340" y="184" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11">HTTP API · GitHub CI</text>
+
+  <!-- Arrow 2 -->
+  <line x1="432" y1="138" x2="464" y2="138" stroke="url(#accent)" stroke-width="2.5" />
+  <polygon points="464,132 474,138 464,144" fill="#4ade80" />
+
+  <!-- Step 3 -->
+  <rect x="476" y="64" width="184" height="148" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+  <text x="568" y="92" text-anchor="middle" fill="#4ade80" font-family="system-ui, sans-serif" font-size="12" font-weight="700">3. SCORE (0–100)</text>
+  <text x="568" y="118" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13" font-weight="600">5 Weighted Categories</text>
+  <text x="568" y="142" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">AI Readiness 25% · SEO 20%</text>
+  <text x="568" y="160" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Security 20% · Structure 20%</text>
+  <text x="568" y="178" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Performance 15%</text>
+
+  <!-- Arrow 3 -->
+  <line x1="660" y1="138" x2="692" y2="138" stroke="url(#accent)" stroke-width="2.5" />
+  <polygon points="692,132 702,138 692,144" fill="#4ade80" />
+
+  <!-- Step 4 -->
+  <rect x="704" y="64" width="148" height="148" rx="10" fill="#1e293b" stroke="#4ade80" stroke-width="1.5" />
+  <text x="778" y="92" text-anchor="middle" fill="#4ade80" font-family="system-ui, sans-serif" font-size="12" font-weight="700">4. REMEDIATE</text>
+  <text x="778" y="118" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Fix &amp; Regrade</text>
+  <text x="778" y="144" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">Apply exact fixes</text>
+  <text x="778" y="162" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">Re-run --refresh</text>
+  <text x="778" y="186" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="11">Pass >= 85–90+</text>
+
+  <!-- Bottom caption bar -->
+  <text x="440" y="248" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="12">Zero-dependency CLI · Public JSON API · Local &amp; Remote MCP · Reusable GitHub Action</text>
+</svg>
