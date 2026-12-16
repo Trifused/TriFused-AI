@@ -337,6 +337,10 @@ test("opens Vibe2A core pages and all docs pages with an upfront definition", as
       "/",
       "/grader",
       "/1year",
+      "/about",
+      "/contact",
+      "/privacy",
+      "/terms",
       "/docs",
       "/docs/claude-code",
       "/docs/cli",
@@ -345,8 +349,6 @@ test("opens Vibe2A core pages and all docs pages with an upfront definition", as
       "/docs/github-action",
       "/docs/platforms",
       "/docs/troubleshooting",
-      "/vibe2a/docs",
-      "/vibe2a/docs/cli",
     ];
     for (const pathname of pages) {
       const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
@@ -383,10 +385,10 @@ test("includes valid JSON-LD structured data on Vibe2A pages and docs", async ()
       assert.ok(webPage, `expected WebPage JSON-LD on ${pathname}`);
       assert.equal(webPage.headline, title, `WebPage headline matches title on ${pathname}`);
       assert.ok(org, `expected Organization JSON-LD on ${pathname}`);
-      assert.ok(Array.isArray(org.sameAs) && org.sameAs.length > 0, `expected Organization sameAs on ${pathname}`);
+      assert.ok(Array.isArray(org.sameAs) && org.sameAs.length >= 3, `expected 3+ Organization sameAs on ${pathname}`);
     }
 
-    for (const pathname of ["/docs", "/docs/cli", "/vibe2a/docs/claude-code", "/docs/troubleshooting"]) {
+    for (const pathname of ["/docs", "/docs/cli", "/docs/claude-code", "/docs/troubleshooting"]) {
       const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
       assert.equal(response.status, 200, pathname);
       const title = parseTitle(response.body);
@@ -405,6 +407,10 @@ test("keeps every Vibe2A core and doc page title unique and 30-60 characters", a
       "/",
       "/grader",
       "/1year",
+      "/about",
+      "/contact",
+      "/privacy",
+      "/terms",
       "/docs",
       "/docs/claude-code",
       "/docs/cli",
@@ -425,6 +431,78 @@ test("keeps every Vibe2A core and doc page title unique and 30-60 characters", a
       );
       assert.ok(!seen.has(title), `duplicate title "${title}" on ${pathname}`);
       seen.add(title);
+
+      const desc = response.body.match(/<meta\s+name="description"\s+content="([^"]+)"/i)?.[1] || "";
+      assert.ok(
+        desc.length >= 110 && desc.length <= 160,
+        `expected 110-160 char meta description on ${pathname}, got ${desc.length}`,
+      );
+      assert.match(response.body, /property="og:title"/, `og:title on ${pathname}`);
+      assert.match(response.body, /property="og:description"/, `og:description on ${pathname}`);
+      assert.match(response.body, /property="og:image"/, `og:image on ${pathname}`);
+      assert.match(response.body, /name="twitter:card" content="summary_large_image"/, `twitter:card on ${pathname}`);
+      assert.match(response.body, /<footer[\s\S]*href="\/about"[\s\S]*href="\/contact"[\s\S]*<\/footer>/, `footer about+contact on ${pathname}`);
+    }
+  });
+});
+
+test("301-redirects /vibe2a/docs/* to /docs/* on vibe2a.com while preserving trifused.com", async () => {
+  await withServer(async (server) => {
+    const redirectRes = await requestServer(server, { host: "vibe2a.com" }, "/vibe2a/docs/cli");
+    assert.equal(redirectRes.status, 301);
+    assert.equal(redirectRes.headers.location, "/docs/cli");
+
+    const redirectIndex = await requestServer(server, { host: "vibe2a.com" }, "/vibe2a/docs");
+    assert.equal(redirectIndex.status, 301);
+    assert.equal(redirectIndex.headers.location, "/docs");
+
+    const trifusedRes = await requestServer(server, { host: "trifused.com" }, "/vibe2a/docs/cli");
+    assert.equal(trifusedRes.status, 200);
+  });
+});
+
+test("meets depth, question headings, internal links, and sentence length on all Vibe2A docs", async () => {
+  await withServer(async (server) => {
+    const docRoutes = [
+      "/docs",
+      "/docs/claude-code",
+      "/docs/cli",
+      "/docs/api",
+      "/docs/report-guide",
+      "/docs/github-action",
+      "/docs/platforms",
+      "/docs/troubleshooting",
+    ];
+    for (const pathname of docRoutes) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const mainHtml = response.body.match(/<main[^>]*>([\s\S]*?)<\/main>/i)?.[1] || "";
+      const prose = mainHtml
+        .replace(/<pre[\s\S]*?<\/pre>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const words = prose.split(/\s+/).filter(Boolean).length;
+      assert.ok(words >= 800, `expected >= 800 prose words on ${pathname}, got ${words}`);
+
+      const sentences = prose
+        .split(/[.!?]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.split(/\s+/).length >= 3);
+      const avgSentenceLen =
+        sentences.reduce((sum, s) => sum + s.split(/\s+/).length, 0) / sentences.length;
+      assert.ok(
+        avgSentenceLen >= 10 && avgSentenceLen <= 25,
+        `expected 10-25 avg sentence words on ${pathname}, got ${avgSentenceLen.toFixed(1)}`,
+      );
+
+      const questionH2s = [...mainHtml.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].filter((m) =>
+        m[1].includes("?"),
+      ).length;
+      assert.ok(questionH2s >= 2, `expected >= 2 question H2s on ${pathname}, got ${questionH2s}`);
+
+      const internalLinks = [...mainHtml.matchAll(/href="\/(docs|grader|about|contact|1year)/gi)].length;
+      assert.ok(internalLinks >= 3, `expected >= 3 internal links on ${pathname}, got ${internalLinks}`);
     }
   });
 });

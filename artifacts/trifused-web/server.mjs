@@ -103,6 +103,7 @@ const KNOWN_SPA_ROUTES = new Set([
   "/docs/changelog",
   "/docs/scoring",
   "/about",
+  "/contact",
   "/mcp",
   "/mcp-toolbox",
   "/1year",
@@ -200,6 +201,25 @@ export function createWebServer({ publicDir }) {
     const hostValue = Array.isArray(host) ? host[0] : host;
 
     if (isVibe2AHost(hostValue)) {
+      const cleanPath =
+        requestUrl.pathname.length > 1
+          ? requestUrl.pathname.replace(/\/+$/, "")
+          : requestUrl.pathname;
+      if (
+        cleanPath === "/vibe2a/docs" ||
+        cleanPath === "/vibe2a/docs.md" ||
+        cleanPath.startsWith("/vibe2a/docs/")
+      ) {
+        const targetPath = cleanPath.slice("/vibe2a".length) + requestUrl.search;
+        writeHead(301, {
+          Location: targetPath,
+          "Cache-Control": "public, max-age=3600",
+          Vary: "Host, X-Forwarded-Host",
+        });
+        res.end();
+        return;
+      }
+
       const hostSpecificFiles = {
         "/llms.txt": {
           body: VIBE2A_LLMS_TXT,
