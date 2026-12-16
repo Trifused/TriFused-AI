@@ -1,6 +1,5 @@
 import { ReputationLabel } from "@/components/ui/reputation-label";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
+import { SiteNavbar as Navbar, SiteFooter as Footer } from "@/components/layout/site-chrome";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FeatureBadge } from "@/components/ui/feature-badge";
