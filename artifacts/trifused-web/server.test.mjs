@@ -551,5 +551,11 @@ test("supports HeyCatch short-link 302 redirects on vibe2a.com and allows ingest
 
     const rootRes = await requestServer(server, { host: "vibe2a.com" }, "/");
     assert.match(rootRes.headers["content-security-policy"], /https:\/\/in\.heycatch\.ai/);
+
+    const portalRes = await requestServer(server, { host: "vibe2a.com" }, "/portal/dashboard");
+    assert.equal(portalRes.status, 200);
+    assert.match(portalRes.body, /<title>Vibe2A Dashboard \| Vibe2A by TriFused<\/title>/);
+    assert.match(portalRes.body, /href="\/vibe2a-icon\.png"/);
+    assert.match(portalRes.body, /<div id="root"><\/div>/);
   });
 });

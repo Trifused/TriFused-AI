@@ -268,8 +268,13 @@ export async function setupAuth(app: Express) {
                   .where(eq(websiteGrades.shareToken, onboardingContext.gradeShareToken));
                 
                 const userEmail = user.claims?.email as string | undefined;
-                const gradeUnclaimed = !grade?.userId;
-                const emailMatches = userEmail && grade?.email && grade.email.toLowerCase() === userEmail.toLowerCase();
+                const gradeUnclaimed = !grade?.userId || grade.userId === userId;
+                const emailMatches =
+                  !grade?.email ||
+                  Boolean(
+                    userEmail &&
+                      grade.email.toLowerCase() === userEmail.toLowerCase(),
+                  );
                 
                 if (grade && gradeUnclaimed && emailMatches) {
                   // Link the grade to the user

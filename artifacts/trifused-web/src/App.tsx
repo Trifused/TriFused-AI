@@ -92,7 +92,7 @@ function Router() {
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/portal" component={PortalLogin} />
         <Route path="/portal/login">{() => { window.location.replace('/portal'); return null; }}</Route>
-        <Route path="/portal/signup">{() => { window.location.replace('/signup'); return null; }}</Route>
+        <Route path="/portal/signup">{() => { window.location.replace(`/signup${window.location.search}`); return null; }}</Route>
         <Route path="/portal/dashboard" component={Dashboard} />
         <Route path="/portal/admin" component={Admin} />
         <Route path="/portal/mft" component={MFT} />

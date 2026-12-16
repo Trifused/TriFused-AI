@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { Lock, ArrowRight, Shield, Zap, UserPlus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
+import { isVibe2ABrandHost } from "@/components/layout/portal-brand";
 
 export default function PortalLogin() {
   const [, setLocation] = useLocation();
@@ -68,7 +69,9 @@ export default function PortalLogin() {
                 <span className="w-full border-t border-white/10" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">New to TriFused?</span>
+                <span className="bg-card px-2 text-muted-foreground">
+                  {isVibe2ABrandHost() ? "New to Vibe2A?" : "New to TriFused?"}
+                </span>
               </div>
             </div>
 

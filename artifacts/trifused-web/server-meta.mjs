@@ -474,20 +474,31 @@ export function isVibe2AHost(hostHeader = "") {
   return VIBE2A_HOSTS.has(normalizeHostname(hostHeader));
 }
 
+const VIBE2A_PLAIN_HTML_ROUTES = new Set([
+  "/",
+  "/vibe2a",
+  "/grader",
+  "/1year",
+  "/about",
+  "/author/lawrence-billinghurst",
+  "/contact",
+  "/privacy",
+  "/terms",
+]);
+
+const VIBE2A_PORTAL_META = {
+  title: "Vibe2A Dashboard | Vibe2A by TriFused",
+  description:
+    "Manage your saved websites, scheduled scan reports, API keys, and website health history in the Vibe2A portal by TriFused.",
+  canonical: "https://vibe2a.com/portal/dashboard",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
 export function isVibe2ARequest(hostHeader, pathname) {
   const isVibeHost = isVibe2AHost(hostHeader);
   if (isVibeHost) {
-    return (
-      pathname === "/" ||
-      pathname === "/vibe2a" ||
-      pathname === "/grader" ||
-      pathname === "/1year" ||
-      pathname === "/about" ||
-      pathname === "/author/lawrence-billinghurst" ||
-      pathname === "/contact" ||
-      pathname === "/privacy" ||
-      pathname === "/terms"
-    );
+    return true;
   }
   return pathname === "/vibe2a" || pathname === "/1year" || pathname === "/author/lawrence-billinghurst";
 }
@@ -496,6 +507,7 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   const isGrader = pathname === "/grader";
   const isCampaign = pathname === "/1year";
   const isAuthor = pathname === "/author/lawrence-billinghurst";
+  const isPortal = pathname === "/portal" || pathname.startsWith("/portal/");
   const isVibeHost = isVibe2AHost(host);
   const routeMetaMap = {
     "/grader": VIBE2A_GRADER_META,
@@ -506,7 +518,7 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
     "/privacy": VIBE2A_PRIVACY_META,
     "/terms": VIBE2A_TERMS_META,
   };
-  const baseMeta = routeMetaMap[pathname] || VIBE2A_META;
+  const baseMeta = isPortal ? VIBE2A_PORTAL_META : routeMetaMap[pathname] || VIBE2A_META;
   const canonical = isVibeHost
     ? baseMeta.canonical
     : isCampaign
@@ -642,12 +654,14 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   // Remove the hidden duplicate H1 since the semantic plain-HTML root includes the real H1.
   output = output.replace(/<h1\s+id=["']seo-h1["'][^>]*>[\s\S]*?<\/h1>\s*/i, "");
 
-  // Populate #root with meaningful plain HTML for crawlers and AI tools; React replaces it on mount.
-  const plainHtml = buildVibe2APlainHtml({ isGrader, isCampaign, pathname });
-  output = output.replace(
-    /<div\s+id=["']root["'][^>]*><\/div>/i,
-    `<div id="root">${plainHtml}</div>`,
-  );
+  // Populate #root with meaningful plain HTML on public marketing/content routes; React replaces it on mount.
+  if (VIBE2A_PLAIN_HTML_ROUTES.has(pathname)) {
+    const plainHtml = buildVibe2APlainHtml({ isGrader, isCampaign, pathname });
+    output = output.replace(
+      /<div\s+id=["']root["'][^>]*><\/div>/i,
+      `<div id="root">${plainHtml}</div>`,
+    );
+  }
 
   // Replace the TriFused-only noscript block with a concise Vibe2A notice.
   if (/<noscript>[\s\S]*?<\/noscript>/i.test(output)) {

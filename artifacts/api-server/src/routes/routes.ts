@@ -6857,6 +6857,118 @@ Your primary goal is to help users AND capture their contact information natural
     }
   });
 
+  // Claim a pre-signup anonymous website scan and add it to My Websites
+  app.post("/api/user/websites/claim-scan", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = await getEffectiveUserId(req);
+      if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+      const shareToken = typeof req.body?.shareToken === "string" ? req.body.shareToken.trim() : "";
+      const rawUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+      if (!shareToken && !rawUrl) {
+        return res.status(400).json({ error: "shareToken or url is required" });
+      }
+
+      const currentUser = await storage.getUser(userId);
+      const userEmail = currentUser?.email?.toLowerCase();
+
+      let grade: any = null;
+      if (shareToken) {
+        const [found] = await db
+          .select()
+          .from(websiteGrades)
+          .where(eq(websiteGrades.shareToken, shareToken));
+        if (found) {
+          const unclaimedOrMine = !found.userId || found.userId === userId;
+          const emailOk = !found.email || (userEmail && found.email.toLowerCase() === userEmail);
+          if (unclaimedOrMine && emailOk) {
+            grade = found;
+            if (!found.userId) {
+              await db
+                .update(websiteGrades)
+                .set({ userId })
+                .where(eq(websiteGrades.id, found.id));
+            }
+          }
+        }
+      }
+
+      const targetUrl = grade?.url || rawUrl;
+      if (!targetUrl) {
+        return res.json({ claimed: false });
+      }
+
+      let normalizedUrl = targetUrl;
+      if (!/^https?:\/\//i.test(normalizedUrl)) {
+        normalizedUrl = `https://${normalizedUrl}`;
+      }
+      const hostname = new URL(normalizedUrl).hostname;
+
+      const [existingWebsite] = await db
+        .select()
+        .from(userWebsites)
+        .where(and(eq(userWebsites.userId, userId), eq(userWebsites.url, normalizedUrl)));
+
+      let websiteId: string;
+      let created = false;
+      if (!existingWebsite) {
+        const [newWebsite] = await db
+          .insert(userWebsites)
+          .values({
+            userId,
+            url: normalizedUrl,
+            name: hostname,
+            lastScannedAt: grade?.createdAt || null,
+            lastGradeId: grade?.id || null,
+            lastShareToken: grade?.shareToken || null,
+            lastScore: grade?.overallScore ?? null,
+            scanCount: grade ? 1 : 0,
+            isActive: 1,
+          })
+          .returning();
+        websiteId = newWebsite.id;
+        created = true;
+      } else {
+        websiteId = existingWebsite.id;
+        if (grade && existingWebsite.lastGradeId !== grade.id) {
+          await db
+            .update(userWebsites)
+            .set({
+              lastScannedAt: grade.createdAt,
+              lastGradeId: grade.id,
+              lastShareToken: grade.shareToken,
+              lastScore: grade.overallScore,
+              scanCount: (existingWebsite.scanCount || 0) + 1,
+            })
+            .where(eq(userWebsites.id, websiteId));
+        }
+      }
+
+      if (grade) {
+        const existingLink = await db
+          .select()
+          .from(userWebsiteScans)
+          .where(
+            and(
+              eq(userWebsiteScans.userWebsiteId, websiteId),
+              eq(userWebsiteScans.gradeId, grade.id),
+            ),
+          );
+        if (existingLink.length === 0) {
+          await db.insert(userWebsiteScans).values({
+            userWebsiteId: websiteId,
+            gradeId: grade.id,
+          });
+        }
+      }
+
+      res.json({ claimed: true, created, websiteId, url: normalizedUrl, shareToken: grade?.shareToken || null });
+    } catch (error) {
+      console.error("Claim scan error:", error);
+      res.status(500).json({ error: "Failed to claim scan" });
+    }
+  });
+
   // Delete a website
   app.delete("/api/user/websites/:id", isAuthenticated, async (req: any, res: Response) => {
     try {

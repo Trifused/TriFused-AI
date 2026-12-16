@@ -25,6 +25,7 @@ import {
   Play
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { PortalBrand } from "@/components/layout/portal-brand";
 import { useEffect, useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -297,13 +298,7 @@ export default function MediaPage() {
         <div className="container mx-auto px-6">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
-              <button 
-                onClick={() => setLocation("/")}
-                className="text-xl font-bold font-heading text-white"
-                data-testid="link-home"
-              >
-                TriFused
-              </button>
+              <PortalBrand onClick={() => setLocation("/")} />
               <span className="text-muted-foreground">/</span>
               <button 
                 onClick={() => setLocation("/portal/dashboard")}

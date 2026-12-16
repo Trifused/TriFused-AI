@@ -9,6 +9,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import { savePendingScan } from "@/lib/pendingScan";
 import { 
   Search, 
   Shield, 
@@ -1021,13 +1022,17 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                       ) : (
                         <Button
                           onClick={() => {
+                            savePendingScan({ shareToken: result.shareToken, url: result.url });
                             const params = new URLSearchParams();
-                            params.set('source', 'grader');
+                            params.set('source', window.location.hostname.includes('vibe2a') ? 'vibe2a' : 'grader');
                             if (result.shareToken) {
                               params.set('gradeShareToken', result.shareToken);
                             }
+                            if (result.url) {
+                              params.set('websiteUrl', result.url);
+                            }
                             params.set('returnTo', '/portal/dashboard');
-                            setLocation(`/portal/signup?${params.toString()}`);
+                            window.location.href = `/api/login?${params.toString()}`;
                           }}
                           className="bg-gradient-to-r from-green-500 to-cyan-500 hover:from-green-400 hover:to-cyan-400 text-slate-900 font-semibold whitespace-nowrap"
                           data-testid="button-signin-to-save"

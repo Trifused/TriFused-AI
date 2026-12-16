@@ -44,6 +44,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { PortalBrand, isVibe2ABrandHost } from "@/components/layout/portal-brand";
+import { readPendingScan, clearPendingScan } from "@/lib/pendingScan";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
@@ -209,6 +211,43 @@ export default function Dashboard() {
   const [quickGradeResult, setQuickGradeResult] = useState<any>(null);
   const [quickGradeLighthouse, setQuickGradeLighthouse] = useState(false);
   const [quickGradeSecurityScan, setQuickGradeSecurityScan] = useState(false);
+
+  useEffect(() => {
+    if (isVibe2ABrandHost()) {
+      document.title = "Vibe2A Dashboard | Vibe2A by TriFused";
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    const pending = readPendingScan();
+    if (!pending) return;
+
+    clearPendingScan();
+    fetch("/api/user/websites/claim-scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        shareToken: pending.shareToken,
+        url: pending.url,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.claimed) {
+          queryClient.invalidateQueries({ queryKey: ["/api/user/websites"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/user/scans"] });
+          toast({
+            title: "Scan saved to My Websites",
+            description: `${data.url} and your scan report have been added to your account.`,
+          });
+        }
+      })
+      .catch(() => {
+        // Non-fatal; user can still scan from dashboard
+      });
+  }, [isAuthenticated, user?.id, queryClient, toast]);
 
   const { data: stats } = useQuery<AdminStats>({
     queryKey: ['/api/admin/stats'],
@@ -723,12 +762,7 @@ export default function Dashboard() {
         <div className="container mx-auto px-3 md:px-6">
           <div className="flex items-center justify-between h-14 md:h-16">
             <div className="flex items-center gap-2 md:gap-4 shrink-0">
-              <button 
-                onClick={() => setLocation("/")}
-                className="text-lg md:text-xl font-bold font-heading text-white"
-              >
-                TriFused
-              </button>
+              <PortalBrand onClick={() => setLocation("/")} />
               <span className="text-muted-foreground hidden md:inline">/</span>
               <span className="text-muted-foreground hidden md:flex items-center gap-2">
                 <LayoutDashboard className="w-4 h-4" />

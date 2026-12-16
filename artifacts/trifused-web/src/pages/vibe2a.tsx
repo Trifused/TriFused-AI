@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { savePendingScan } from "@/lib/pendingScan";
 import { useLocation } from "wouter";
 import { CookieConsent } from "@/components/ui/cookie-consent";
 import { Fireworks } from "@/components/ui/fireworks";
@@ -248,6 +249,9 @@ export default function Vibe2A() {
     }
     if (result?.url) {
       params.set('websiteUrl', result.url);
+    }
+    if (result?.shareToken || result?.url) {
+      savePendingScan({ shareToken: result.shareToken, url: result.url });
     }
     if (selectedOffer) {
       params.set('offerId', selectedOffer.id);

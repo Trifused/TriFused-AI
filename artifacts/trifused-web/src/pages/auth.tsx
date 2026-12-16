@@ -10,6 +10,7 @@ import {
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { isVibe2ABrandHost } from "@/components/layout/portal-brand";
 
 type AuthMode = 'login' | 'register' | 'forgot-password' | 'reset-password' | 'verify-email' | 'magic-link';
 
@@ -309,7 +310,7 @@ export default function Auth() {
 
   const titles: Record<AuthMode, { title: string; subtitle: string }> = {
     'login': { title: 'Welcome Back', subtitle: 'Sign in to your account' },
-    'register': { title: 'Create Account', subtitle: 'Join TriFused today' },
+    'register': { title: 'Create Account', subtitle: isVibe2ABrandHost() ? 'Join Vibe2A by TriFused today' : 'Join TriFused today' },
     'forgot-password': { title: 'Reset Password', subtitle: 'Enter your email to receive a reset link' },
     'reset-password': { title: 'New Password', subtitle: 'Choose a new password for your account' },
     'verify-email': { title: 'Verify Email', subtitle: 'Confirming your email address' },
