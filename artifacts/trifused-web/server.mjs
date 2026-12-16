@@ -42,7 +42,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https: wss:",
+  "connect-src 'self' https://in.heycatch.ai https: wss:",
   "frame-src 'self' https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://js.stripe.com https://hooks.stripe.com",
   "form-action 'self' https://checkout.stripe.com",
   "frame-ancestors 'none'",
@@ -63,6 +63,18 @@ function securityHeaders(pathname) {
     ...(isEmbeddableGrade ? {} : { "X-Frame-Options": "DENY" }),
   };
 }
+
+const HEYCATCH_SHORTLINK_PLATFORMS = {
+  x: "x",
+  f: "facebook",
+  i: "instagram",
+  r: "reddit",
+  l: "linkedin",
+  t: "tiktok",
+  y: "youtube",
+  h: "threads",
+  p: "pinterest",
+};
 
 const KNOWN_SPA_ROUTES = new Set([
   "/",
@@ -206,6 +218,23 @@ export function createWebServer({ publicDir }) {
         requestUrl.pathname.length > 1
           ? requestUrl.pathname.replace(/\/+$/, "")
           : requestUrl.pathname;
+
+      const shortLinkMatch = cleanPath.match(/^\/([a-z0-9])$/);
+      if (shortLinkMatch) {
+        const char = shortLinkMatch[1];
+        const platform = HEYCATCH_SHORTLINK_PLATFORMS[char];
+        const destination = platform
+          ? `/?utm_source=${platform}&utm_campaign=heycatch&utm_content=${char}`
+          : `/?utm_campaign=heycatch&utm_content=${char}`;
+        writeHead(302, {
+          Location: destination,
+          "Cache-Control": "no-store",
+          Vary: "Host, X-Forwarded-Host",
+        });
+        res.end();
+        return;
+      }
+
       if (
         cleanPath === "/vibe2a/docs" ||
         cleanPath === "/vibe2a/docs.md" ||

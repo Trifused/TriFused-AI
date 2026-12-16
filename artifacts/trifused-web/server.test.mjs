@@ -535,3 +535,21 @@ test("meets depth, question headings, internal links, and sentence length on all
     assert.match(authorRes.body, /Lawrence Billinghurst/);
   });
 });
+
+test("supports HeyCatch short-link 302 redirects on vibe2a.com and allows ingest in CSP", async () => {
+  await withServer(async (server) => {
+    const xRes = await requestServer(server, { host: "vibe2a.com" }, "/x");
+    assert.equal(xRes.status, 302);
+    assert.equal(xRes.headers.location, "/?utm_source=x&utm_campaign=heycatch&utm_content=x");
+
+    const customRes = await requestServer(server, { host: "vibe2a.com" }, "/a");
+    assert.equal(customRes.status, 302);
+    assert.equal(customRes.headers.location, "/?utm_campaign=heycatch&utm_content=a");
+
+    const trifusedX = await requestServer(server, { host: "trifused.com" }, "/x");
+    assert.equal(trifusedX.status, 404);
+
+    const rootRes = await requestServer(server, { host: "vibe2a.com" }, "/");
+    assert.match(rootRes.headers["content-security-policy"], /https:\/\/in\.heycatch\.ai/);
+  });
+});
