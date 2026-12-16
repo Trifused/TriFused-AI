@@ -150,14 +150,14 @@ describe("validateAIReadiness", () => {
     expect(r.metadata.hasWebMcpEndpoint).toBe(false);
     expect(issues(r).some((i) => /invalid JSON/i.test(i))).toBe(false);
     expect(issues(r)).toContain("No llms.txt file found");
-    expect(r.breakdown.mcpCompliance).toBe(100);
+    expect(r.breakdown.mcpCompliance).toBeNull();
   });
 
   it("does not penalise sites without WebMCP", async () => {
     const r = await run();
     const webmcp = r.findings.filter((f) => f.subcategory === "webmcp");
     expect(webmcp.every((f) => f.priority === "optional")).toBe(true);
-    expect(r.breakdown.webmcp).toBe(100);
+    expect(r.breakdown.webmcp).toBeNull();
   });
 
   it("recognises WebMCP tools registered in page script", async () => {
@@ -187,6 +187,54 @@ describe("validateAIReadiness", () => {
     expect(r.metadata.hasLlmsTxt).toBe(true);
     expect(r.metadata.hasMcpEndpoint).toBe(true);
     expect(issues(r).some((i) => /llms\.txt/.test(i))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Optional MCP / WebMCP: "not detected" is left out of the score, never 100.
+// ---------------------------------------------------------------------------
+describe("MCP and WebMCP scoring", () => {
+  const weighted = (r: Awaited<ReturnType<typeof run>>) => {
+    const b = r.breakdown;
+    const parts: Array<[number | null, number]> = [
+      [b.contentAccessibility, 0.3], [b.structuredData, 0.25], [b.mcpCompliance, 0.2], [b.crawlability, 0.25],
+    ];
+    const used = parts.filter(([v]) => v !== null) as Array<[number, number]>;
+    return Math.round(used.reduce((s, [v, w]) => s + v * w, 0) / used.reduce((s, [, w]) => s + w, 0));
+  };
+
+  it("leaves a missing MCP endpoint out of the score", async () => {
+    const r = await run(); // no JSON-LD, so structured data < 100
+    expect(r.breakdown.mcpCompliance).toBeNull();
+    expect(r.score).toBe(weighted(r));
+    // Not the old behaviour, where "no MCP" counted as a perfect 20%.
+    const old = Math.round(r.breakdown.contentAccessibility * 0.3 + r.breakdown.structuredData * 0.25 + 100 * 0.2 + r.breakdown.crawlability * 0.25);
+    expect(r.score).toBeLessThan(old);
+  });
+
+  it("a valid MCP endpoint is counted and lifts the score", async () => {
+    const without = await run();
+    site["/.well-known/mcp"] = { contentType: "application/json", body: JSON.stringify({ name: "example", tools: [{ name: "t" }] }) };
+    const withMcp = await run();
+    expect(withMcp.breakdown.mcpCompliance).toBe(100);
+    expect(withMcp.score).toBeGreaterThan(without.score);
+  });
+
+  it("a broken MCP endpoint is counted with a low score", async () => {
+    site["/.well-known/mcp"] = { contentType: "application/json", body: "{not json" };
+    const r = await run();
+    expect(r.breakdown.mcpCompliance).toBe(40);
+    expect(r.score).toBe(weighted(r));
+  });
+
+  it("WebMCP is only blended into crawlability when present", async () => {
+    site["/robots.txt"] = { contentType: "text/plain", body: "User-agent: *\nAllow: /" }; // no sitemap: crawlability < 100
+    const without = await run();
+    expect(without.breakdown.webmcp).toBeNull();
+    const html = page().replace("</body>", `<script>navigator.modelContext.registerTool({ name: "s" });</script></body>`);
+    const withWebMcp = await run(html);
+    expect(withWebMcp.breakdown.webmcp).toBe(100);
+    expect(withWebMcp.breakdown.crawlability).toBeGreaterThan(without.breakdown.crawlability);
   });
 });
 

@@ -25,9 +25,11 @@ export interface AIReadinessResult {
   breakdown: {
     contentAccessibility: number;
     structuredData: number;
-    mcpCompliance: number;
+    /** null when the site has no MCP endpoint: not scored, not counted in `score`. */
+    mcpCompliance: number | null;
     crawlability: number;
-    webmcp?: number;
+    /** null when the site registers no WebMCP tools: not scored, not counted. */
+    webmcp?: number | null;
     agentAccessibility?: number;
   };
   findings: AIReadinessFinding[];
@@ -437,8 +439,9 @@ export async function getServerSideProps() {
             howToFix: '',
             passed: true,
           });
-          mcpComplianceScore += 10;
+          mcpComplianceScore = 100;
         } else {
+          mcpComplianceScore = 60;
           findings.push({
             category: 'ai-readiness',
             subcategory: 'mcp-compliance',
@@ -459,7 +462,7 @@ export async function getServerSideProps() {
           howToFix: 'Return valid JSON from /.well-known/mcp endpoint',
           passed: false,
         });
-        mcpComplianceScore -= 10;
+        mcpComplianceScore = 40;
       }
     }
   } catch {
@@ -754,30 +757,39 @@ Allow: /`,
 
   contentAccessibilityScore = Math.max(0, Math.min(100, contentAccessibilityScore));
   structuredDataScore = Math.max(0, Math.min(100, structuredDataScore));
-  mcpComplianceScore = Math.max(0, Math.min(100, mcpComplianceScore));
   crawlabilityScore = Math.max(0, Math.min(100, crawlabilityScore));
   agentAccessibilityScore = Math.max(0, Math.min(100, agentAccessibilityScore));
-  webmcpScore = Math.max(0, Math.min(110, webmcpScore));
 
-  // Blend agent-accessibility (10%) into contentAccessibility; WebMCP (10%) into crawlability (dominant category)
+  // MCP and WebMCP are optional. A site without them is "not detected" (null)
+  // and those parts are left out of the score instead of counting as 100.
+  // When present they are scored and can lift the result.
+  const mcpScore: number | null = hasMcpEndpoint ? Math.max(0, Math.min(100, mcpComplianceScore)) : null;
+  const webmcpFinal: number | null = hasWebMcpEndpoint ? Math.max(0, Math.min(100, webmcpScore)) : null;
+
+  // Blend agent-accessibility (10%) into contentAccessibility; WebMCP (10%), when present, into crawlability.
   const blendedContentAccessibility = Math.round((contentAccessibilityScore * 0.90) + (agentAccessibilityScore * 0.10));
-  const blendedCrawlability = Math.round((crawlabilityScore * 0.90) + (Math.min(100, webmcpScore) * 0.10));
+  const blendedCrawlability = webmcpFinal === null
+    ? crawlabilityScore
+    : Math.round((crawlabilityScore * 0.90) + (webmcpFinal * 0.10));
 
-  const overallScore = Math.round(
-    (blendedContentAccessibility * 0.30) +
-    (structuredDataScore * 0.25) +
-    (mcpComplianceScore * 0.20) +
-    (blendedCrawlability * 0.25)
-  );
+  const parts: Array<[number | null, number]> = [
+    [blendedContentAccessibility, 0.30],
+    [structuredDataScore, 0.25],
+    [mcpScore, 0.20],
+    [blendedCrawlability, 0.25],
+  ];
+  const scored = parts.filter((p): p is [number, number] => p[0] !== null);
+  const totalWeight = scored.reduce((sum, [, w]) => sum + w, 0);
+  const overallScore = Math.round(scored.reduce((sum, [v, w]) => sum + v * w, 0) / totalWeight);
 
   return {
     score: Math.max(0, Math.min(100, overallScore)),
     breakdown: {
       contentAccessibility: blendedContentAccessibility,
       structuredData: structuredDataScore,
-      mcpCompliance: mcpComplianceScore,
+      mcpCompliance: mcpScore,
       crawlability: blendedCrawlability,
-      webmcp: Math.min(100, webmcpScore),
+      webmcp: webmcpFinal,
       agentAccessibility: agentAccessibilityScore,
     },
     findings,
