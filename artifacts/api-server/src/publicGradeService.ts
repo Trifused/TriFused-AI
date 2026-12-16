@@ -321,6 +321,9 @@ async function defaultPersistReport(
       performanceScore: report.categoryScores.performance,
       keywordsScore: report.categoryScores.seo,
       accessibilityScore: report.categoryScores.structure,
+      // Vibe2A does not measure these; null keeps them off reports instead of showing 0.
+      emailSecurityScore: null,
+      mobileScore: null,
       aiReadinessScore: report.categoryScores.aiReadiness,
       aiReadinessBreakdown: raw.aiReadinessBreakdown ?? null,
       findings: raw.findings,

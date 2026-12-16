@@ -1,6 +1,5 @@
 import { ReputationLabel } from "@/components/ui/reputation-label";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
+import { SiteNavbar as Navbar, SiteFooter as Footer, isVibe2ADomain } from "@/components/layout/site-chrome";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,8 +67,10 @@ interface GradeResult {
   performanceScore: number;
   keywordsScore: number;
   accessibilityScore: number;
-  emailSecurityScore: number;
-  mobileScore: number;
+  emailSecurityScore: number | null;
+  mobileScore: number | null;
+  /** "vibe2a" for reports created by the Vibe2A grader (API, MCP, CLI). */
+  source?: string | null;
   aiReadinessScore?: number;
   ogTitle?: string | null;
   ogDescription?: string | null;
@@ -409,10 +410,13 @@ Category Scores:
 - SEO: ${result.seoScore}/100
 - Security: ${result.securityScore}/100
 - Performance: ${result.performanceScore}/100
-- Keywords: ${result.keywordsScore}/100
+${result.source === 'vibe2a'
+  ? `- Structure: ${result.accessibilityScore}/100
+- AI Readiness: ${result.aiReadinessScore ?? 0}/100`
+  : `- Keywords: ${result.keywordsScore}/100
 - Accessibility: ${result.accessibilityScore}/100
 - Email Security: ${result.emailSecurityScore || 0}/100
-- Mobile: ${result.mobileScore || 0}/100
+- Mobile: ${result.mobileScore || 0}/100`}
 
 ${failures.length > 0 ? `Issues Found (${failures.length}):
 ${failures.map(f => `- [${f.priority.toUpperCase()}] ${f.issue}: ${f.impact}
@@ -510,7 +514,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
         <div className="container mx-auto px-4 pt-36 pb-20 text-center">
           <h1 className="text-3xl font-bold text-white mb-4">Report Not Found</h1>
           <p className="text-muted-foreground">This report link may have expired or is invalid.</p>
-          <Button className="mt-6" onClick={() => window.location.href = "/grader"}>
+          <Button className="mt-6" onClick={() => window.location.href = isVibe2ADomain() ? "/" : "/grader"}>
             Analyze Your Website
           </Button>
         </div>
@@ -583,10 +587,17 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}` : ''}`;
               <ScoreCircle score={result.seoScore} label="SEO" icon={FileText} />
               <ScoreCircle score={result.securityScore} label="Security" icon={Shield} />
               <ScoreCircle score={result.performanceScore} label="Speed" icon={Zap} />
-              <ScoreCircle score={result.keywordsScore} label="Keywords" icon={Key} />
-              <ScoreCircle score={result.accessibilityScore} label="A11y" icon={Accessibility} />
-              <ScoreCircle score={result.emailSecurityScore || 0} label="Email" icon={Mail} />
-              <ScoreCircle score={result.mobileScore || 0} label="Mobile" icon={Smartphone} />
+              {result.source === 'vibe2a' ? (
+                // Vibe2A grades five categories; it does not measure keywords, email or mobile.
+                <ScoreCircle score={result.accessibilityScore} label="Structure" icon={Accessibility} />
+              ) : (
+                <>
+                  <ScoreCircle score={result.keywordsScore} label="Keywords" icon={Key} />
+                  <ScoreCircle score={result.accessibilityScore} label="A11y" icon={Accessibility} />
+                  {result.emailSecurityScore != null && <ScoreCircle score={result.emailSecurityScore} label="Email" icon={Mail} />}
+                  {result.mobileScore != null && <ScoreCircle score={result.mobileScore} label="Mobile" icon={Smartphone} />}
+                </>
+              )}
               <ScoreCircle score={result.aiReadinessScore || 0} label="AI Ready" icon={Bot} />
               {result.fdicScore !== null && result.fdicScore !== undefined && (
                 <ScoreCircle score={result.fdicScore} label="FDIC" icon={Building} />

@@ -5661,6 +5661,7 @@ Your primary goal is to help users AND capture their contact information natural
         emailSecurityScore: grade.emailSecurityScore,
         mobileScore: grade.mobileScore,
         aiReadinessScore: grade.aiReadinessScore,
+        source: grade.source,
         ogTitle: grade.ogTitle,
         ogDescription: grade.ogDescription,
         ogImage: grade.ogImage,
