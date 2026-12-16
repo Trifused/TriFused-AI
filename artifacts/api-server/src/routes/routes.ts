@@ -57,6 +57,7 @@ import {
   sendChatLeadNotification,
   sendEmailSignupNotification,
   sendWelcomeEmail,
+  sendVibe2AScanReportEmail,
   sendVibe2ASignupNotification,
   sendPortalInviteEmail,
   getEmailServiceStatus,
@@ -1024,7 +1025,7 @@ export async function registerRoutes(
 
   app.post("/api/auth/register", generalApiRateLimit, async (req: Request, res: Response) => {
     try {
-      const { email, password, firstName, lastName, gradeShareToken } = req.body;
+      const { email, password, firstName, lastName, gradeShareToken, source } = req.body;
       if (!email || !password) {
         return res.status(400).json({ error: "Email and password are required" });
       }
@@ -1032,11 +1033,18 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Password must be at least 8 characters" });
       }
       const { registerUser } = localAuth;
-      const result = await registerUser(email, password, firstName, lastName, gradeShareToken);
+      const brand = source === "vibe2a" ? "vibe2a" : "trifused";
+      const result = await registerUser(email, password, firstName, lastName, gradeShareToken, brand);
       if (!result.success) {
         return res.status(400).json({ error: result.error });
       }
-      res.json({ success: true, message: "Registration successful. Please check your email to verify your account." });
+      res.json({
+        success: true,
+        verificationEmailSent: result.verificationEmailSent,
+        message: result.verificationEmailSent
+          ? "Registration successful. Please check your email to verify your account."
+          : "Your account was created, but we could not send the verification email. Please try resending it or contact support.",
+      });
     } catch (error: any) {
       console.error("Registration error:", error);
       res.status(500).json({ error: "Registration failed" });
@@ -1172,12 +1180,12 @@ export async function registerRoutes(
 
   app.post("/api/auth/magic-link", strictRateLimit, async (req: Request, res: Response) => {
     try {
-      const { email, gradeShareToken } = req.body;
+      const { email, gradeShareToken, source } = req.body;
       if (!email) {
         return res.status(400).json({ error: "Email is required" });
       }
       const { sendMagicLink } = localAuth;
-      await sendMagicLink(email, gradeShareToken);
+      await sendMagicLink(email, gradeShareToken, source === "vibe2a" ? "vibe2a" : "trifused");
       res.json({ success: true, message: "If this email is valid, a magic link has been sent. Check your inbox." });
     } catch (error: any) {
       console.error("Magic link error:", error);
@@ -1187,12 +1195,12 @@ export async function registerRoutes(
 
   app.post("/api/auth/verify-magic-link", async (req: Request, res: Response) => {
     try {
-      const { token } = req.body;
+      const { token, source } = req.body;
       if (!token) {
         return res.status(400).json({ error: "Token is required" });
       }
       const { verifyMagicLink } = localAuth;
-      const result = await verifyMagicLink(token);
+      const result = await verifyMagicLink(token, source === "vibe2a" ? "vibe2a" : "trifused");
       if (!result.success) {
         return res.status(400).json({ error: result.error });
       }
@@ -6959,6 +6967,12 @@ Your primary goal is to help users AND capture their contact information natural
             userWebsiteId: websiteId,
             gradeId: grade.id,
           });
+          if (req.body?.source === "vibe2a" && currentUser?.email) {
+            const reportResult = await sendVibe2AScanReportEmail(currentUser.email, grade);
+            if (!reportResult.success) {
+              console.error("Vibe2A scan report email failed:", reportResult.error);
+            }
+          }
         }
       }
 

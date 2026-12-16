@@ -231,6 +231,7 @@ export default function Dashboard() {
       body: JSON.stringify({
         shareToken: pending.shareToken,
         url: pending.url,
+        source: isVibe2ABrandHost() ? "vibe2a" : "trifused",
       }),
     })
       .then((res) => (res.ok ? res.json() : null))

@@ -2,7 +2,10 @@ import { Award } from "lucide-react";
 
 export function isVibe2ABrandHost(): boolean {
   if (typeof window === "undefined") return false;
-  return window.location.hostname.toLowerCase().includes("vibe2a");
+  const hostname = window.location.hostname.toLowerCase();
+  if (hostname.includes("vibe2a")) return true;
+  return hostname.endsWith(".replit.dev") &&
+    (window.location.pathname === "/vibe2a" || window.location.pathname.startsWith("/vibe2a/"));
 }
 
 export function PortalBrand({ onClick }: { onClick: () => void }) {

@@ -22,8 +22,9 @@ export default function Auth() {
   const params = new URLSearchParams(searchString);
   const modeParam = params.get('mode') as AuthMode || 'login';
   const token = params.get('token');
-  const websiteParam = params.get('website') || '';
-  const gradeParam = params.get('grade') || '';
+  const websiteParam = params.get('website') || params.get('websiteUrl') || '';
+  const gradeParam = params.get('gradeShareToken') || params.get('grade') || '';
+  const sourceParam = params.get('source') || (isVibe2ABrandHost() ? 'vibe2a' : 'trifused');
   
   const [mode, setMode] = useState<AuthMode>(modeParam);
   const [email, setEmail] = useState("");
@@ -33,6 +34,7 @@ export default function Auth() {
   const [lastName, setLastName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
+  const [verificationEmailFailed, setVerificationEmailFailed] = useState(false);
   const [verificationSuccess, setVerificationSuccess] = useState(false);
   const [resetSuccess, setResetSuccess] = useState(false);
 
@@ -42,12 +44,12 @@ export default function Auth() {
       verifyEmailMutation.mutate(token);
     }
     if (modeParam === 'magic-link' && token) {
-      verifyMagicLinkMutation.mutate(token);
+      verifyMagicLinkMutation.mutate({ token, source: sourceParam });
     }
-  }, [modeParam, token]);
+  }, [modeParam, token, sourceParam]);
 
   const registerMutation = useMutation({
-    mutationFn: async (data: { email: string; password: string; firstName?: string; lastName?: string; website?: string; gradeShareToken?: string }) => {
+    mutationFn: async (data: { email: string; password: string; firstName?: string; lastName?: string; website?: string; gradeShareToken?: string; source?: string }) => {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -57,9 +59,14 @@ export default function Auth() {
       if (!res.ok) throw new Error(result.error);
       return result;
     },
-    onSuccess: () => {
+    onSuccess: (result: { verificationEmailSent?: boolean; message?: string }) => {
+      setVerificationEmailFailed(result.verificationEmailSent === false);
       setVerificationSent(true);
-      toast({ title: "Account created!", description: "Please check your email to verify your account." });
+      toast({
+        title: result.verificationEmailSent === false ? "Account created, email not sent" : "Account created!",
+        description: result.message || "Please check your email to verify your account.",
+        variant: result.verificationEmailSent === false ? "destructive" : undefined,
+      });
     },
     onError: (error: Error) => {
       toast({ title: "Registration failed", description: error.message, variant: "destructive" });
@@ -146,11 +153,11 @@ export default function Auth() {
   });
 
   const verifyMagicLinkMutation = useMutation({
-    mutationFn: async (token: string) => {
+    mutationFn: async (data: { token: string; source?: string }) => {
       const res = await fetch('/api/auth/verify-magic-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify(data),
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error);
@@ -166,11 +173,11 @@ export default function Auth() {
   });
 
   const sendMagicLinkMutation = useMutation({
-    mutationFn: async (data: { email: string; gradeShareToken?: string }) => {
+    mutationFn: async (data: { email: string; gradeShareToken?: string; source?: string }) => {
       const res = await fetch('/api/auth/magic-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.email, gradeShareToken: data.gradeShareToken }),
+        body: JSON.stringify(data),
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error);
@@ -202,7 +209,8 @@ export default function Auth() {
         firstName, 
         lastName,
         website: websiteParam || undefined,
-        gradeShareToken: gradeParam || undefined
+        gradeShareToken: gradeParam || undefined,
+        source: sourceParam,
       });
     } else if (mode === 'login') {
       loginMutation.mutate({ email, password });
@@ -215,7 +223,7 @@ export default function Auth() {
       }
       resetPasswordMutation.mutate({ token, password });
     } else if (mode === 'magic-link') {
-      sendMagicLinkMutation.mutate({ email, gradeShareToken: gradeParam || undefined });
+      sendMagicLinkMutation.mutate({ email, gradeShareToken: gradeParam || undefined, source: sourceParam });
     }
   };
 
@@ -273,10 +281,13 @@ export default function Auth() {
         >
           <div className="glass-panel rounded-2xl p-8 text-center">
             <Mail className="w-12 h-12 mx-auto text-primary mb-4" />
-            <h1 className="text-xl font-bold text-white mb-2">Check Your Email</h1>
+            <h1 className="text-xl font-bold text-white mb-2">
+              {verificationEmailFailed ? "Verification Email Not Sent" : "Check Your Email"}
+            </h1>
             <p className="text-muted-foreground mb-6">
-              We've sent a verification link to <span className="text-white font-medium">{email}</span>. 
-              Click the link to verify your account.
+              {verificationEmailFailed
+                ? "Your account was created, but the verification email could not be sent. Please contact support for help."
+                : <>We've sent a verification link to <span className="text-white font-medium">{email}</span>. Click the link to verify your account.</>}
             </p>
             <Button onClick={() => { setVerificationSent(false); setMode('login'); }} variant="outline" className="w-full" data-testid="button-back-to-login">
               Back to Login

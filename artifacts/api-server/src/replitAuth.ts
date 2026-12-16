@@ -10,8 +10,13 @@ import { storage } from "./storage";
 import { db } from "@workspace/db";
 import { websiteGrades, users, userWebsites, userWebsiteScans } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { sendNewAccountNotificationEmail } from "./emailService";
+import {
+  sendNewAccountNotificationEmail,
+  sendWelcomeEmail,
+  sendVibe2AScanReportEmail,
+} from "./emailService";
 import { canUseProtectedLocalSession } from "./accountStatusPolicy";
+import { getWelcomeEmailSettings } from "./welcomeEmailSettings";
 
 const getOidcConfig = memoize(
   async () => {
@@ -99,6 +104,7 @@ export async function setupAuth(app: Express) {
     user.claims = claims;
     // Just upsert user without onboarding context - that happens in callback
     const isNewUser = await upsertUser(claims);
+    user.isNewUser = isNewUser;
     if (isNewUser) {
       void sendNewAccountNotificationEmail({
         userId: claims["sub"],
@@ -176,6 +182,15 @@ export async function setupAuth(app: Express) {
       // Capture source page
       if (req.query.source) {
         onboardingContext.source = req.query.source as string;
+      } else {
+        const forwardedHost = String(req.get("x-forwarded-host") || req.get("host") || req.hostname)
+          .split(",")[0]
+          .trim()
+          .split(":")[0]
+          .toLowerCase();
+        if (forwardedHost === "vibe2a.com" || forwardedHost.endsWith(".vibe2a.com")) {
+          onboardingContext.source = "vibe2a";
+        }
       }
       
       // Capture niche selection
@@ -256,6 +271,7 @@ export async function setupAuth(app: Express) {
         // Process onboarding context after successful login
         if (onboardingContext && Object.keys(onboardingContext).length > 0) {
           const userId = user.claims?.sub;
+          let linkedGradeForReport: any = null;
           if (userId) {
             console.log(`[Auth] Processing onboarding context for user ${userId}:`, JSON.stringify(onboardingContext));
             
@@ -335,6 +351,7 @@ export async function setupAuth(app: Express) {
                       gradeId: grade.id,
                     });
                     console.log(`[Auth] Linked scan ${grade.id} to website ${websiteId}`);
+                    linkedGradeForReport = grade;
                   }
                 } else if (!grade) {
                   console.log(`[Auth] No grade found with shareToken ${onboardingContext.gradeShareToken}`);
@@ -376,6 +393,34 @@ export async function setupAuth(app: Express) {
               }
             } catch (metaError) {
               console.error('[Auth] Failed to store onboarding metadata:', metaError);
+            }
+
+            if (user.isNewUser && onboardingContext.source === "vibe2a" && user.claims?.email) {
+              try {
+                const welcomeSettings = await getWelcomeEmailSettings();
+                if (welcomeSettings.autoSendOnVerification) {
+                  const welcomeResult = await sendWelcomeEmail({
+                    userId,
+                    email: user.claims.email,
+                    firstName: user.claims.first_name,
+                    lastName: user.claims.last_name,
+                    signupDate: new Date(),
+                    brand: "vibe2a",
+                  }, welcomeSettings.ccEmail || undefined);
+                  if (!welcomeResult.success) {
+                    console.error("[Auth] Failed to send Vibe2A welcome email:", welcomeResult.error);
+                  }
+                }
+              } catch (welcomeError) {
+                console.error("[Auth] Failed to send Vibe2A welcome email:", welcomeError);
+              }
+            }
+
+            if (onboardingContext.source === "vibe2a" && linkedGradeForReport && user.claims?.email) {
+              const reportResult = await sendVibe2AScanReportEmail(user.claims.email, linkedGradeForReport);
+              if (!reportResult.success) {
+                console.error("[Auth] Failed to send Vibe2A signup scan report:", reportResult.error);
+              }
             }
           }
         }

@@ -1,5 +1,9 @@
 import { storage } from './storage';
-import { sendWebsiteReportEmail, WebsiteReportEmailData } from './emailService';
+import {
+  getTransactionalAppBaseUrl,
+  sendWebsiteReportEmail,
+  WebsiteReportEmailData,
+} from './emailService';
 
 let schedulerInterval: NodeJS.Timeout | null = null;
 const SCHEDULER_CHECK_INTERVAL = 5 * 60 * 1000; // Check every 5 minutes
@@ -60,7 +64,12 @@ export async function sendScheduledReport(scheduleId: string): Promise<{ success
     return { success: false, error: 'No grade data available for this website' };
   }
   
-  const baseUrl = process.env.BASE_URL || 'https://trifused.com';
+  const brand = (user.onboardingMetadata as { source?: string } | null)?.source === 'vibe2a'
+    ? 'vibe2a'
+    : 'trifused';
+  const baseUrl = brand === 'vibe2a'
+    ? getTransactionalAppBaseUrl('vibe2a')
+    : process.env.BASE_URL || 'https://trifused.com';
   const viewReportLink = userWebsite.lastShareToken 
     ? `${baseUrl}/report/${userWebsite.lastShareToken}`
     : `${baseUrl}/portal`;
@@ -75,6 +84,7 @@ export async function sendScheduledReport(scheduleId: string): Promise<{ success
     accessibilityScore: gradeData.accessibilityScore || 0,
     reportDate: new Date(),
     viewReportLink,
+    brand,
   };
   
   const result = await sendWebsiteReportEmail(recipientEmail, reportData);
@@ -124,7 +134,12 @@ export async function sendInstantReport(
     return { success: false, error: 'No grade data available. Please run a scan first.' };
   }
   
-  const baseUrl = process.env.BASE_URL || 'https://trifused.com';
+  const brand = (user.onboardingMetadata as { source?: string } | null)?.source === 'vibe2a'
+    ? 'vibe2a'
+    : 'trifused';
+  const baseUrl = brand === 'vibe2a'
+    ? getTransactionalAppBaseUrl('vibe2a')
+    : process.env.BASE_URL || 'https://trifused.com';
   const viewReportLink = userWebsite.lastShareToken 
     ? `${baseUrl}/report/${userWebsite.lastShareToken}`
     : `${baseUrl}/portal`;
@@ -139,6 +154,7 @@ export async function sendInstantReport(
     accessibilityScore: gradeData.accessibilityScore || 0,
     reportDate: new Date(),
     viewReportLink,
+    brand,
   };
   
   return sendWebsiteReportEmail(toEmail, reportData);

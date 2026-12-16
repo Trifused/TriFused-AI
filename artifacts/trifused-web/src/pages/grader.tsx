@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { savePendingScan } from "@/lib/pendingScan";
+import { isVibe2ABrandHost } from "@/components/layout/portal-brand";
 import { 
   Search, 
   Shield, 
@@ -1024,7 +1025,7 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                           onClick={() => {
                             savePendingScan({ shareToken: result.shareToken, url: result.url });
                             const params = new URLSearchParams();
-                            params.set('source', window.location.hostname.includes('vibe2a') ? 'vibe2a' : 'grader');
+                            params.set('source', isVibe2ABrandHost() ? 'vibe2a' : 'grader');
                             if (result.shareToken) {
                               params.set('gradeShareToken', result.shareToken);
                             }

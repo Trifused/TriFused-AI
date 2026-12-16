@@ -10,6 +10,7 @@ import { CartProvider } from "./context/cart-context";
 import { HelpProvider } from "./context/help-context";
 import { LanguageProvider } from "./context/language-context";
 import { ImpersonationBanner } from "@/components/ui/impersonation-banner";
+import { isVibe2ABrandHost } from "@/components/layout/portal-brand";
 
 // Eager load Home for fast initial paint
 import Home from "@/pages/home";
@@ -72,7 +73,7 @@ function Router() {
   useAnalytics();
   
   // Domain-based routing: serve Vibe2A on vibe2a.com domain
-  const isVibe2ADomain = window.location.hostname.includes('vibe2a');
+  const isVibe2ADomain = isVibe2ABrandHost();
   const HomeOrVibe2A = isVibe2ADomain ? Vibe2A : Home;
   
   return (

@@ -3,7 +3,15 @@ import crypto from 'crypto';
 import { db } from '@workspace/db';
 import { users, emailVerificationTokens, passwordResetTokens, magicLinkTokens, websiteGrades, userWebsites, userWebsiteScans } from '@workspace/db';
 import { eq, and, gt, isNull } from 'drizzle-orm';
-import { sendAndLogEmail, sendNewAccountNotificationEmail, sendWelcomeEmail } from './emailService';
+import {
+  sendAndLogEmail,
+  sendNewAccountNotificationEmail,
+  sendWelcomeEmail,
+  sendVibe2AScanReportEmail,
+  getTransactionalSender,
+  getTransactionalAppBaseUrl,
+  type EmailBrand,
+} from './emailService';
 import { tokenService } from './tokenService';
 import { getWelcomeEmailSettings } from './welcomeEmailSettings';
 import {
@@ -16,6 +24,10 @@ const FREE_SIGNUP_TOKENS = 100;
 const TOKEN_EXPIRY_HOURS = 24;
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
 const APP_BASE_URL = process.env.APP_BASE_URL || 'https://trifused.com';
+
+function getAuthBaseUrl(brand: EmailBrand): string {
+  return brand === 'vibe2a' ? getTransactionalAppBaseUrl('vibe2a') : APP_BASE_URL;
+}
 
 
 function generateSecureToken(): string {
@@ -35,8 +47,9 @@ export async function registerUser(
   password: string, 
   firstName?: string, 
   lastName?: string,
-  gradeShareToken?: string
-): Promise<{ success: boolean; userId?: string; error?: string }> {
+  gradeShareToken?: string,
+  brand: EmailBrand = 'trifused',
+): Promise<{ success: boolean; userId?: string; verificationEmailSent?: boolean; error?: string }> {
   try {
     const existing = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
     if (existing.length > 0) {
@@ -53,10 +66,14 @@ export async function registerUser(
       emailVerified: 0,
       role: 'guest',
       status: 'pending',
+      onboardingMetadata: brand === 'vibe2a' ? { source: 'vibe2a' } : null,
     }).returning();
 
     const userId = result[0].id;
-    await sendVerificationEmail(userId, email, gradeShareToken);
+    const verification = await sendVerificationEmail(userId, email, gradeShareToken, brand);
+    if (!verification.success) {
+      console.error('[Auth] Verification email was not sent:', verification.error);
+    }
     void sendNewAccountNotificationEmail({
       userId,
       email: email.toLowerCase(),
@@ -71,7 +88,7 @@ export async function registerUser(
       }
     });
 
-    return { success: true, userId };
+    return { success: true, userId, verificationEmailSent: verification.success };
   } catch (error: any) {
     console.error('Registration error:', error);
     return { success: false, error: error.message || 'Registration failed' };
@@ -128,7 +145,12 @@ export async function loginUser(email: string, password: string): Promise<{ succ
   }
 }
 
-export async function sendVerificationEmail(userId: string, email: string, gradeShareToken?: string): Promise<{ success: boolean; error?: string }> {
+export async function sendVerificationEmail(
+  userId: string,
+  email: string,
+  gradeShareToken?: string,
+  brand: EmailBrand = 'trifused',
+): Promise<{ success: boolean; error?: string }> {
   try {
     const token = generateSecureToken();
     const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
@@ -140,12 +162,13 @@ export async function sendVerificationEmail(userId: string, email: string, grade
       gradeShareToken: gradeShareToken || null,
     });
 
-    const verifyUrl = `${APP_BASE_URL}/auth/verify-email?token=${token}`;
+    const verifyUrl = `${getAuthBaseUrl(brand)}/auth?mode=verify-email&token=${encodeURIComponent(token)}`;
 
     const result = await sendAndLogEmail({
       to: email,
-      subject: 'Verify your email address - TriFused',
-      html: generateVerificationEmailHtml(verifyUrl),
+      from: getTransactionalSender(brand),
+      subject: brand === 'vibe2a' ? 'Verify your Vibe2A email address' : 'Verify your email address - TriFused',
+      html: generateVerificationEmailHtml(verifyUrl, brand),
       emailType: 'verification',
       metadata: { userId },
     });
@@ -206,26 +229,7 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
       // Don't fail verification if token grant fails
     }
 
-    // Send welcome email if enabled
-    try {
-      const welcomeSettings = await getWelcomeEmailSettings();
-      if (welcomeSettings.autoSendOnVerification) {
-        const [verifiedUser] = await db.select().from(users).where(eq(users.id, verificationToken.userId));
-        if (verifiedUser && verifiedUser.email) {
-          await sendWelcomeEmail({
-            userId: verifiedUser.id,
-            email: verifiedUser.email,
-            firstName: verifiedUser.firstName,
-            lastName: verifiedUser.lastName,
-            signupDate: verifiedUser.createdAt || new Date(),
-            freeTokens: FREE_SIGNUP_TOKENS,
-          }, welcomeSettings.ccEmail || undefined);
-          console.log(`[Auth] Welcome email sent to ${verifiedUser.email}`);
-        }
-      }
-    } catch (welcomeError) {
-      console.error('[Auth] Failed to send welcome email:', welcomeError);
-    }
+    let linkedGradeForReport: any = null;
 
     // Link website grade to user if gradeShareToken was provided during signup
     if (verificationToken.gradeShareToken) {
@@ -236,8 +240,10 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
           .where(eq(websiteGrades.shareToken, verificationToken.gradeShareToken));
         
         const [verifyingUser] = await db.select().from(users).where(eq(users.id, verificationToken.userId));
-        const gradeUnclaimed = !grade?.userId;
-        const emailMatches = verifyingUser?.email && grade?.email && grade.email.toLowerCase() === verifyingUser.email.toLowerCase();
+        const gradeUnclaimed = !grade?.userId || grade.userId === verificationToken.userId;
+        const emailMatches =
+          !grade?.email ||
+          Boolean(verifyingUser?.email && grade.email.toLowerCase() === verifyingUser.email.toLowerCase());
         
         if (grade && gradeUnclaimed && emailMatches) {
           // Link the grade to the user
@@ -294,6 +300,7 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
               gradeId: grade.id,
             });
             console.log(`[Auth] Linked scan ${grade.id} to user website ${websiteId}`);
+            linkedGradeForReport = grade;
           }
         } else if (!grade) {
           console.log(`[Auth] No grade found with shareToken ${verificationToken.gradeShareToken}`);
@@ -305,6 +312,34 @@ export async function verifyEmail(token: string): Promise<{ success: boolean; er
       } catch (gradeError) {
         console.error('[Auth] Failed to link grade to user:', gradeError);
         // Don't fail verification if grade linking fails
+      }
+    }
+
+    const [verifiedUser] = await db.select().from(users).where(eq(users.id, verificationToken.userId));
+    const brand: EmailBrand = verifiedUser?.onboardingMetadata?.source === 'vibe2a' ? 'vibe2a' : 'trifused';
+
+    try {
+      const welcomeSettings = await getWelcomeEmailSettings();
+      if (welcomeSettings.autoSendOnVerification && verifiedUser?.email) {
+        await sendWelcomeEmail({
+          userId: verifiedUser.id,
+          email: verifiedUser.email,
+          firstName: verifiedUser.firstName,
+          lastName: verifiedUser.lastName,
+          signupDate: verifiedUser.createdAt || new Date(),
+          freeTokens: FREE_SIGNUP_TOKENS,
+          brand,
+        }, welcomeSettings.ccEmail || undefined);
+        console.log(`[Auth] Welcome email sent to ${verifiedUser.email}`);
+      }
+    } catch (welcomeError) {
+      console.error('[Auth] Failed to send welcome email:', welcomeError);
+    }
+
+    if (brand === 'vibe2a' && linkedGradeForReport && verifiedUser?.email) {
+      const reportResult = await sendVibe2AScanReportEmail(verifiedUser.email, linkedGradeForReport);
+      if (!reportResult.success) {
+        console.error('[Auth] Failed to send Vibe2A signup scan report:', reportResult.error);
       }
     }
 
@@ -323,6 +358,10 @@ export async function sendPasswordResetEmail(email: string): Promise<{ success: 
     }
 
     const user = userResults[0];
+    const brand: EmailBrand =
+      (user.onboardingMetadata as { source?: string } | null)?.source === 'vibe2a'
+        ? 'vibe2a'
+        : 'trifused';
     const token = generateSecureToken();
     const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
 
@@ -332,12 +371,13 @@ export async function sendPasswordResetEmail(email: string): Promise<{ success: 
       expiresAt,
     });
 
-    const resetUrl = `${APP_BASE_URL}/auth/reset-password?token=${token}`;
+    const resetUrl = `${getAuthBaseUrl(brand)}/auth?mode=reset-password&token=${encodeURIComponent(token)}`;
 
     const result = await sendAndLogEmail({
       to: email,
-      subject: 'Reset your password - TriFused',
-      html: generatePasswordResetEmailHtml(resetUrl),
+      from: getTransactionalSender(brand),
+      subject: brand === 'vibe2a' ? 'Reset your Vibe2A password' : 'Reset your password - TriFused',
+      html: generatePasswordResetEmailHtml(resetUrl, brand),
       emailType: 'password_reset',
       metadata: { userId: user.id },
     });
@@ -384,7 +424,11 @@ export async function resetPassword(token: string, newPassword: string): Promise
   }
 }
 
-export async function sendMagicLink(email: string, gradeShareToken?: string): Promise<{ success: boolean; error?: string }> {
+export async function sendMagicLink(
+  email: string,
+  gradeShareToken?: string,
+  brand: EmailBrand = 'trifused',
+): Promise<{ success: boolean; error?: string }> {
   try {
     const token = generateSecureToken();
     const expiresAt = new Date(Date.now() + MAGIC_LINK_EXPIRY_MINUTES * 60 * 1000);
@@ -396,12 +440,13 @@ export async function sendMagicLink(email: string, gradeShareToken?: string): Pr
       gradeShareToken: gradeShareToken || null,
     });
 
-    const magicUrl = `${APP_BASE_URL}/auth/magic-link?token=${token}`;
+    const magicUrl = `${getAuthBaseUrl(brand)}/auth?mode=magic-link&token=${encodeURIComponent(token)}&source=${brand}`;
 
     const result = await sendAndLogEmail({
       to: email,
-      subject: 'Your login link - TriFused',
-      html: generateMagicLinkEmailHtml(magicUrl),
+      from: getTransactionalSender(brand),
+      subject: brand === 'vibe2a' ? 'Your Vibe2A sign-in link' : 'Your login link - TriFused',
+      html: generateMagicLinkEmailHtml(magicUrl, brand),
       emailType: 'magic_link',
       metadata: { email: email.toLowerCase() },
     });
@@ -413,7 +458,10 @@ export async function sendMagicLink(email: string, gradeShareToken?: string): Pr
   }
 }
 
-export async function verifyMagicLink(token: string): Promise<{ success: boolean; user?: any; error?: string }> {
+export async function verifyMagicLink(
+  token: string,
+  brand: EmailBrand = 'trifused',
+): Promise<{ success: boolean; user?: any; error?: string }> {
   try {
     const consumed = await db.update(magicLinkTokens)
       .set({ usedAt: new Date() })
@@ -447,6 +495,7 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
         emailVerifiedAt: new Date(),
         role: 'validated',
         status: 'active',
+        onboardingMetadata: brand === 'vibe2a' ? { source: 'vibe2a' } : null,
       }).returning();
       userResults = result;
       isNewUser = true;
@@ -513,6 +562,7 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
             lastName: user.lastName,
             signupDate: user.createdAt || new Date(),
             freeTokens: FREE_SIGNUP_TOKENS,
+            brand,
           }, welcomeSettings.ccEmail || undefined);
           console.log(`[Auth] Welcome email sent to new magic link user ${user.email}`);
         }
@@ -529,8 +579,10 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
           .from(websiteGrades)
           .where(eq(websiteGrades.shareToken, magicToken.gradeShareToken));
         
-        const gradeUnclaimed = !grade?.userId;
-        const emailMatches = magicToken.email && grade?.email && grade.email.toLowerCase() === magicToken.email.toLowerCase();
+        const gradeUnclaimed = !grade?.userId || grade.userId === user.id;
+        const emailMatches =
+          !grade?.email ||
+          Boolean(magicToken.email && grade.email.toLowerCase() === magicToken.email.toLowerCase());
         
         if (grade && gradeUnclaimed && emailMatches) {
           // Link the grade to the user
@@ -587,6 +639,12 @@ export async function verifyMagicLink(token: string): Promise<{ success: boolean
               gradeId: grade.id,
             });
             console.log(`[Auth] Linked scan ${grade.id} to user website ${websiteId}`);
+            if (brand === 'vibe2a' && user.email) {
+              const reportResult = await sendVibe2AScanReportEmail(user.email, grade);
+              if (!reportResult.success) {
+                console.error('[Auth] Failed to send Vibe2A signup scan report:', reportResult.error);
+              }
+            }
           }
         } else if (!grade) {
           console.log(`[Auth] No grade found with shareToken ${magicToken.gradeShareToken}`);
@@ -629,14 +687,19 @@ export async function resendVerificationEmail(email: string): Promise<{ success:
       return { success: false, error: 'Email is already verified' };
     }
 
-    return sendVerificationEmail(user.id, email);
+    const brand: EmailBrand =
+      (user.onboardingMetadata as { source?: string } | null)?.source === 'vibe2a'
+        ? 'vibe2a'
+        : 'trifused';
+    return sendVerificationEmail(user.id, email, undefined, brand);
   } catch (error: any) {
     console.error('Resend verification error:', error);
     return { success: false, error: error.message };
   }
 }
 
-function generateVerificationEmailHtml(verifyUrl: string): string {
+function generateVerificationEmailHtml(verifyUrl: string, brand: EmailBrand = 'trifused'): string {
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
   return `
 <!DOCTYPE html>
 <html>
@@ -653,11 +716,11 @@ function generateVerificationEmailHtml(verifyUrl: string): string {
 <body>
   <div class="container">
     <h1>Verify Your Email</h1>
-    <p>Thanks for signing up for TriFused! Please verify your email address to complete your registration.</p>
+    <p>Thanks for signing up for ${brandName}! Please verify your email address to complete your registration.</p>
     <a href="${verifyUrl}" class="button">Verify Email Address</a>
     <p>This link expires in 24 hours. If you didn't create an account, you can safely ignore this email.</p>
     <div class="footer">
-      <p>&copy; ${new Date().getFullYear()} TriFused. All rights reserved.</p>
+      <p>&copy; ${new Date().getFullYear()} ${brandName}${brand === 'vibe2a' ? ' by TriFused' : ''}. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -665,7 +728,8 @@ function generateVerificationEmailHtml(verifyUrl: string): string {
   `;
 }
 
-function generatePasswordResetEmailHtml(resetUrl: string): string {
+function generatePasswordResetEmailHtml(resetUrl: string, brand: EmailBrand = 'trifused'): string {
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
   return `
 <!DOCTYPE html>
 <html>
@@ -682,11 +746,11 @@ function generatePasswordResetEmailHtml(resetUrl: string): string {
 <body>
   <div class="container">
     <h1>Reset Your Password</h1>
-    <p>We received a request to reset your password. Click the button below to choose a new password.</p>
+    <p>We received a request to reset your ${brandName} password. Click the button below to choose a new password.</p>
     <a href="${resetUrl}" class="button">Reset Password</a>
     <p>This link expires in 24 hours. If you didn't request a password reset, you can safely ignore this email.</p>
     <div class="footer">
-      <p>&copy; ${new Date().getFullYear()} TriFused. All rights reserved.</p>
+      <p>&copy; ${new Date().getFullYear()} ${brandName}${brand === 'vibe2a' ? ' by TriFused' : ''}. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -694,7 +758,8 @@ function generatePasswordResetEmailHtml(resetUrl: string): string {
   `;
 }
 
-function generateMagicLinkEmailHtml(magicUrl: string): string {
+function generateMagicLinkEmailHtml(magicUrl: string, brand: EmailBrand = 'trifused'): string {
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
   return `
 <!DOCTYPE html>
 <html>
@@ -711,11 +776,11 @@ function generateMagicLinkEmailHtml(magicUrl: string): string {
 <body>
   <div class="container">
     <h1>Your Login Link</h1>
-    <p>Click the button below to sign in to your TriFused account. No password needed!</p>
+    <p>Click the button below to sign in to your ${brandName} account. No password needed!</p>
     <a href="${magicUrl}" class="button">Sign In</a>
     <p>This link expires in 15 minutes. If you didn't request this link, you can safely ignore this email.</p>
     <div class="footer">
-      <p>&copy; ${new Date().getFullYear()} TriFused. All rights reserved.</p>
+      <p>&copy; ${new Date().getFullYear()} ${brandName}${brand === 'vibe2a' ? ' by TriFused' : ''}. All rights reserved.</p>
     </div>
   </div>
 </body>

@@ -236,22 +236,45 @@ import type { InsertEmailLog } from '@workspace/db';
 import { withCircuitBreaker } from './circuitBreaker';
 
 const VERIFIED_FROM_EMAIL = 'TriFused <noreply@mailout1.trifused.com>';
+export type EmailBrand = 'trifused' | 'vibe2a';
+const VIBE2A_FROM_EMAIL = 'Vibe2A <no-reply@vibe2a.com>';
+
+export function getTransactionalSender(
+  brand: EmailBrand = 'trifused',
+  configuredFrom?: string | null,
+): string {
+  if (brand === 'vibe2a') return VIBE2A_FROM_EMAIL;
+  return configuredFrom?.includes('mailout1.trifused.com')
+    ? configuredFrom
+    : VERIFIED_FROM_EMAIL;
+}
+
+export function getTransactionalAppBaseUrl(brand: EmailBrand = 'trifused'): string {
+  if (brand === 'vibe2a') {
+    if (process.env.NODE_ENV !== 'production' && process.env.REPLIT_DEV_DOMAIN) {
+      return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+    }
+    return 'https://vibe2a.com';
+  }
+  return process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+    : process.env.APP_BASE_URL || 'https://trifused.com';
+}
 
 export async function sendAndLogEmail(options: {
   to: string;
   subject: string;
   html: string;
   emailType: string;
+  from?: string;
   metadata?: Record<string, any>;
 }): Promise<{ success: boolean; emailLogId?: string; resendId?: string; error?: string }> {
-  const { to, subject, html, emailType, metadata } = options;
+  const { to, subject, html, emailType, from: requestedFrom, metadata } = options;
   
   try {
     const { client, fromEmail } = await getResendClient();
     // Always use the verified mailout1.trifused.com domain
-    const from = (fromEmail && fromEmail.includes('mailout1.trifused.com')) 
-      ? fromEmail 
-      : VERIFIED_FROM_EMAIL;
+    const from = requestedFrom || getTransactionalSender('trifused', fromEmail);
     
     // Wrap email sending with circuit breaker
     const result = await withCircuitBreaker('email', async () => {
@@ -318,6 +341,7 @@ export interface WebsiteReportEmailData {
   accessibilityScore: number;
   reportDate: Date;
   viewReportLink: string;
+  brand?: EmailBrand;
 }
 
 function getScoreColor(score: number): string {
@@ -336,6 +360,8 @@ function getGradeLetter(score: number): string {
 }
 
 export function generateWebsiteReportEmailHtml(data: WebsiteReportEmailData): string {
+  const brand: EmailBrand = data.brand || 'trifused';
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
   const scoreColor = getScoreColor(data.overallScore);
   const gradeLetter = getGradeLetter(data.overallScore);
   const formattedDate = data.reportDate.toLocaleDateString('en-US', { 
@@ -372,7 +398,7 @@ export function generateWebsiteReportEmailHtml(data: WebsiteReportEmailData): st
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0a0a0f; color: #ffffff; margin: 0; padding: 40px 20px;">
       <div style="max-width: 600px; margin: 0 auto; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px; border: 1px solid rgba(34, 211, 238, 0.2); padding: 40px;">
         <div style="text-align: center; margin-bottom: 32px;">
-          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">TriFused</h1>
+          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">${brandName}</h1>
           <p style="color: #94a3b8; margin: 0;">Website Report Card</p>
         </div>
         
@@ -420,9 +446,8 @@ export function generateWebsiteReportEmailHtml(data: WebsiteReportEmailData): st
         <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 32px 0;">
         
         <p style="color: #64748b; font-size: 12px; text-align: center; margin: 0;">
-          You received this email because you subscribed to website report updates.<br>
-          <a href="#" style="color: #22d3ee;">Manage your preferences</a><br><br>
-          &copy; ${new Date().getFullYear()} TriFused. All rights reserved.
+          You received this email because you requested or scheduled a website report.<br><br>
+          &copy; ${new Date().getFullYear()} ${brandName}${brand === 'vibe2a' ? ' by TriFused' : ''}. All rights reserved.
         </p>
       </div>
     </body>
@@ -434,18 +459,56 @@ export async function sendWebsiteReportEmail(
   toEmail: string,
   data: WebsiteReportEmailData
 ): Promise<{ success: boolean; emailLogId?: string; error?: string }> {
+  const brand: EmailBrand = data.brand || 'trifused';
   const html = generateWebsiteReportEmailHtml(data);
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
   
   return sendAndLogEmail({
     to: toEmail,
-    subject: `Website Report Card: ${data.websiteUrl} - Score ${data.overallScore}/100`,
+    from: getTransactionalSender(brand),
+    subject: brand === 'vibe2a'
+      ? `Vibe2A Website Report: ${data.websiteUrl} - Score ${data.overallScore}/100`
+      : `Website Report Card: ${data.websiteUrl} - Score ${data.overallScore}/100`,
     html,
     emailType: 'website_report',
     metadata: {
+      brand,
       websiteUrl: data.websiteUrl,
       overallScore: data.overallScore,
       reportDate: data.reportDate.toISOString(),
     },
+  });
+}
+
+export async function sendVibe2AScanReportEmail(
+  toEmail: string,
+  grade: {
+    url: string;
+    shareToken?: string | null;
+    overallScore: number;
+    performanceScore?: number | null;
+    seoScore?: number | null;
+    securityScore?: number | null;
+    mobileScore?: number | null;
+    accessibilityScore?: number | null;
+    createdAt?: Date | string | null;
+  },
+): Promise<{ success: boolean; emailLogId?: string; error?: string }> {
+  if (!grade.shareToken) {
+    return { success: false, error: 'Grade has no share link' };
+  }
+  const reportDate = grade.createdAt ? new Date(grade.createdAt) : new Date();
+  return sendWebsiteReportEmail(toEmail, {
+    websiteUrl: grade.url,
+    overallScore: grade.overallScore,
+    performanceScore: grade.performanceScore ?? 0,
+    seoScore: grade.seoScore ?? 0,
+    securityScore: grade.securityScore ?? 0,
+    mobileScore: grade.mobileScore ?? 0,
+    accessibilityScore: grade.accessibilityScore ?? 0,
+    reportDate,
+    viewReportLink: `${getTransactionalAppBaseUrl('vibe2a')}/report/${encodeURIComponent(grade.shareToken)}`,
+    brand: 'vibe2a',
   });
 }
 
@@ -873,10 +936,14 @@ export interface WelcomeEmailData {
   lastName?: string | null;
   signupDate: Date;
   freeTokens?: number;
+  brand?: EmailBrand;
 }
 
-function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, docsUrl: string): string {
-  const name = data.firstName || data.email.split('@')[0];
+export function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, docsUrl: string): string {
+  const brand: EmailBrand = data.brand || 'trifused';
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
+  const heading = brand === 'vibe2a' ? 'Welcome to Vibe2A by TriFused!' : 'Welcome to Vibe2A at TriFused!';
+  const name = escapeHtml(data.firstName || data.email.split('@')[0]);
   const formattedDate = data.signupDate.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
@@ -893,14 +960,16 @@ function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, doc
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0a0a0f; color: #ffffff; margin: 0; padding: 40px 20px;">
       <div style="max-width: 600px; margin: 0 auto; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px; border: 1px solid rgba(34, 211, 238, 0.2); padding: 40px;">
         <div style="text-align: center; margin-bottom: 32px;">
-          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">Welcome to Vibe2A at TriFused!</h1>
-          <p style="color: #94a3b8; margin: 0;">AI-Native Technology Services</p>
+          <h1 style="color: #22d3ee; font-size: 28px; margin: 0 0 8px 0;">${heading}</h1>
+          <p style="color: #94a3b8; margin: 0;">${brand === 'vibe2a' ? 'Website grading and AI readiness' : 'AI-Native Technology Services'}</p>
         </div>
         
         <h2 style="color: #ffffff; font-size: 24px; margin-bottom: 16px;">Hello, ${name}!</h2>
         
         <p style="color: #cbd5e1; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
-          Thank you for joining Vibe2A at TriFused! Your account has been successfully created and verified. You now have access to our full suite of AI-native technology services.
+          ${brand === 'vibe2a'
+            ? 'Thank you for joining Vibe2A by TriFused! Your account has been created and verified. Your dashboard is ready for your saved website scans and reports.'
+            : 'Thank you for joining Vibe2A at TriFused! Your account has been successfully created and verified. You now have access to our full suite of AI-native technology services.'}
         </p>
 
         <div style="background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 12px; padding: 24px; margin-bottom: 24px;">
@@ -908,7 +977,7 @@ function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, doc
           <table style="width: 100%; border-collapse: collapse;">
             <tr>
               <td style="padding: 8px 0; color: #94a3b8; font-size: 14px;">Email:</td>
-              <td style="padding: 8px 0; color: #ffffff; font-size: 14px; text-align: right;">${data.email}</td>
+              <td style="padding: 8px 0; color: #ffffff; font-size: 14px; text-align: right;">${escapeHtml(data.email)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 0; color: #94a3b8; font-size: 14px;">Account Created:</td>
@@ -966,8 +1035,8 @@ function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, doc
         <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 32px 0;">
         
         <p style="color: #64748b; font-size: 12px; text-align: center; margin: 0;">
-          You received this email because you created an account at TriFused.<br>
-          &copy; ${new Date().getFullYear()} TriFused. All rights reserved.
+          You received this email because you created an account at ${brand === 'vibe2a' ? 'Vibe2A' : 'TriFused'}.<br>
+          &copy; ${new Date().getFullYear()} ${brandName}${brand === 'vibe2a' ? ' by TriFused' : ''}. All rights reserved.
         </p>
       </div>
     </body>
@@ -977,27 +1046,28 @@ function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: string, doc
 
 export async function sendWelcomeEmail(
   data: WelcomeEmailData,
-  ccEmail?: string
+  ccEmail?: string,
 ): Promise<{ success: boolean; emailLogId?: string; resendId?: string; error?: string }> {
-  const APP_BASE_URL = process.env.REPLIT_DEV_DOMAIN 
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : process.env.APP_BASE_URL || 'https://trifused.com';
+  const brand: EmailBrand = data.brand || 'trifused';
+  const APP_BASE_URL = getTransactionalAppBaseUrl(brand);
   
   const portalUrl = `${APP_BASE_URL}/portal/dashboard`;
   const docsUrl = `${APP_BASE_URL}/grader`;
   
   const html = generateWelcomeEmailHtml(data, portalUrl, docsUrl);
+  const brandName = brand === 'vibe2a' ? 'Vibe2A' : 'TriFused';
+  const subject = brand === 'vibe2a'
+    ? 'Welcome to Vibe2A by TriFused - Your Account is Ready!'
+    : 'Welcome to Vibe2A at TriFused - Your Account is Ready!';
   
   try {
     const { client, fromEmail } = await getResendClient();
-    const from = (fromEmail && fromEmail.includes('mailout1.trifused.com')) 
-      ? fromEmail 
-      : VERIFIED_FROM_EMAIL;
+    const from = getTransactionalSender(brand, fromEmail);
     
     const emailOptions: any = {
       from,
       to: data.email,
-      subject: 'Welcome to Vibe2A at TriFused - Your Account is Ready!',
+      subject,
       html,
     };
     
@@ -1016,7 +1086,7 @@ export async function sendWelcomeEmail(
     const emailLog = await storage.createEmailLog({
       to: data.email,
       from,
-      subject: 'Welcome to Vibe2A at TriFused - Your Account is Ready!',
+      subject,
       emailType: 'welcome',
       status,
       resendId,
@@ -1024,6 +1094,7 @@ export async function sendWelcomeEmail(
       metadata: { 
         userId: data.userId,
         firstName: data.firstName,
+        brand,
         ccEmail: ccEmail || null,
         freeTokens: data.freeTokens 
       },
