@@ -145,7 +145,7 @@ npx vibe2a grade https://example.com --refresh --fail-under 85
   },
   {
     slug: "api",
-    title: "Public Grading API Reference — Vibe2A Docs",
+    title: "Public Grading API Reference",
     navTitle: "API Reference",
     description:
       "Endpoint, request parameters, JSON response fields, error codes, and rate limits for the public Vibe2A grading API.",
@@ -307,7 +307,7 @@ jobs:
   },
   {
     slug: "platforms",
-    title: "Platform Guides (Replit, Vercel, Netlify, Cloudflare) — Vibe2A Docs",
+    title: "Replit, Vercel & Netlify Guides",
     navTitle: "Platform Guides",
     description:
       "Short grade, fix, and redeploy guides for checking your live site on Replit, Vercel, Netlify, and Cloudflare Pages.",

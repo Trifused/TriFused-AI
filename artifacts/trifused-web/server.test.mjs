@@ -398,3 +398,33 @@ test("includes valid JSON-LD structured data on Vibe2A pages and docs", async ()
     }
   });
 });
+
+test("keeps every Vibe2A core and doc page title unique and 30-60 characters", async () => {
+  await withServer(async (server) => {
+    const routes = [
+      "/",
+      "/grader",
+      "/1year",
+      "/docs",
+      "/docs/claude-code",
+      "/docs/cli",
+      "/docs/api",
+      "/docs/report-guide",
+      "/docs/github-action",
+      "/docs/platforms",
+      "/docs/troubleshooting",
+    ];
+    const seen = new Set();
+    for (const pathname of routes) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const title = response.body.match(/<title>([\s\S]*?)<\/title>/i)[1].replaceAll("&amp;", "&");
+      assert.ok(
+        title.length >= 30 && title.length <= 60,
+        `expected 30-60 char title on ${pathname}, got ${title.length}: ${title}`,
+      );
+      assert.ok(!seen.has(title), `duplicate title "${title}" on ${pathname}`);
+      seen.add(title);
+    }
+  });
+});
