@@ -103,6 +103,7 @@ const KNOWN_SPA_ROUTES = new Set([
   "/docs/changelog",
   "/docs/scoring",
   "/about",
+  "/author/lawrence-billinghurst",
   "/contact",
   "/mcp",
   "/mcp-toolbox",

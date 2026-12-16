@@ -396,7 +396,9 @@ test("includes valid JSON-LD structured data on Vibe2A pages and docs", async ()
       const article = blocks.find((b) => b["@type"] === "Article");
       assert.ok(article, `expected Article JSON-LD on ${pathname}`);
       assert.equal(article.headline, title, `Article headline matches title on ${pathname}`);
-      assert.ok(article.author && article.datePublished && article.dateModified, `expected Article fields on ${pathname}`);
+      assert.equal(article.author?.["@type"], "Person", `Article author must be Person on ${pathname}`);
+      assert.ok(article.author?.url && Array.isArray(article.author?.sameAs) && article.author.sameAs.length >= 2, `Article author url+sameAs on ${pathname}`);
+      assert.ok(article.datePublished && article.dateModified, `expected Article dates on ${pathname}`);
     }
   });
 });
@@ -503,6 +505,33 @@ test("meets depth, question headings, internal links, and sentence length on all
 
       const internalLinks = [...mainHtml.matchAll(/href="\/(docs|grader|about|contact|1year)/gi)].length;
       assert.ok(internalLinks >= 3, `expected >= 3 internal links on ${pathname}, got ${internalLinks}`);
+
+      assert.match(mainHtml, /<img\s+src="\/vibe2a-docs-workflow\.svg"[^>]*alt="[^"]{20,}"/i, `expected diagram img with alt on ${pathname}`);
+      assert.match(mainHtml, /href="\/author\/lawrence-billinghurst"[^>]*rel="author"/i, `expected author page link on ${pathname}`);
+
+      const externalHosts = new Set(
+        [...mainHtml.matchAll(/href="(https:\/\/[^"]+)"/gi)]
+          .map((m) => new URL(m[1]).hostname)
+          .filter((h) => !h.endsWith("vibe2a.com") && !h.endsWith("trifused.com")),
+      );
+      assert.ok(
+        externalHosts.size >= 2,
+        `expected >= 2 distinct independent external sources on ${pathname}, got ${externalHosts.size}`,
+      );
+
+      const paragraphs = [...mainHtml.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)].map((m) =>
+        m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+      );
+      for (const b of paragraphs) {
+        const sents = b.split(/[.!?]+(?:\s|$)/).map((s) => s.trim()).filter(Boolean);
+        assert.ok(sents.length <= 6, `paragraph exceeded 6 sentences (${sents.length}) on ${pathname}: ${b.slice(0, 100)}`);
+      }
     }
+
+    const authorRes = await requestServer(server, { host: "vibe2a.com" }, "/author/lawrence-billinghurst");
+    assert.equal(authorRes.status, 200);
+    assert.match(authorRes.body, /"@type":"ProfilePage"/);
+    assert.match(authorRes.body, /"@type":"Person"/);
+    assert.match(authorRes.body, /Lawrence Billinghurst/);
   });
 });

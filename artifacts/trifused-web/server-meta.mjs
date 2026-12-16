@@ -39,6 +39,15 @@ const VIBE2A_ABOUT_META = {
   icon: "/vibe2a-icon.png",
 };
 
+const VIBE2A_AUTHOR_META = {
+  title: "Lawrence Billinghurst — Author | Vibe2A by TriFused",
+  description:
+    "Lawrence Billinghurst is the founder and principal engineer at TriFused and the author of the Vibe2A website grader, CLI, MCP server, and documentation.",
+  canonical: "https://vibe2a.com/author/lawrence-billinghurst",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
 const VIBE2A_CONTACT_META = {
   title: "Contact Vibe2A & TriFused Support | Vibe2A",
   description:
@@ -259,6 +268,12 @@ export const VIBE2A_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://vibe2a.com/author/lawrence-billinghurst</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://vibe2a.com/contact</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>monthly</changefreq>
@@ -334,6 +349,14 @@ function buildVibe2AStaticPageHtml({ headline, lead, bodyHtml }) {
 }
 
 function buildVibe2APlainHtml({ isGrader, isCampaign = false, pathname = "/" }) {
+  if (pathname === "/author/lawrence-billinghurst") {
+    return buildVibe2AStaticPageHtml({
+      headline: "Lawrence Billinghurst",
+      lead: "Lawrence Billinghurst is the founder and principal engineer at TriFused, where he designs and maintains Vibe2A, the TriFused MCP server, and AI-native web security and SEO tooling.",
+      bodyHtml: `<section><h2>Experience &amp; Engineering Focus</h2><p>Lawrence leads engineering and research at <a href="https://trifused.com" style="color:#22d3ee;">TriFused</a> across cybersecurity hardening, autonomous cloud infrastructure, technical SEO, and AI crawler discoverability. He created the Vibe2A scoring engine, the zero-dependency npm CLI, the Claude Code MCP tools, and the technical documentation on vibe2a.com.</p><p>Profiles: <a href="https://github.com/Trifused" style="color:#22d3ee;">GitHub</a> · <a href="https://www.linkedin.com/company/trifused" style="color:#22d3ee;">LinkedIn</a> · <a href="https://www.youtube.com/@TriFused" style="color:#22d3ee;">YouTube</a> · <a href="https://www.npmjs.com/package/vibe2a" style="color:#22d3ee;">npm</a></p></section>
+        <section><h2>Guides Written by Lawrence Billinghurst</h2><ul><li><a href="/docs" style="color:#22d3ee;">Vibe2A Quick Start</a></li><li><a href="/docs/claude-code" style="color:#22d3ee;">Claude Code &amp; MCP Setup</a></li><li><a href="/docs/cli" style="color:#22d3ee;">CLI Command Reference</a></li><li><a href="/docs/api" style="color:#22d3ee;">Public Grading API Reference</a></li><li><a href="/docs/report-guide" style="color:#22d3ee;">Report &amp; Category Guide</a></li><li><a href="/docs/github-action" style="color:#22d3ee;">GitHub Action Guide</a></li><li><a href="/docs/platforms" style="color:#22d3ee;">Replit, Vercel &amp; Netlify Guides</a></li><li><a href="/docs/troubleshooting" style="color:#22d3ee;">Troubleshooting Vibe2A</a></li></ul></section>`,
+    });
+  }
   if (pathname === "/about") {
     return buildVibe2AStaticPageHtml({
       headline: "About Vibe2A & TriFused",
@@ -460,22 +483,25 @@ export function isVibe2ARequest(hostHeader, pathname) {
       pathname === "/grader" ||
       pathname === "/1year" ||
       pathname === "/about" ||
+      pathname === "/author/lawrence-billinghurst" ||
       pathname === "/contact" ||
       pathname === "/privacy" ||
       pathname === "/terms"
     );
   }
-  return pathname === "/vibe2a" || pathname === "/1year";
+  return pathname === "/vibe2a" || pathname === "/1year" || pathname === "/author/lawrence-billinghurst";
 }
 
 export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" } = {}) {
   const isGrader = pathname === "/grader";
   const isCampaign = pathname === "/1year";
+  const isAuthor = pathname === "/author/lawrence-billinghurst";
   const isVibeHost = isVibe2AHost(host);
   const routeMetaMap = {
     "/grader": VIBE2A_GRADER_META,
     "/1year": VIBE2A_CAMPAIGN_META,
     "/about": VIBE2A_ABOUT_META,
+    "/author/lawrence-billinghurst": VIBE2A_AUTHOR_META,
     "/contact": VIBE2A_CONTACT_META,
     "/privacy": VIBE2A_PRIVACY_META,
     "/terms": VIBE2A_TERMS_META,
@@ -515,14 +541,40 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   output = setLink(output, "icon", baseMeta.icon, "image/png");
   output = setLink(output, "apple-touch-icon", baseMeta.icon);
 
-  const webPageJsonLd = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    headline: baseMeta.title,
-    description: baseMeta.description,
-    url: canonical,
-    mainEntityOfPage: canonical,
-  });
+  const webPageJsonLd = JSON.stringify(
+    isAuthor
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          headline: baseMeta.title,
+          description: baseMeta.description,
+          url: canonical,
+          mainEntity: {
+            "@type": "Person",
+            name: "Lawrence Billinghurst",
+            url: canonical,
+            jobTitle: "Founder & Principal Engineer, TriFused",
+            worksFor: {
+              "@type": "Organization",
+              name: "TriFused",
+              url: "https://trifused.com",
+            },
+            sameAs: [
+              "https://github.com/Trifused",
+              "https://www.linkedin.com/company/trifused",
+              "https://www.youtube.com/@TriFused",
+            ],
+          },
+        }
+      : {
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          headline: baseMeta.title,
+          description: baseMeta.description,
+          url: canonical,
+          mainEntityOfPage: canonical,
+        },
+  );
 
   const organizationJsonLd = JSON.stringify({
     "@context": "https://schema.org",

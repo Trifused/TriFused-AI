@@ -49,6 +49,7 @@ const DocsChangelog = lazy(() => import("@/pages/docs/changelog"));
 const DocsScoring = lazy(() => import("@/pages/docs/scoring"));
 const Auth = lazy(() => import("@/pages/auth"));
 const About = lazy(() => import("@/pages/about"));
+const Author = lazy(() => import("@/pages/author"));
 const Contact = lazy(() => import("@/pages/contact"));
 const MCP = lazy(() => import("@/pages/mcp"));
 const MCPToolbox = lazy(() => import("@/pages/mcp-toolbox"));
@@ -120,6 +121,7 @@ function Router() {
         <Route path="/docs/changelog" component={DocsChangelog} />
         <Route path="/docs/scoring" component={DocsScoring} />
         <Route path="/about" component={About} />
+        <Route path="/author/lawrence-billinghurst" component={Author} />
         <Route path="/contact" component={Contact} />
         <Route path="/mcp" component={MCP} />
         <Route path="/mcp-toolbox" component={MCPToolbox} />

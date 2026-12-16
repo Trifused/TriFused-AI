@@ -110,6 +110,12 @@ Teams that want automated monthly trend reports without running manual scans can
 - [GitHub Action Guide](/docs/github-action) — Automated pull request scorecards and merge gates.
 - [Platform Guides](/docs/platforms) — Host-specific checklists for Replit, Vercel, Netlify, and Cloudflare Pages.
 - [Troubleshooting](/docs/troubleshooting) — Fixes for unreachable URLs, JS-only pages, and rate limits.
+
+## Primary references
+
+- [Google Search Central SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide) — Official search indexing, metadata, and crawlability standards.
+- [MDN Web Docs: HTTP Headers](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers) — Reference documentation for HSTS, CSP, and browser security headers.
+- [RFC 9309: Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309) — IETF standard governing how crawlers parse \`/robots.txt\`.
 `,
   },
   {
@@ -232,6 +238,12 @@ If you run inside a corporate proxy or strict firewall, set \`HTTPS_PROXY\` in y
 - [Public API Reference](/docs/api) — Inspect the exact JSON schema returned by \`/api/v1/grade\`.
 - [Platform Guides](/docs/platforms) — Deploy and regrade workflows for Replit, Vercel, Netlify, and Cloudflare.
 - [Troubleshooting](/docs/troubleshooting) — Fix unreachable URLs, JS-only pages, and rate limits.
+
+## Primary references
+
+- [Model Context Protocol Specification](https://modelcontextprotocol.io/specification) — Official protocol standard for MCP tools, stdio, and Streamable HTTP transports.
+- [Anthropic Claude Code MCP Documentation](https://docs.anthropic.com/en/docs/claude-code/mcp) — Official guide for registering and managing MCP servers in Claude Code.
+- [JSON-RPC 2.0 Specification](https://www.jsonrpc.org/specification) — Wire format used by \`initialize\`, \`tools/list\`, and \`tools/call\` requests.
 `,
   },
   {
@@ -259,11 +271,16 @@ Requires Node.js 18 or newer because it uses native \`fetch\` with zero third-pa
 
 Every option works with \`vibe2a grade\`, and authentication or endpoint flags also apply to \`vibe2a mcp\`.
 
-- **\`--json\`** — Prints the raw machine-readable JSON response to \`stdout\` instead of the formatted terminal summary.
-- **\`--fail-under <0-100>\`** — Exits with status code \`1\` when \`overallScore\` is strictly below the integer threshold you specify.
+### Core scan flags
+
+- **\`--json\`** — Prints the raw machine-readable JSON response to \`stdout\` instead of the formatted summary.
+- **\`--fail-under <0-100>\`** — Exits with status code \`1\` when \`overallScore\` is strictly below your integer threshold.
 - **\`--refresh\`** — Bypasses the 10-minute server cache and runs a fresh live crawl of the target URL.
-- **\`--api-key <key>\`** — Authenticates with a Vibe2A or TriFused API key for higher rate limits (overrides \`VIBE2A_API_KEY\`).
-- **\`--api-url <url>\`** — Overrides the grading API base URL. Defaults to \`https://vibe2a.com\`.
+
+### Authentication and help flags
+
+- **\`--api-key <key>\`** — Authenticates with a Vibe2A or TriFused API key (overrides \`VIBE2A_API_KEY\`).
+- **\`--api-url <url>\`** — Overrides the grading API base URL (defaults to \`https://vibe2a.com\`).
 - **\`-h, --help\`** — Prints command usage, flags, and exit codes.
 - **\`-v, --version\`** — Prints the installed \`vibe2a\` package version.
 
@@ -271,9 +288,9 @@ Every option works with \`vibe2a grade\`, and authentication or endpoint flags a
 
 The CLI uses three deterministic exit codes so shell scripts and CI runners can distinguish score failures from network errors.
 
-- **\`0\` (Success):** The scan completed cleanly. If \`--fail-under\` was provided, \`overallScore\` met or exceeded the threshold.
+- **\`0\` (Success):** The scan completed cleanly and met \`--fail-under\` when specified.
 - **\`1\` (Threshold missed):** The scan completed cleanly, but \`overallScore\` fell below your \`--fail-under\` target.
-- **\`2\` (Execution error):** Invalid CLI arguments, malformed or private URL, rate limit exceeded (\`429\`), unreachable host (\`502\`), or request timeout (\`504\`).
+- **\`2\` (Execution error):** Invalid arguments, blocked URL, rate limit (\`429\`), unreachable host (\`502\`), or timeout (\`504\`).
 
 Checking \`$?\` in bash lets you fail builds on real regressions (exit code \`1\`) while alerting separately on transient network errors (exit code \`2\`).
 
@@ -282,19 +299,19 @@ Checking \`$?\` in bash lets you fail builds on real regressions (exit code \`1\
 Combine \`--json\`, \`--fail-under\`, and \`--refresh\` to fit local checks, pre-launch reviews, and automated pipelines.
 
 \`\`\`bash
-# 1. Human-readable report in your terminal
+# Human-readable report in your terminal
 npx vibe2a grade example.com
 
-# 2. Gate a production deploy on a minimum score of 85
+# Gate a production deploy on a minimum score of 85
 npx vibe2a grade https://example.com --fail-under 85
 
-# 3. Force a fresh scan right after pushing header fixes
+# Force a fresh scan right after pushing header fixes
 npx vibe2a grade https://example.com --refresh --fail-under 85
 
-# 4. Parse category scores in bash with jq
+# Parse category scores in bash with jq
 npx vibe2a grade https://example.com --json | jq '.categoryScores'
 
-# 5. Extract only critical and important issue IDs
+# Extract only critical and important issue IDs
 npx vibe2a grade https://example.com --json | jq '.issues[] | select(.severity != "optional") | .id'
 \`\`\`
 
@@ -351,6 +368,11 @@ Each scan returns a permanent \`reportUrl\` field. Logging that link alongside t
 - [Public API Reference](/docs/api) — Inspect the full JSON output schema produced by \`--json\`.
 - [GitHub Action Guide](/docs/github-action) — Automate CLI grading on every pull request.
 - [Free Website Grader](/grader) — Run an interactive scan directly in your browser.
+
+## Primary references
+
+- [Node.js Global Fetch Documentation](https://nodejs.org/api/globals.html#fetch) — Native HTTP client used by the zero-dependency \`vibe2a\` CLI.
+- [npm CLI Documentation: npx](https://docs.npmjs.com/cli/v10/commands/npx) — Official specification for executing npm package binaries on demand.
 `,
   },
   {
@@ -456,11 +478,11 @@ When a limit is exceeded, the API responds with HTTP \`429\` and a JSON body con
 
 All error responses return \`"success": false\`, a machine-readable \`code\`, and a plain-English \`error\` message.
 
-- **\`400 INVALID_URL\`:** The \`url\` parameter is missing or cannot be parsed as a valid web address.
-- **\`400 BLOCKED_URL\`:** The target resolves to \`localhost\`, a private RFC 1918 IP, or a metadata endpoint blocked for SSRF protection.
-- **\`429 RATE_LIMITED\`:** Window quota exceeded. Wait \`retryAfter\` seconds or pass a free API key.
-- **\`502 URL_UNREACHABLE\`:** The target server refused the connection, failed TLS handshake, or returned an error status.
-- **\`504 TIMEOUT\`:** The target page took too long to respond within the scan budget.
+- **\`400 INVALID_URL\`:** Missing or malformed \`url\` parameter.
+- **\`400 BLOCKED_URL\`:** Target resolves to \`localhost\`, a private RFC 1918 IP, or a blocked metadata endpoint.
+- **\`429 RATE_LIMITED\`:** Window quota exceeded — wait \`retryAfter\` seconds or pass an API key.
+- **\`502 URL_UNREACHABLE\`:** Target server refused connection, failed TLS handshake, or returned an error status.
+- **\`504 TIMEOUT\`:** Target page did not respond within the scan budget.
 
 ## How do you integrate the API in Node.js or Python?
 
@@ -486,11 +508,11 @@ Prefer a ready-made terminal wrapper or CI gate? Use the [Vibe2A CLI Reference](
 
 Respect the 10-minute server cache and backoff headers so your integration stays fast and never trips rate limits.
 
-1. **Keep \`forceRefresh: false\` by default:** Dashboard widgets, Slack bots, and scheduled monitors rarely need a brand-new crawl every minute. Reading cached responses returns in milliseconds and protects your quota.
-2. **Use \`forceRefresh: true\` only after deploys:** Trigger a fresh crawl right after a CI deployment webhook confirms the new version is live on the public host.
-3. **Honor \`retryAfter\` on HTTP 429:** When the API returns \`429 RATE_LIMITED\`, pause for the exact number of seconds in \`retryAfter\` before retrying once.
-4. **Do not retry HTTP 400 errors:** \`INVALID_URL\` and \`BLOCKED_URL\` indicate a permanent input problem. Validate that user-supplied URLs start with \`http://\` or \`https://\` before calling the endpoint.
-5. **Handle 502 and 504 gracefully:** Target websites occasionally time out or drop TLS connections. Surface the \`error\` field to your user and allow a manual retry instead of retrying in a tight loop.
+1. **Keep \`forceRefresh: false\` by default:** Reading cached responses returns in milliseconds and preserves quota for dashboards and monitors.
+2. **Use \`forceRefresh: true\` only after deploys:** Trigger a fresh crawl once a CI deployment confirms the new release is live.
+3. **Honor \`retryAfter\` on HTTP 429:** Pause for the exact number of seconds returned in \`retryAfter\` before retrying once.
+4. **Do not retry HTTP 400 errors:** Validate that user-supplied URLs start with \`http://\` or \`https://\` instead of retrying permanent input errors.
+5. **Handle 502 and 504 gracefully:** Surface the \`error\` field to users and allow a manual retry rather than polling in a tight loop.
 
 ## What security and privacy guarantees apply to API scans?
 
@@ -507,6 +529,12 @@ Every scan creates a read-only shareable report link (\`reportUrl\`) containing 
 - [Report Guide](/docs/report-guide) — Understand every check behind \`categoryScores\` and \`issues\`.
 - [Claude Code & MCP Setup](/docs/claude-code) — Expose grading as MCP tools over stdio or HTTP.
 - [Troubleshooting](/docs/troubleshooting) — Resolve \`URL_UNREACHABLE\`, \`TIMEOUT\`, and \`RATE_LIMITED\` errors.
+
+## Primary references
+
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) — IETF specification for HTTP methods, status codes, and caching headers.
+- [MDN Web Docs: HTTP Response Status Codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) — Standard reference for \`200\`, \`400\`, \`429\`, \`502\`, and \`504\` responses.
+- [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) — Security guidelines behind private-IP and loopback blocking.
 `,
   },
   {
@@ -600,6 +628,12 @@ Deploy your changes to your live host, then run \`npx vibe2a grade yourdomain.co
 - [Public API Reference](/docs/api) — Read the exact \`categoryScores\` and \`issues\` schema.
 - [Platform Guides](/docs/platforms) — Apply header and metadata fixes on Replit, Vercel, Netlify, and Cloudflare.
 - [Troubleshooting](/docs/troubleshooting) — Diagnose JS-only pages and blocked crawlers.
+
+## Primary references
+
+- [MDN Web Docs: Content Security Policy (CSP)](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP) — Official specification guide for configuring browser XSS defenses.
+- [W3C Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/) — International standard for semantic landmarks, heading structure, and alt text.
+- [Schema.org Getting Started](https://schema.org/docs/gs.html) — Official structured data vocabulary for JSON-LD markup.
 `,
   },
   {
@@ -755,6 +789,12 @@ Setting \`fail-fast: false\` ensures every route finishes grading even if one UR
 - [Public API Reference](/docs/api) — Call \`/api/v1/grade\` directly from custom webhooks.
 - [Platform Guides](/docs/platforms) — Deploy and header recipes for Replit, Vercel, Netlify, and Cloudflare.
 - [Troubleshooting](/docs/troubleshooting) — Fix \`429 RATE_LIMITED\` or \`URL_UNREACHABLE\` in CI runs.
+
+## Primary references
+
+- [GitHub Docs: Workflow Syntax for GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions) — Official reference for triggers, permissions, and matrix jobs.
+- [GitHub Docs: Using Secrets in GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions) — Best practices for storing \`VIBE2A_API_KEY\` securely.
+- [Node.js Global Fetch API](https://nodejs.org/api/globals.html#fetch) — Native Node 20 runtime HTTP client powering the zero-dependency action.
 `,
   },
   {
@@ -870,6 +910,12 @@ Verify your redirect path with \`curl -IL https://www.yourdomain.com\` and confi
 - [GitHub Action Guide](/docs/github-action) — Automate grading on every pull request.
 - [Claude Code & MCP Setup](/docs/claude-code) — Let Claude Code apply host config patches automatically.
 - [Troubleshooting](/docs/troubleshooting) — Fix unreachable deploys, CAPTCHA blocks, and rate limits.
+
+## Primary references
+
+- [Vercel Project Configuration: Headers](https://vercel.com/docs/projects/project-configuration#headers) — Official schema for setting response headers in \`vercel.json\`.
+- [Netlify Docs: Custom Headers](https://docs.netlify.com/routing/headers/) — Reference for \`_headers\` and \`netlify.toml\` security header syntax.
+- [Cloudflare Pages Docs: Headers](https://developers.cloudflare.com/pages/configuration/headers/) — Official guide for configuring edge response headers on Cloudflare Pages.
 `,
   },
   {
@@ -959,6 +1005,12 @@ Once \`curl -IL\` resolves cleanly to HTTP \`200\` with \`Content-Type: text/htm
 - [Public API Reference](/docs/api) — Complete list of HTTP status codes and JSON error fields.
 - [Platform Guides](/docs/platforms) — Host-specific fixes for Replit, Vercel, Netlify, and Cloudflare Pages.
 - [Free Website Grader](/grader) — Test your live URL directly in the browser.
+
+## Primary references
+
+- [RFC 9309: Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309) — Standard rules for named crawler groups and path matching in \`/robots.txt\`.
+- [MDN Web Docs: 429 Too Many Requests](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429) — HTTP specification for rate-limiting and retry backoff handling.
+- [Cloudflare Docs: SSL/TLS Encryption Modes](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/) — Guidance on preventing Flexible-SSL redirect loops.
 `,
   },
 ];
@@ -1061,6 +1113,7 @@ function renderDocHtmlPage(page, { docsBasePath, canonicalBase }) {
   const pathSuffix = page.slug ? `/${page.slug}` : "";
   const canonicalUrl = `${canonicalBase}${docsBasePath}${pathSuffix}`;
   const mdUrl = `${docsBasePath}${pathSuffix}.md`;
+  const authorUrl = `${canonicalBase}/author/lawrence-billinghurst`;
   const fullTitle = `${page.title} | Vibe2A by TriFused`;
   const articleJsonLd = JSON.stringify({
     "@context": "https://schema.org",
@@ -1069,10 +1122,22 @@ function renderDocHtmlPage(page, { docsBasePath, canonicalBase }) {
     description: page.description,
     url: canonicalUrl,
     mainEntityOfPage: canonicalUrl,
+    image: VIBE2A_OG_IMAGE,
     author: {
-      "@type": "Organization",
-      name: "TriFused",
-      url: "https://trifused.com",
+      "@type": "Person",
+      name: "Lawrence Billinghurst",
+      url: authorUrl,
+      jobTitle: "Founder & Principal Engineer, TriFused",
+      worksFor: {
+        "@type": "Organization",
+        name: "TriFused",
+        url: "https://trifused.com",
+      },
+      sameAs: [
+        "https://github.com/Trifused",
+        "https://www.linkedin.com/company/trifused",
+        "https://www.youtube.com/@TriFused",
+      ],
     },
     publisher: {
       "@type": "Organization",
@@ -1096,7 +1161,16 @@ function renderDocHtmlPage(page, { docsBasePath, canonicalBase }) {
     return `<a href="${href}" style="${style}">${escapeHtml(item.navTitle)}</a>`;
   }).join("\n");
 
-  const bodyHtml = markdownToPlainHtml(page.markdown).replaceAll('href="/docs/', `href="${docsBasePath}/`);
+  const rawBodyHtml = markdownToPlainHtml(page.markdown).replaceAll('href="/docs/', `href="${docsBasePath}/`);
+  const bylineAndDiagramHtml = `<p style="margin:6px 0 18px;font-size:0.875rem;color:#94a3b8;">Written by <a href="/author/lawrence-billinghurst" rel="author" style="color:#22d3ee;text-decoration:underline;">Lawrence Billinghurst</a> · Founder &amp; Principal Engineer, TriFused · Updated December 16, 2026</p>
+<figure style="margin:0 0 24px;">
+  <img src="/vibe2a-docs-workflow.svg" alt="${escapeHtml(`Vibe2A ${page.navTitle} workflow diagram showing deploy, grade via CLI/API/MCP/GitHub Action, 5-category scoring, and fix-and-regrade loop`)}" width="880" height="280" style="width:100%;height:auto;border-radius:12px;border:1px solid rgba(255,255,255,0.12);display:block;" />
+  <figcaption style="margin-top:8px;font-size:0.8125rem;color:#94a3b8;">Vibe2A ${escapeHtml(page.navTitle)} — automated deploy, grade, 5-category scoring, and regrade loop.</figcaption>
+</figure>`;
+  const bodyHtml = rawBodyHtml.replace(
+    /(<h1[^>]*>[\s\S]*?<\/h1>\s*<p[^>]*>[\s\S]*?<\/p>)/i,
+    `$1\n${bylineAndDiagramHtml}`,
+  );
 
   return `<!DOCTYPE html>
 <html lang="en">
