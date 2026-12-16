@@ -477,6 +477,31 @@ function renderDocHtmlPage(page, { docsBasePath, canonicalBase }) {
   const pathSuffix = page.slug ? `/${page.slug}` : "";
   const canonicalUrl = `${canonicalBase}${docsBasePath}${pathSuffix}`;
   const mdUrl = `${docsBasePath}${pathSuffix}.md`;
+  const fullTitle = `${page.title} | Vibe2A by TriFused`;
+  const articleJsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: fullTitle,
+    description: page.description,
+    url: canonicalUrl,
+    mainEntityOfPage: canonicalUrl,
+    author: {
+      "@type": "Organization",
+      name: "TriFused",
+      url: "https://trifused.com",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "TriFused",
+      url: "https://trifused.com",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://vibe2a.com/vibe2a-icon.png",
+      },
+    },
+    datePublished: "2026-12-14",
+    dateModified: "2026-12-16",
+  });
 
   const navLinks = VIBE2A_DOCS_PAGES.map((item) => {
     const href = item.slug ? `${docsBasePath}/${item.slug}` : docsBasePath;
@@ -494,11 +519,12 @@ function renderDocHtmlPage(page, { docsBasePath, canonicalBase }) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml(page.title)} | Vibe2A by TriFused</title>
+    <title>${escapeHtml(fullTitle)}</title>
     <meta name="description" content="${escapeHtml(page.description)}" />
     <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
     <link rel="alternate" type="text/markdown" href="${escapeHtml(mdUrl)}" />
     <link rel="icon" type="image/png" href="/vibe2a-icon.png" />
+    <script type="application/ld+json">${articleJsonLd}</script>
   </head>
   <body style="margin:0;background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.65;">
     <header style="border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(2,6,23,0.95);padding:16px 24px;">

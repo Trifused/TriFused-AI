@@ -151,7 +151,7 @@ test("serves server-rendered plain-HTML and Markdown docs for Vibe2A without JS"
     assert.match(htmlDoc.body, /Vibe2A Quick Start/);
     assert.match(htmlDoc.body, /npx vibe2a grade example\.com/);
     assert.match(htmlDoc.body, /href="\/docs\.md"/);
-    assert.doesNotMatch(htmlDoc.body, /<script/);
+    assert.doesNotMatch(htmlDoc.body, /<script(?![^>]*type=["']application\/ld\+json["'])/i);
 
     const mdDoc = await requestServer(server, { host: "vibe2a.com" }, "/docs/claude-code.md");
     assert.equal(mdDoc.status, 200);
@@ -359,6 +359,42 @@ test("opens Vibe2A core pages and all docs pages with an upfront definition", as
         /^[A-Z][^.]+\b(?:is|are)\s+(?:a|an|the|step-by-step)\b/,
         `expected upfront "X is/are ..." definition on ${pathname}, got: ${openingText}`,
       );
+    }
+  });
+});
+
+test("includes valid JSON-LD structured data on Vibe2A pages and docs", async () => {
+  const parseJsonLdBlocks = (html) =>
+    [...html.matchAll(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/gi)].map((m) =>
+      JSON.parse(m[1]),
+    );
+
+  const parseTitle = (html) =>
+    html.match(/<title>([\s\S]*?)<\/title>/i)[1].replaceAll("&amp;", "&");
+
+  await withServer(async (server) => {
+    for (const pathname of ["/", "/grader", "/1year"]) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const title = parseTitle(response.body);
+      const blocks = parseJsonLdBlocks(response.body);
+      const webPage = blocks.find((b) => b["@type"] === "WebPage");
+      const org = blocks.find((b) => b["@type"] === "Organization");
+      assert.ok(webPage, `expected WebPage JSON-LD on ${pathname}`);
+      assert.equal(webPage.headline, title, `WebPage headline matches title on ${pathname}`);
+      assert.ok(org, `expected Organization JSON-LD on ${pathname}`);
+      assert.ok(Array.isArray(org.sameAs) && org.sameAs.length > 0, `expected Organization sameAs on ${pathname}`);
+    }
+
+    for (const pathname of ["/docs", "/docs/cli", "/vibe2a/docs/claude-code", "/docs/troubleshooting"]) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const title = parseTitle(response.body);
+      const blocks = parseJsonLdBlocks(response.body);
+      const article = blocks.find((b) => b["@type"] === "Article");
+      assert.ok(article, `expected Article JSON-LD on ${pathname}`);
+      assert.equal(article.headline, title, `Article headline matches title on ${pathname}`);
+      assert.ok(article.author && article.datePublished && article.dateModified, `expected Article fields on ${pathname}`);
     }
   });
 });

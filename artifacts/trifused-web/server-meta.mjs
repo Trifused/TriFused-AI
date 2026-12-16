@@ -399,7 +399,29 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   output = setLink(output, "icon", baseMeta.icon, "image/png");
   output = setLink(output, "apple-touch-icon", baseMeta.icon);
 
-  const jsonLd = JSON.stringify({
+  const webPageJsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    headline: baseMeta.title,
+    description: baseMeta.description,
+    url: canonical,
+    mainEntityOfPage: canonical,
+  });
+
+  const organizationJsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "TriFused",
+    alternateName: "Vibe2A by TriFused",
+    url: "https://trifused.com",
+    logo: "https://vibe2a.com/vibe2a-icon.png",
+    sameAs: [
+      "https://www.linkedin.com/company/trifused",
+      "https://www.npmjs.com/package/vibe2a",
+    ],
+  });
+
+  const webAppJsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: isCampaign ? "Vibe2A 1-Year Reporting" : "Vibe2A",
@@ -440,10 +462,12 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
     /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,
     "",
   );
-  output = output.replace(
-    "</head>",
-    `  <script type="application/ld+json">${jsonLd}</script>\n  </head>`,
-  );
+  const jsonLdScripts = [
+    `  <script type="application/ld+json">${webPageJsonLd}</script>`,
+    `  <script type="application/ld+json">${organizationJsonLd}</script>`,
+    `  <script type="application/ld+json">${webAppJsonLd}</script>`,
+  ].join("\n");
+  output = output.replace("</head>", `${jsonLdScripts}\n  </head>`);
 
   // Remove the hidden duplicate H1 since the semantic plain-HTML root includes the real H1.
   output = output.replace(/<h1\s+id=["']seo-h1["'][^>]*>[\s\S]*?<\/h1>\s*/i, "");
