@@ -7,3 +7,4 @@
 - [TriFused logo eligibility](trifused-logo-eligibility.md) — user stated the logo is not a registered trademark; confirm current eligibility before choosing a BIMI certificate.
 - [Vibe2A video scope](vibe2a-video-scope.md) — keep the free report-card explainer separate from the priced one-year campaign.
 - [Campaign visit privacy](campaign-visit-privacy.md) — attribute tagged visits with daily aggregates, not stored visitor IDs or per-visit records.
+- [Anonymous scan claiming](anonymous-scan-claiming.md) — anonymous Vibe2A grading results must survive signup and remain linked to the same account on later sign-ins.
