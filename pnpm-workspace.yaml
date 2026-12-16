@@ -64,6 +64,8 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-linux-x64-musl': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
+  cross-spawn@<7.1.1: ^7.1.1
+  css-what@<8.1.0: ^8.1.0
   decode-uri-component@<0.5.1: ^0.5.1
   esbuild: 0.28.2
   esbuild>@esbuild/aix-ppc64: '-'
@@ -101,6 +103,7 @@ overrides:
   lightningcss>lightningcss-linux-x64-musl: '-'
   lightningcss>lightningcss-win32-arm64-msvc: '-'
   lightningcss>lightningcss-win32-x64-msvc: '-'
+  minimatch@<11.0.10: ^11.0.10
   postcss-selector-parser@<6.1.5: ^6.1.5
   rollup>@rollup/rollup-android-arm-eabi: '-'
   rollup>@rollup/rollup-android-arm64: '-'
