@@ -9,7 +9,6 @@ import { useAnalytics } from "./hooks/use-analytics";
 import { CartProvider } from "./context/cart-context";
 import { HelpProvider } from "./context/help-context";
 import { LanguageProvider } from "./context/language-context";
-import { FloatingLanguageSwitcher } from "@/components/ui/language-switcher";
 import { ImpersonationBanner } from "@/components/ui/impersonation-banner";
 
 // Eager load Home for fast initial paint
@@ -150,7 +149,6 @@ function App() {
             <TooltipProvider>
               <ImpersonationBanner />
               <Toaster />
-              <FloatingLanguageSwitcher />
               <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
                 <Router />
               </WouterRouter>
