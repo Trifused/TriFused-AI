@@ -46,7 +46,8 @@ export type Vibe2ACategoryScores = z.infer<typeof Vibe2ACategoryScoresSchema>;
 export const Vibe2AAIReadinessBreakdownSchema = z.object({
   contentAccessibility: z.number().min(0).max(100),
   structuredData: z.number().min(0).max(100),
-  mcpCompliance: z.number().min(0).max(100),
+  // null = no MCP endpoint detected (optional; not counted in the AI readiness score)
+  mcpCompliance: z.number().min(0).max(100).nullable(),
   crawlability: z.number().min(0).max(100),
 });
 export type Vibe2AAIReadinessBreakdown = z.infer<typeof Vibe2AAIReadinessBreakdownSchema>;

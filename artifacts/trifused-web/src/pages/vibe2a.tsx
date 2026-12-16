@@ -80,9 +80,9 @@ interface GradeResult {
   aiReadinessBreakdown?: {
     contentAccessibility: number;
     structuredData: number;
-    mcpCompliance: number;
+    mcpCompliance: number | null;
     crawlability: number;
-    webmcp?: number;
+    webmcp?: number | null;
     agentAccessibility?: number;
   };
   seoCardScore?: number | null;
@@ -982,15 +982,19 @@ ${passes.map(f => `- ${f.issue}`).join('\n')}
                       {[
                         { label: "Content Access.", score: result.aiReadinessBreakdown.contentAccessibility, desc: "SSR / semantic HTML" },
                         { label: "Structured Data", score: result.aiReadinessBreakdown.structuredData, desc: "JSON-LD / OpenGraph" },
-                        { label: "MCP Compliance", score: result.aiReadinessBreakdown.mcpCompliance, desc: "/.well-known/mcp" },
+                        { label: "MCP Server", score: result.aiReadinessBreakdown.mcpCompliance ?? null, desc: result.aiReadinessBreakdown.mcpCompliance == null ? "Not detected (optional)" : "/.well-known/mcp" },
                         { label: "Crawlability", score: result.aiReadinessBreakdown.crawlability, desc: "robots.txt / llms.txt" },
-                        ...(result.aiReadinessBreakdown.webmcp != null ? [{ label: "WebMCP", score: result.aiReadinessBreakdown.webmcp, desc: "Browser agent tools (optional)" }] : []),
+                        ...(result.aiReadinessBreakdown.webmcp !== undefined ? [{ label: "WebMCP", score: result.aiReadinessBreakdown.webmcp, desc: result.aiReadinessBreakdown.webmcp == null ? "Not detected (optional)" : "Browser agent tools" }] : []),
                         ...(result.aiReadinessBreakdown.agentAccessibility != null ? [{ label: "Agent Access.", score: result.aiReadinessBreakdown.agentAccessibility, desc: "ARIA landmarks / alt text" }] : []),
                       ].map(({ label, score, desc }) => (
                         <div key={label} className="p-2 bg-black/30 rounded-lg">
                           <div className="flex items-center justify-between mb-1">
                             <p className="text-xs text-slate-400 truncate">{label}</p>
-                            <span className={`text-sm font-bold ml-1 ${score >= 80 ? 'text-green-400' : score >= 60 ? 'text-yellow-400' : 'text-red-400'}`}>{score}</span>
+                            {score == null ? (
+                                    <span className="text-xs font-medium ml-1 text-muted-foreground">N/A</span>
+                                  ) : (
+                                    <span className={`text-sm font-bold ml-1 ${score >= 80 ? 'text-green-400' : score >= 60 ? 'text-yellow-400' : 'text-red-400'}`}>{score}</span>
+                                  )}
                           </div>
                           <p className="text-[10px] text-slate-500">{desc}</p>
                         </div>

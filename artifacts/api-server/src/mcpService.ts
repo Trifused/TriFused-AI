@@ -917,7 +917,9 @@ export class MCPHealthCheckService {
       breakdown: {
         contentAccessibility: { score: breakdown.contentAccessibility, weight: "30%", description: "SSR detection, semantic HTML, noscript fallback" },
         structuredData: { score: breakdown.structuredData, weight: "25%", description: "JSON-LD, OpenGraph, Twitter Cards" },
-        mcpCompliance: { score: breakdown.mcpCompliance, weight: "20%", description: "MCP endpoint detection and validation" },
+        mcpCompliance: breakdown.mcpCompliance == null
+          ? { score: null, weight: "not counted", description: "No MCP endpoint detected (optional; counted only when present)" }
+          : { score: breakdown.mcpCompliance, weight: "20%", description: "MCP endpoint detection and validation" },
         crawlability: { score: breakdown.crawlability, weight: "25%", description: "robots.txt, llms.txt, AI bot permissions" },
       },
       issues: aiFindings.filter((f: any) => !f.passed).map((f: any) => ({
@@ -930,7 +932,7 @@ export class MCPHealthCheckService {
       recommendations: [
         breakdown.contentAccessibility < 80 ? "Implement server-side rendering (SSR) or add noscript fallback content" : null,
         breakdown.structuredData < 80 ? "Add JSON-LD structured data using schema.org vocabulary" : null,
-        breakdown.mcpCompliance < 80 ? "Implement MCP server endpoint at /.well-known/mcp" : null,
+        breakdown.mcpCompliance != null && breakdown.mcpCompliance < 80 ? "Fix your MCP discovery document at /.well-known/mcp (valid JSON with name and tools)" : null,
         breakdown.crawlability < 80 ? "Add llms.txt file and configure robots.txt for AI crawlers" : null,
       ].filter(Boolean),
     };
