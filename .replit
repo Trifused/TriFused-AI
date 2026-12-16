@@ -53,6 +53,7 @@ integrations = ["javascript_object_storage:1.0.0", "javascript_openai_ai_integra
 [userenv.shared]
 GA4_PROPERTY_ID = "323004210"
 LEAD_REPORT_INTERVAL_MINUTES = "1"
+VITE_VIBE2A_GA_MEASUREMENT_ID = "G-KVV8FXC1F6"
 
 [userenv.production]
 APP_BASE_URL = "https://trifused.com"
