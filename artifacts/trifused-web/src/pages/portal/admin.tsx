@@ -1553,15 +1553,14 @@ export default function Admin() {
                                     )}
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
-                                      disabled={sendWelcomeEmailMutation.isPending ||
-                                        (!!u.welcomeEmailStatus && u.welcomeEmailStatus !== 'failed')}
+                                      disabled={sendWelcomeEmailMutation.isPending}
                                       onClick={() => sendWelcomeEmailMutation.mutate(u.id)}
                                     >
                                       <Mail className="w-4 h-4 mr-2" />
                                       {u.welcomeEmailStatus === 'failed'
                                         ? 'Retry Welcome Email'
                                         : u.welcomeEmailStatus
-                                          ? 'Welcome Email Already Sent'
+                                          ? 'Resend Welcome Email'
                                           : 'Send Welcome Email'}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => { setSelectedUser(u); setShowSetPassword(true); }}>
@@ -3982,7 +3981,7 @@ export default function Admin() {
                               </div>
                             )}
                             {log.emailType === 'welcome' &&
-                              log.status === 'failed' &&
+                              log.status !== 'sending' &&
                               typeof log.metadata?.userId === 'string' && (
                                 <Button
                                   variant="outline"
@@ -3992,7 +3991,7 @@ export default function Admin() {
                                   onClick={() => sendWelcomeEmailMutation.mutate(log.metadata!.userId)}
                                 >
                                   <RefreshCw className="w-3 h-3 mr-1" />
-                                  Retry
+                                  {log.status === 'failed' ? 'Retry' : 'Resend'}
                                 </Button>
                               )}
                           </div>

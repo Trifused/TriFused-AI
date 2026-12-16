@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  canAdminResendWelcomeEmail,
   canRetryWelcomeEmail,
+  formatDomainForEmailHtml,
+  formatDomainForEmailSubject,
+  formatWebsiteReportSubject,
   generateWebsiteReportEmailHtml,
   generateWelcomeEmailHtml,
   getTransactionalAppBaseUrl,
@@ -18,6 +22,34 @@ describe("Vibe2A transactional email branding", () => {
     expect(canRetryWelcomeEmail("sent")).toBe(false);
     expect(canRetryWelcomeEmail("delivered")).toBe(false);
     expect(canRetryWelcomeEmail("bounced")).toBe(false);
+  });
+
+  it("allows admins to resend welcome emails unless a send is actively in flight", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    expect(canAdminResendWelcomeEmail(undefined, undefined, now)).toBe(true);
+    expect(canAdminResendWelcomeEmail("failed", now, now)).toBe(true);
+    expect(canAdminResendWelcomeEmail("sent", now, now)).toBe(true);
+    expect(canAdminResendWelcomeEmail("delivered", now, now)).toBe(true);
+    expect(canAdminResendWelcomeEmail("bounced", now, now)).toBe(true);
+    expect(canAdminResendWelcomeEmail("sending", new Date("2026-12-16T11:59:30Z"), now)).toBe(false);
+    expect(canAdminResendWelcomeEmail("sending", new Date("2026-12-16T11:55:00Z"), now)).toBe(true);
+  });
+
+  it("formats report subjects and HTML headings without raw URLs that email gateways rewrite", () => {
+    expect(formatDomainForEmailSubject("https://usdvt.com/")).toBe("usdvt · com");
+    expect(formatDomainForEmailSubject("https://www.vermontstatebank.com/loans")).toBe("vermontstatebank · com");
+    expect(formatDomainForEmailSubject("https://testlive.vermontstatebank.com/")).toBe("testlive · vermontstatebank · com");
+
+    const vibeSubject = formatWebsiteReportSubject("https://usdvt.com/", 88, "vibe2a");
+    expect(vibeSubject).toBe("Vibe2A Website Report: usdvt · com - Score 88/100");
+    expect(vibeSubject).not.toMatch(/https?:\/\//i);
+    expect(vibeSubject).not.toContain("usdvt.com");
+
+    const trifusedSubject = formatWebsiteReportSubject("https://usdvt.com/", 88, "trifused");
+    expect(trifusedSubject).toBe("Website Report Card: usdvt · com - Score 88/100");
+
+    expect(formatDomainForEmailHtml("https://usdvt.com/")).toBe("usdvt<span>.</span>com");
+    expect(formatDomainForEmailHtml("https://usdvt.com/pricing/")).toBe("usdvt<span>.</span>com/pricing");
   });
 
   it("uses the verified Vibe2A sender without changing TriFused sender selection", () => {
@@ -74,6 +106,8 @@ describe("Vibe2A transactional email branding", () => {
 
     expect(html).toContain("<h1");
     expect(html).toContain(">Vibe2A</h1>");
+    expect(html).toContain("example<span>.</span>com");
+    expect(html).not.toContain(">https://example.com<");
     expect(html).toContain('href="https://vibe2a.com/report/test-share-token"');
     expect(html).toContain("Vibe2A by TriFused");
     expect(html).toContain("requested or scheduled");

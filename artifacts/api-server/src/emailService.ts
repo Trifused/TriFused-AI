@@ -243,6 +243,72 @@ export function canRetryWelcomeEmail(status?: string | null): boolean {
   return status == null || status === 'failed';
 }
 
+const WELCOME_SEND_IN_FLIGHT_WINDOW_MS = 2 * 60 * 1000;
+
+export function canAdminResendWelcomeEmail(
+  status?: string | null,
+  sentAt?: Date | string | null,
+  now: Date = new Date(),
+): boolean {
+  if (status !== 'sending') {
+    return true;
+  }
+  if (!sentAt) {
+    return false;
+  }
+  const timestamp = sentAt instanceof Date ? sentAt.getTime() : new Date(sentAt).getTime();
+  if (Number.isNaN(timestamp)) {
+    return false;
+  }
+  return now.getTime() - timestamp >= WELCOME_SEND_IN_FLIGHT_WINDOW_MS;
+}
+
+function extractCleanDisplayHost(websiteUrl: string): { host: string; path: string } {
+  const trimmed = (websiteUrl || '').trim();
+  if (!trimmed) {
+    return { host: '', path: '' };
+  }
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const parsed = new URL(withProtocol);
+    const host = parsed.hostname.replace(/^www\./i, '');
+    const path = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname.replace(/\/+$/, '') : '';
+    return { host, path };
+  } catch {
+    const cleaned = trimmed.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
+    const slashIdx = cleaned.indexOf('/');
+    if (slashIdx === -1) {
+      return { host: cleaned, path: '' };
+    }
+    return { host: cleaned.slice(0, slashIdx), path: cleaned.slice(slashIdx) };
+  }
+}
+
+export function formatDomainForEmailSubject(websiteUrl: string): string {
+  const { host } = extractCleanDisplayHost(websiteUrl);
+  if (!host) {
+    return 'Website';
+  }
+  return host.replace(/\./g, ' · ');
+}
+
+export function formatDomainForEmailHtml(websiteUrl: string): string {
+  const { host, path } = extractCleanDisplayHost(websiteUrl);
+  const display = `${host}${path}` || websiteUrl;
+  return escapeHtml(display).replace(/\./g, '<span>.</span>');
+}
+
+export function formatWebsiteReportSubject(
+  websiteUrl: string,
+  overallScore: number,
+  brand: EmailBrand = 'trifused',
+): string {
+  const safeDomain = formatDomainForEmailSubject(websiteUrl);
+  return brand === 'vibe2a'
+    ? `Vibe2A Website Report: ${safeDomain} - Score ${overallScore}/100`
+    : `Website Report Card: ${safeDomain} - Score ${overallScore}/100`;
+}
+
 export function getTransactionalSender(
   brand: EmailBrand = 'trifused',
   configuredFrom?: string | null,
@@ -407,7 +473,7 @@ export function generateWebsiteReportEmailHtml(data: WebsiteReportEmailData): st
         </div>
         
         <h2 style="color: #ffffff; font-size: 20px; margin-bottom: 8px; text-align: center;">
-          ${escapeHtml(data.websiteUrl)}
+          ${formatDomainForEmailHtml(data.websiteUrl)}
         </h2>
         <p style="color: #64748b; font-size: 14px; text-align: center; margin-bottom: 24px;">
           Report generated on ${formattedDate}
@@ -470,9 +536,7 @@ export async function sendWebsiteReportEmail(
   return sendAndLogEmail({
     to: toEmail,
     from: getTransactionalSender(brand),
-    subject: brand === 'vibe2a'
-      ? `Vibe2A Website Report: ${data.websiteUrl} - Score ${data.overallScore}/100`
-      : `Website Report Card: ${data.websiteUrl} - Score ${data.overallScore}/100`,
+    subject: formatWebsiteReportSubject(data.websiteUrl, data.overallScore, brand),
     html,
     emailType: 'website_report',
     metadata: {
@@ -895,7 +959,7 @@ export async function sendVibe2ASignupNotification(
               ${data.websiteUrl ? `
               <div style="margin-bottom: 12px;">
                 <span style="color: #94a3b8; font-size: 12px;">Website:</span><br>
-                <a href="${escapeHtml(data.websiteUrl)}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${escapeHtml(data.websiteUrl)}</a>
+                <a href="${escapeHtml(data.websiteUrl)}" style="color: #22d3ee; font-size: 16px; text-decoration: none;">${formatDomainForEmailHtml(data.websiteUrl)}</a>
               </div>
               ` : ''}
               

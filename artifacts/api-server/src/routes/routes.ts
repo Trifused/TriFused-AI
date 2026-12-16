@@ -62,7 +62,7 @@ import {
   sendPortalInviteEmail,
   getEmailServiceStatus,
   sendTestEmail,
-  canRetryWelcomeEmail,
+  canAdminResendWelcomeEmail,
 } from "../emailService";
 import { getWelcomeEmailSettings, updateWelcomeEmailSettings } from "../welcomeEmailSettings";
 import { getAllBreakerStats, resetBreaker } from "../circuitBreaker";
@@ -955,9 +955,9 @@ export async function registerRoutes(
       }
 
       const latestWelcomeLog = await storage.getLatestWelcomeEmailLog(user.id);
-      if (!canRetryWelcomeEmail(latestWelcomeLog?.status)) {
+      if (!canAdminResendWelcomeEmail(latestWelcomeLog?.status, latestWelcomeLog?.sentAt)) {
         return res.status(409).json({
-          message: `Welcome email already has a ${latestWelcomeLog?.status} record; no duplicate was sent.`,
+          message: "A welcome email is already being sent to this user. Please wait a moment and try again.",
           status: latestWelcomeLog?.status,
         });
       }
@@ -966,6 +966,7 @@ export async function registerRoutes(
       const brand = (user.onboardingMetadata as { source?: string } | null)?.source === "vibe2a"
         ? "vibe2a"
         : "trifused";
+      const isResend = Boolean(latestWelcomeLog);
       
       const result = await sendWelcomeEmail({
         userId: user.id,
@@ -984,7 +985,12 @@ export async function registerRoutes(
       await storage.createUserActivityLog({
         userId: id,
         action: 'welcome_email_sent',
-        details: { email: user.email, ccEmail: settings.ccEmail },
+        details: {
+          email: user.email,
+          ccEmail: settings.ccEmail,
+          isResend,
+          previousStatus: latestWelcomeLog?.status || null,
+        },
         performedBy: req.user.claims.sub,
         ipAddress: req.ip,
         userAgent: req.headers['user-agent']
@@ -994,7 +1000,9 @@ export async function registerRoutes(
         success: true,
         message: result.trackingWarning
           ? `${result.trackingWarning} Check Resend before trying again.`
-          : `Welcome email sent to ${user.email}`,
+          : isResend
+            ? `Welcome email resent to ${user.email}`
+            : `Welcome email sent to ${user.email}`,
       });
     } catch (error: any) {
       console.error("Error sending welcome email:", error);
