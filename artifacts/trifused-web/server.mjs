@@ -64,6 +64,103 @@ function securityHeaders(pathname) {
   };
 }
 
+const KNOWN_SPA_ROUTES = new Set([
+  "/",
+  "/blog",
+  "/signup",
+  "/auth",
+  "/grader",
+  "/store",
+  "/shop",
+  "/products",
+  "/checkout/success",
+  "/portal",
+  "/portal/login",
+  "/portal/signup",
+  "/portal/dashboard",
+  "/portal/admin",
+  "/portal/mft",
+  "/portal/media",
+  "/portal/integrations",
+  "/portal/billing",
+  "/portal/tokens",
+  "/portal/api",
+  "/portal/reports",
+  "/portal/websites",
+  "/portal/library",
+  "/media",
+  "/privacy",
+  "/legal/privacy",
+  "/terms",
+  "/legal/terms",
+  "/cookies",
+  "/legal/cookies",
+  "/backup-calculator",
+  "/docs",
+  "/docs/tutorials",
+  "/docs/trust-billing",
+  "/docs/teams",
+  "/docs/changelog",
+  "/docs/scoring",
+  "/about",
+  "/mcp",
+  "/mcp-toolbox",
+  "/1year",
+  "/vibe2a",
+  "/developers",
+  "/ai",
+  "/sma",
+  "/api-docs",
+]);
+
+const KNOWN_SPA_ROUTE_PATTERNS = [
+  /^\/report\/[^/]+$/,
+  /^\/products\/[^/]+$/,
+  /^\/book\/[^/]+$/,
+  /^\/grade\/[^/]+$/,
+];
+
+function normalizeRoutePath(pathname) {
+  if (!pathname || pathname === "/") return "/";
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+export function isKnownSpaRoute(pathname) {
+  const normalized = normalizeRoutePath(pathname);
+  if (KNOWN_SPA_ROUTES.has(normalized)) return true;
+  return KNOWN_SPA_ROUTE_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+function isMissingFilePath(pathname) {
+  if (pathname.startsWith("/.well-known/") || pathname.startsWith("/assets/")) {
+    return true;
+  }
+  const lastSegment = pathname.split("/").pop() || "";
+  return /\.[a-z0-9]{1,12}$/i.test(lastSegment);
+}
+
+function buildNotFoundHtml(isVibeHost) {
+  const brand = isVibeHost ? "Vibe2A by TriFused" : "TriFused";
+  const homeLabel = isVibeHost ? "Back to Vibe2A" : "Back to TriFused";
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>404 — Page Not Found | ${brand}</title>
+  </head>
+  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;">
+    <main style="max-width:520px;padding:32px 24px;text-align:center;">
+      <p style="margin:0 0 8px;font-size:0.875rem;letter-spacing:0.12em;text-transform:uppercase;color:#22d3ee;">404</p>
+      <h1 style="margin:0 0 12px;font-size:2rem;color:#ffffff;">Page not found</h1>
+      <p style="margin:0 0 24px;color:#94a3b8;line-height:1.6;">The page you requested does not exist on ${brand}.</p>
+      <a href="/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#22d3ee;color:#020617;font-weight:600;text-decoration:none;">${homeLabel}</a>
+    </main>
+  </body>
+</html>`;
+}
+
 function safeFilePath(publicDir, pathname) {
   let decodedPath;
   try {
@@ -206,6 +303,29 @@ export function createWebServer({ publicDir }) {
       } else {
         createReadStream(requestedFile).pipe(res);
       }
+      return;
+    }
+
+    if (!isKnownSpaRoute(requestUrl.pathname)) {
+      if (isMissingFilePath(requestUrl.pathname)) {
+        const body = "Not Found\n";
+        writeHead(404, {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Content-Length": Buffer.byteLength(body),
+        });
+        res.end(req.method === "HEAD" ? undefined : body);
+        return;
+      }
+
+      const notFoundHtml = buildNotFoundHtml(isVibe2AHost(hostValue));
+      writeHead(404, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "private, no-cache, no-store, must-revalidate",
+        Vary: "Host, X-Forwarded-Host",
+        "Content-Length": Buffer.byteLength(notFoundHtml),
+      });
+      res.end(req.method === "HEAD" ? undefined : notFoundHtml);
       return;
     }
 

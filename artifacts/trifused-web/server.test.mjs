@@ -292,3 +292,41 @@ test("supports byte ranges for existing media", async () => {
     assert.equal(response.headers["content-range"], "bytes 2-5/10");
   });
 });
+
+test("returns HTTP 404 for unknown routes instead of 200 SPA shell", async () => {
+  await withServer(async (server) => {
+    const vibeNotFound = await requestServer(server, { host: "vibe2a.com" }, "/some-nonsense");
+    assert.equal(vibeNotFound.status, 404);
+    assert.equal(vibeNotFound.headers["content-type"], "text/html; charset=utf-8");
+    assert.match(vibeNotFound.body, /404 — Page Not Found \| Vibe2A by TriFused/);
+    assert.match(vibeNotFound.body, /name="robots" content="noindex"/);
+    assert.doesNotMatch(vibeNotFound.body, /<div id="root">/);
+
+    const trifusedNotFound = await requestServer(server, { host: "trifused.com" }, "/does-not-exist");
+    assert.equal(trifusedNotFound.status, 404);
+    assert.match(trifusedNotFound.body, /404 — Page Not Found \| TriFused/);
+    assert.doesNotMatch(trifusedNotFound.body, /TriFused default/);
+
+    const extraSegment = await requestServer(server, { host: "vibe2a.com" }, "/report/abc123/extra");
+    assert.equal(extraSegment.status, 404);
+
+    const validReport = await requestServer(server, { host: "vibe2a.com" }, "/report/abc123");
+    assert.equal(validReport.status, 200);
+  });
+});
+
+test("returns plain-text 404 for missing files instead of HTML", async () => {
+  await withServer(async (server) => {
+    for (const pathname of [
+      "/nonexistent.txt",
+      "/docs/nonexistent.md",
+      "/.well-known/does-not-exist",
+      "/assets/missing-bundle.js",
+    ]) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 404, pathname);
+      assert.equal(response.headers["content-type"], "text/plain; charset=utf-8", pathname);
+      assert.doesNotMatch(response.body, /<!DOCTYPE html>/i, pathname);
+    }
+  });
+});
