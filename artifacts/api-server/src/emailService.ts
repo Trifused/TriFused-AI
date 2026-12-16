@@ -239,6 +239,10 @@ const VERIFIED_FROM_EMAIL = 'TriFused <noreply@mailout1.trifused.com>';
 export type EmailBrand = 'trifused' | 'vibe2a';
 const VIBE2A_FROM_EMAIL = 'Vibe2A <no-reply@vibe2a.com>';
 
+export function canRetryWelcomeEmail(status?: string | null): boolean {
+  return status == null || status === 'failed';
+}
+
 export function getTransactionalSender(
   brand: EmailBrand = 'trifused',
   configuredFrom?: string | null,
@@ -1047,7 +1051,7 @@ export function generateWelcomeEmailHtml(data: WelcomeEmailData, portalUrl: stri
 export async function sendWelcomeEmail(
   data: WelcomeEmailData,
   ccEmail?: string,
-): Promise<{ success: boolean; emailLogId?: string; resendId?: string; error?: string }> {
+): Promise<{ success: boolean; emailLogId?: string; resendId?: string; error?: string; trackingWarning?: string }> {
   const brand: EmailBrand = data.brand || 'trifused';
   const APP_BASE_URL = getTransactionalAppBaseUrl(brand);
   
@@ -1059,55 +1063,104 @@ export async function sendWelcomeEmail(
   const subject = brand === 'vibe2a'
     ? 'Welcome to Vibe2A by TriFused - Your Account is Ready!'
     : 'Welcome to Vibe2A at TriFused - Your Account is Ready!';
-  
+  let from = getTransactionalSender(brand);
+  let client: any;
+  const metadata = {
+    userId: data.userId,
+    firstName: data.firstName,
+    brand,
+    ccEmail: ccEmail || null,
+    freeTokens: data.freeTokens,
+  };
+  let emailLogId: string | undefined;
+
   try {
-    const { client, fromEmail } = await getResendClient();
-    const from = getTransactionalSender(brand, fromEmail);
-    
-    const emailOptions: any = {
-      from,
-      to: data.email,
-      subject,
-      html,
-    };
-    
-    if (ccEmail && ccEmail.trim()) {
-      emailOptions.cc = ccEmail.split(',').map(e => e.trim()).filter(Boolean);
+    const resend = await getResendClient();
+    client = resend.client;
+    from = getTransactionalSender(brand, resend.fromEmail);
+  } catch (error: any) {
+    const errorMessage = error?.message || 'Unable to initialize the email provider';
+    try {
+      const emailLog = await storage.createEmailLog({
+        to: data.email,
+        from,
+        subject,
+        emailType: 'welcome',
+        status: 'failed',
+        errorMessage,
+        metadata,
+      });
+      emailLogId = emailLog.id;
+    } catch (logError) {
+      console.error('[Email] Could not record failed welcome email initialization:', logError);
     }
-    
-    const result = await withCircuitBreaker('email', async () => {
-      return client.emails.send(emailOptions);
-    });
+    return { success: false, emailLogId, error: errorMessage };
+  }
 
-    const resendId = result.data?.id || undefined;
-    const status = result.error ? 'failed' : 'sent';
-    const errorMessage = result.error?.message || undefined;
-
+  try {
     const emailLog = await storage.createEmailLog({
       to: data.email,
       from,
       subject,
       emailType: 'welcome',
-      status,
-      resendId,
-      errorMessage,
-      metadata: { 
-        userId: data.userId,
-        firstName: data.firstName,
-        brand,
-        ccEmail: ccEmail || null,
-        freeTokens: data.freeTokens 
-      },
+      status: 'sending',
+      metadata,
     });
-
-    if (result.error) {
-      return { success: false, emailLogId: emailLog.id, error: result.error.message };
-    }
-
-    console.log(`[Email] Welcome email sent to ${data.email}${ccEmail ? ` (CC: ${ccEmail})` : ''}`);
-    return { success: true, emailLogId: emailLog.id, resendId };
-  } catch (error: any) {
-    console.error('Failed to send welcome email:', error);
-    return { success: false, error: error.message };
+    emailLogId = emailLog.id;
+  } catch (logError: any) {
+    console.error('[Email] Could not record welcome attempt; not sending email:', logError);
+    return {
+      success: false,
+      error: 'Could not record the welcome email attempt, so the email was not sent.',
+    };
   }
+
+  let result: any;
+  try {
+    const emailOptions: any = { from, to: data.email, subject, html };
+    if (ccEmail && ccEmail.trim()) {
+      emailOptions.cc = ccEmail.split(',').map(e => e.trim()).filter(Boolean);
+    }
+    result = await withCircuitBreaker('email', async () => client.emails.send(emailOptions));
+  } catch (error: any) {
+    const errorMessage = error?.message || 'Unknown welcome email send error';
+    try {
+      await storage.updateEmailLogStatus(emailLogId, 'failed', undefined, undefined, errorMessage);
+    } catch (logError) {
+      console.error('[Email] Could not mark welcome email attempt as failed:', logError);
+    }
+    console.error('Failed to send welcome email:', errorMessage);
+    return { success: false, emailLogId, error: errorMessage };
+  }
+
+  const resendId = result.data?.id || undefined;
+  const errorMessage = result.error?.message || undefined;
+  if (errorMessage) {
+    try {
+      await storage.updateEmailLogStatus(emailLogId, 'failed', undefined, resendId, errorMessage);
+    } catch (logError) {
+      console.error('[Email] Could not mark rejected welcome email as failed:', logError);
+    }
+    console.error('Failed to send welcome email:', errorMessage);
+    return { success: false, emailLogId, resendId, error: errorMessage };
+  }
+
+  try {
+    await storage.updateEmailLogStatus(emailLogId, 'sent', undefined, resendId, null);
+  } catch (logError) {
+    console.error('[Email] Resend accepted welcome email, but its status update failed:', {
+      emailLogId,
+      resendId,
+      error: logError,
+    });
+    return {
+      success: true,
+      emailLogId,
+      resendId,
+      trackingWarning: 'Resend accepted the email, but its status could not be updated. Check Resend before retrying.',
+    };
+  }
+
+  console.log(`[Email] Welcome email accepted by Resend for ${data.email}${ccEmail ? ` (CC: ${ccEmail})` : ''}`);
+  return { success: true, emailLogId, resendId };
 }

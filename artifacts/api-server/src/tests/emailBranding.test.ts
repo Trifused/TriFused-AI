@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  canRetryWelcomeEmail,
   generateWebsiteReportEmailHtml,
   generateWelcomeEmailHtml,
   getTransactionalAppBaseUrl,
@@ -11,6 +12,14 @@ afterEach(() => {
 });
 
 describe("Vibe2A transactional email branding", () => {
+  it("allows welcome email retries only when no successful send exists", () => {
+    expect(canRetryWelcomeEmail(undefined)).toBe(true);
+    expect(canRetryWelcomeEmail("failed")).toBe(true);
+    expect(canRetryWelcomeEmail("sent")).toBe(false);
+    expect(canRetryWelcomeEmail("delivered")).toBe(false);
+    expect(canRetryWelcomeEmail("bounced")).toBe(false);
+  });
+
   it("uses the verified Vibe2A sender without changing TriFused sender selection", () => {
     expect(getTransactionalSender("vibe2a")).toBe("Vibe2A <no-reply@vibe2a.com>");
     expect(

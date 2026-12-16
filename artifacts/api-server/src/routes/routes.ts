@@ -62,6 +62,7 @@ import {
   sendPortalInviteEmail,
   getEmailServiceStatus,
   sendTestEmail,
+  canRetryWelcomeEmail,
 } from "../emailService";
 import { getWelcomeEmailSettings, updateWelcomeEmailSettings } from "../welcomeEmailSettings";
 import { getAllBreakerStats, resetBreaker } from "../circuitBreaker";
@@ -953,7 +954,18 @@ export async function registerRoutes(
         return res.status(400).json({ message: "User has no email address" });
       }
 
+      const latestWelcomeLog = await storage.getLatestWelcomeEmailLog(user.id);
+      if (!canRetryWelcomeEmail(latestWelcomeLog?.status)) {
+        return res.status(409).json({
+          message: `Welcome email already has a ${latestWelcomeLog?.status} record; no duplicate was sent.`,
+          status: latestWelcomeLog?.status,
+        });
+      }
+
       const settings = await getWelcomeEmailSettings();
+      const brand = (user.onboardingMetadata as { source?: string } | null)?.source === "vibe2a"
+        ? "vibe2a"
+        : "trifused";
       
       const result = await sendWelcomeEmail({
         userId: user.id,
@@ -962,6 +974,7 @@ export async function registerRoutes(
         lastName: user.lastName,
         signupDate: user.createdAt || new Date(),
         freeTokens: 5,
+        brand,
       }, settings.ccEmail || undefined);
       
       if (!result.success) {
@@ -977,7 +990,12 @@ export async function registerRoutes(
         userAgent: req.headers['user-agent']
       });
 
-      res.json({ success: true, message: `Welcome email sent to ${user.email}` });
+      res.json({
+        success: true,
+        message: result.trackingWarning
+          ? `${result.trackingWarning} Check Resend before trying again.`
+          : `Welcome email sent to ${user.email}`,
+      });
     } catch (error: any) {
       console.error("Error sending welcome email:", error);
       res.status(500).json({ message: error.message || "Failed to send welcome email" });

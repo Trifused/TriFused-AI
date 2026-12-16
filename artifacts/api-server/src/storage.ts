@@ -109,7 +109,14 @@ export interface IStorage {
   // Email log methods
   createEmailLog(data: InsertEmailLog): Promise<EmailLog>;
   getEmailLogs(limit?: number, offset?: number): Promise<{ logs: EmailLog[]; total: number }>;
-  updateEmailLogStatus(id: string, status: string, deliveredAt?: Date): Promise<EmailLog | undefined>;
+  getLatestWelcomeEmailLog(userId: string): Promise<EmailLog | undefined>;
+  updateEmailLogStatus(
+    id: string,
+    status: string,
+    deliveredAt?: Date,
+    resendId?: string,
+    errorMessage?: string | null,
+  ): Promise<EmailLog | undefined>;
   
   createContactSubmission(data: InsertContactSubmission): Promise<ContactSubmission>;
   createDiagnosticScan(data: InsertDiagnosticScan): Promise<DiagnosticScan>;
@@ -457,11 +464,33 @@ class Storage implements IStorage {
         });
       }
     }
+
+    const welcomeEmailStatusMap = new Map<string, { status: string; sentAt: Date }>();
+    if (userIds.length > 0) {
+      const welcomeLogs = await db.execute(sql`
+        SELECT metadata->>'userId' AS user_id, status, sent_at
+        FROM email_logs
+        WHERE email_type = 'welcome'
+          AND metadata->>'userId' IN (${sql.join(userIds.map(id => sql`${id}`), sql`, `)})
+        ORDER BY sent_at DESC
+      `);
+
+      for (const row of welcomeLogs.rows as any[]) {
+        if (row.user_id && !welcomeEmailStatusMap.has(row.user_id)) {
+          welcomeEmailStatusMap.set(row.user_id, {
+            status: row.status,
+            sentAt: new Date(row.sent_at),
+          });
+        }
+      }
+    }
     
     // Merge last website info into user results
     const usersWithWebsites = userResults.map(u => ({
       ...u,
-      lastWebsite: lastWebsitesMap.get(u.id) || null
+      lastWebsite: lastWebsitesMap.get(u.id) || null,
+      welcomeEmailStatus: welcomeEmailStatusMap.get(u.id)?.status || null,
+      welcomeEmailSentAt: welcomeEmailStatusMap.get(u.id)?.sentAt || null,
     }));
 
     return { users: usersWithWebsites, total: totalResult?.count || 0 };
@@ -558,10 +587,35 @@ class Storage implements IStorage {
     return { logs, total: countResult?.count || 0 };
   }
 
-  async updateEmailLogStatus(id: string, status: string, deliveredAt?: Date): Promise<EmailLog | undefined> {
+  async getLatestWelcomeEmailLog(userId: string): Promise<EmailLog | undefined> {
+    const [log] = await db
+      .select()
+      .from(emailLogs)
+      .where(and(
+        eq(emailLogs.emailType, 'welcome'),
+        sql`${emailLogs.metadata}->>'userId' = ${userId}`,
+      ))
+      .orderBy(desc(emailLogs.sentAt))
+      .limit(1);
+    return log;
+  }
+
+  async updateEmailLogStatus(
+    id: string,
+    status: string,
+    deliveredAt?: Date,
+    resendId?: string,
+    errorMessage?: string | null,
+  ): Promise<EmailLog | undefined> {
     const updateData: any = { status };
     if (deliveredAt) {
       updateData.deliveredAt = deliveredAt;
+    }
+    if (resendId !== undefined) {
+      updateData.resendId = resendId;
+    }
+    if (errorMessage !== undefined) {
+      updateData.errorMessage = errorMessage;
     }
     const [log] = await db
       .update(emailLogs)

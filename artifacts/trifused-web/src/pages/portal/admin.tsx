@@ -142,6 +142,8 @@ interface User {
   createdAt: string;
   updatedAt: string;
   stripeCustomerId?: string | null;
+  welcomeEmailStatus?: string | null;
+  welcomeEmailSentAt?: string | null;
 }
 
 interface UserActivityLog {
@@ -1118,6 +1120,8 @@ export default function Admin() {
     },
     onSuccess: (data) => {
       toast({ title: "Email Sent", description: data.message });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/email-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users/paginated'] });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -1515,6 +1519,15 @@ export default function Admin() {
                                   <div className="text-xs md:text-sm text-muted-foreground truncate">
                                     {u.email || 'No email'}
                                   </div>
+                                  <span className={`inline-flex mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                    u.welcomeEmailStatus === 'failed' ? 'bg-red-500/15 text-red-400' :
+                                    u.welcomeEmailStatus === 'bounced' ? 'bg-amber-500/15 text-amber-400' :
+                                    u.welcomeEmailStatus === 'delivered' ? 'bg-emerald-500/15 text-emerald-400' :
+                                    u.welcomeEmailStatus === 'sent' ? 'bg-blue-500/15 text-blue-400' :
+                                    'bg-white/10 text-muted-foreground'
+                                  }`}>
+                                    Welcome: {u.welcomeEmailStatus || 'not sent'}
+                                  </span>
                                 </div>
                                 
                                 <DropdownMenu>
@@ -1539,9 +1552,17 @@ export default function Admin() {
                                       </DropdownMenuItem>
                                     )}
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem onClick={() => sendWelcomeEmailMutation.mutate(u.id)}>
+                                    <DropdownMenuItem
+                                      disabled={sendWelcomeEmailMutation.isPending ||
+                                        (!!u.welcomeEmailStatus && u.welcomeEmailStatus !== 'failed')}
+                                      onClick={() => sendWelcomeEmailMutation.mutate(u.id)}
+                                    >
                                       <Mail className="w-4 h-4 mr-2" />
-                                      Send Welcome Email
+                                      {u.welcomeEmailStatus === 'failed'
+                                        ? 'Retry Welcome Email'
+                                        : u.welcomeEmailStatus
+                                          ? 'Welcome Email Already Sent'
+                                          : 'Send Welcome Email'}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => { setSelectedUser(u); setShowSetPassword(true); }}>
                                       <Shield className="w-4 h-4 mr-2" />
@@ -3901,9 +3922,12 @@ export default function Admin() {
                       Email Logs
                     </h2>
                     <div className="text-sm text-muted-foreground">
-                      {emailLogsTotal} emails sent
+                      {emailLogsTotal} email attempts
                     </div>
                   </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Sent means Resend accepted the request; it does not confirm inbox delivery.
+                  </p>
                 </div>
 
                 {emailLogsLoading ? (
@@ -3914,7 +3938,7 @@ export default function Admin() {
                 ) : emailLogs.length === 0 ? (
                   <div className="p-12 text-center">
                     <Mail className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                    <p className="text-muted-foreground">No emails sent yet</p>
+                    <p className="text-muted-foreground">No email attempts yet</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/5">
@@ -3957,6 +3981,20 @@ export default function Admin() {
                                 {log.resendId.slice(0, 8)}...
                               </div>
                             )}
+                            {log.emailType === 'welcome' &&
+                              log.status === 'failed' &&
+                              typeof log.metadata?.userId === 'string' && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="mt-2"
+                                  disabled={sendWelcomeEmailMutation.isPending}
+                                  onClick={() => sendWelcomeEmailMutation.mutate(log.metadata!.userId)}
+                                >
+                                  <RefreshCw className="w-3 h-3 mr-1" />
+                                  Retry
+                                </Button>
+                              )}
                           </div>
                         </div>
                       </div>
