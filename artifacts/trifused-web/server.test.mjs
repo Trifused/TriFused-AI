@@ -330,3 +330,35 @@ test("returns plain-text 404 for missing files instead of HTML", async () => {
     }
   });
 });
+
+test("opens Vibe2A core pages and all docs pages with an upfront definition", async () => {
+  await withServer(async (server) => {
+    const pages = [
+      "/",
+      "/grader",
+      "/1year",
+      "/docs",
+      "/docs/claude-code",
+      "/docs/cli",
+      "/docs/api",
+      "/docs/report-guide",
+      "/docs/github-action",
+      "/docs/platforms",
+      "/docs/troubleshooting",
+      "/vibe2a/docs",
+      "/vibe2a/docs/cli",
+    ];
+    for (const pathname of pages) {
+      const response = await requestServer(server, { host: "vibe2a.com" }, pathname);
+      assert.equal(response.status, 200, pathname);
+      const match = response.body.match(/<h1[^>]*>[\s\S]*?<\/h1>\s*<p[^>]*>([\s\S]*?)<\/p>/i);
+      assert.ok(match, `expected opening paragraph after h1 on ${pathname}`);
+      const openingText = match[1].replace(/<[^>]+>/g, "").trim();
+      assert.match(
+        openingText,
+        /^[A-Z][^.]+\b(?:is|are)\s+(?:a|an|the|step-by-step)\b/,
+        `expected upfront "X is/are ..." definition on ${pathname}, got: ${openingText}`,
+      );
+    }
+  });
+});

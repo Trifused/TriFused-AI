@@ -82,9 +82,10 @@ export default function Vibe2ACampaign() {
             <span className="text-emerald-300">One year.</span>
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300 sm:text-xl">
-            Grade your site for SEO, security, performance, and AI readiness —
-            then get the same report on a schedule so you can see what improved
-            and what slipped.
+            Vibe2A 1-Year Reporting is a 12-month website monitoring plan that
+            grades your site for SEO, security, performance, and AI readiness —
+            then delivers the same report on a schedule so you can see what
+            improved and what slipped.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a

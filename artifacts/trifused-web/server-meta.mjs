@@ -20,6 +20,16 @@ const VIBE2A_GRADER_META = {
   icon: "/vibe2a-icon.png",
 };
 
+const VIBE2A_CAMPAIGN_META = {
+  title:
+    "Vibe2A 1-Year Site Scan & Scheduled Reporting Plan",
+  description:
+    "Vibe2A 1-Year Reporting is a 12-month website monitoring plan with scheduled monthly reports tracking SEO, security, performance, and AI readiness over time.",
+  canonical: "https://vibe2a.com/1year",
+  image: "https://vibe2a.com/vibe2a-og-image.jpg",
+  icon: "/vibe2a-icon.png",
+};
+
 const VIBE2A_DIMENSIONS = [
   {
     title: "SEO Analysis",
@@ -250,19 +260,23 @@ function setLink(html, rel, href, type) {
     : html.replace("</head>", `  ${tag}\n  </head>`);
 }
 
-function buildVibe2APlainHtml({ isGrader }) {
+function buildVibe2APlainHtml({ isGrader, isCampaign = false }) {
   const dimensionsMarkup = VIBE2A_DIMENSIONS.map(
     (dimension) =>
       `<li><strong>${escapeHtml(dimension.title)}</strong>: ${escapeHtml(dimension.summary)}</li>`,
   ).join("\n          ");
 
-  const headline = isGrader
-    ? "Vibe2A Website Grader by TriFused"
-    : "Vibe2A by TriFused — Free Website Grader for SEO, Security & AI Readiness";
+  const headline = isCampaign
+    ? "Vibe2A 1-Year Site Scan & Scheduled Reporting"
+    : isGrader
+      ? "Vibe2A Website Grader by TriFused"
+      : "Vibe2A by TriFused — Free Website Grader for SEO, Security & AI Readiness";
 
-  const lead = isGrader
-    ? "Enter any public URL to run a free 8-dimension audit covering SEO, security, performance, accessibility, email authentication, mobile usability, and AI crawler readiness."
-    : "Scan any public URL in about 30 seconds — no signup required — to get a clear letter grade and prioritized fixes for SEO, security, performance, accessibility, and AI discoverability.";
+  const lead = isCampaign
+    ? "Vibe2A 1-Year Reporting is a 12-month website monitoring plan that runs full 8-dimension site scans and delivers scheduled monthly reports tracking SEO, security, performance, and AI readiness over time."
+    : isGrader
+      ? "The Vibe2A Website Grader is a free online audit tool that checks any public URL across eight dimensions: SEO, security, performance, keywords, accessibility, email authentication, mobile usability, and AI crawler readiness."
+      : "Vibe2A is a free website grader that scans any public URL in about 30 seconds — no signup required — and returns a clear letter grade with prioritized fixes for SEO, security, performance, accessibility, and AI discoverability.";
 
   return `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:880px;margin:0 auto;padding:32px 20px;line-height:1.6;color:#e2e8f0;background:#020617;">
       <header style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.1);">
@@ -283,7 +297,7 @@ function buildVibe2APlainHtml({ isGrader }) {
         <form action="/grader" method="GET" style="margin:24px 0;">
           <label for="vibe2a-url" style="display:block;margin-bottom:8px;">Website URL to grade</label>
           <input id="vibe2a-url" type="url" name="rescan" placeholder="https://yourdomain.com" style="padding:10px 12px;width:300px;max-width:100%;" />
-          <button type="submit" style="padding:10px 18px;margin-left:8px;">Grade My Website Free</button>
+          <button type="submit" style="padding:10px 18px;margin-left:8px;">Grade My Site Free</button>
         </form>
         <section aria-label="8 dimensions of website health">
           <h2>8 Dimensions Vibe2A Analyzes</h2>
@@ -332,20 +346,32 @@ export function isVibe2AHost(hostHeader = "") {
 export function isVibe2ARequest(hostHeader, pathname) {
   const isVibeHost = isVibe2AHost(hostHeader);
   if (isVibeHost) {
-    return pathname === "/" || pathname === "/vibe2a" || pathname === "/grader";
+    return (
+      pathname === "/" ||
+      pathname === "/vibe2a" ||
+      pathname === "/grader" ||
+      pathname === "/1year"
+    );
   }
-  return pathname === "/vibe2a";
+  return pathname === "/vibe2a" || pathname === "/1year";
 }
 
 export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" } = {}) {
   const isGrader = pathname === "/grader";
+  const isCampaign = pathname === "/1year";
   const isVibeHost = isVibe2AHost(host);
-  const baseMeta = isGrader ? VIBE2A_GRADER_META : VIBE2A_META;
+  const baseMeta = isCampaign
+    ? VIBE2A_CAMPAIGN_META
+    : isGrader
+      ? VIBE2A_GRADER_META
+      : VIBE2A_META;
   const canonical = isVibeHost
     ? baseMeta.canonical
-    : isGrader
-      ? "https://trifused.com/grader"
-      : "https://vibe2a.com/";
+    : isCampaign
+      ? "https://vibe2a.com/1year"
+      : isGrader
+        ? "https://trifused.com/grader"
+        : "https://vibe2a.com/";
 
   let output = html.replace(
     /<title>[\s\S]*?<\/title>/i,
@@ -376,7 +402,7 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "Vibe2A",
+    name: isCampaign ? "Vibe2A 1-Year Reporting" : "Vibe2A",
     alternateName: "Vibe2A by TriFused",
     url: canonical,
     image: baseMeta.image,
@@ -384,12 +410,16 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
     applicationCategory: "SEO Tool",
     operatingSystem: "Any",
     featureList: VIBE2A_DIMENSIONS.map((d) => d.title),
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
-    },
+    ...(isCampaign
+      ? {}
+      : {
+          offers: {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "USD",
+            availability: "https://schema.org/InStock",
+          },
+        }),
     brand: {
       "@type": "Brand",
       name: "Vibe2A",
@@ -419,7 +449,7 @@ export function applyVibe2AMetadata(html, { pathname = "/", host = "vibe2a.com" 
   output = output.replace(/<h1\s+id=["']seo-h1["'][^>]*>[\s\S]*?<\/h1>\s*/i, "");
 
   // Populate #root with meaningful plain HTML for crawlers and AI tools; React replaces it on mount.
-  const plainHtml = buildVibe2APlainHtml({ isGrader });
+  const plainHtml = buildVibe2APlainHtml({ isGrader, isCampaign });
   output = output.replace(
     /<div\s+id=["']root["'][^>]*><\/div>/i,
     `<div id="root">${plainHtml}</div>`,

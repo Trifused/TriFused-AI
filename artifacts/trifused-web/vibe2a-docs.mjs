@@ -9,7 +9,7 @@ export const VIBE2A_DOCS_PAGES = [
       "Grade any live website in under two minutes from the terminal, Claude Code, or the public HTTP API with Vibe2A by TriFused.",
     markdown: `# Vibe2A Quick Start
 
-> Vibe2A by TriFused (https://trifused.com) grades any public website for SEO, security headers, performance, structure, and AI crawler readiness in about 30 seconds — free, with no account required for basic use.
+Vibe2A is a free website grader by TriFused (https://trifused.com) that audits any public website for SEO, security headers, performance, structure, and AI crawler readiness in about 30 seconds — with no account required for basic use.
 
 ## Grade a site in one command
 
@@ -62,7 +62,7 @@ Report: https://vibe2a.com/report/abc123
       "Connect Vibe2A by TriFused to Claude Code in one line so your coding agent can grade live deploys and fix issues automatically.",
     markdown: `# Add Vibe2A to Your Claude Code Workflow
 
-> Let Claude Code grade your deployed site, read prioritized fixes, patch your code, and regrade until the score passes.
+Vibe2A MCP is a Model Context Protocol server for Claude Code and AI coding agents that grades deployed websites, returns prioritized fixes, and regrades after changes.
 
 ## One-line install (local stdio MCP)
 
@@ -106,7 +106,7 @@ Pass \`VIBE2A_API_KEY\` in your environment when running \`vibe2a mcp\` or send 
       "Complete command, flag, JSON output, and exit code reference for the vibe2a npm CLI package.",
     markdown: `# Vibe2A CLI Command Reference
 
-> Run Vibe2A from any terminal or CI pipeline with \`npx vibe2a\`.
+The Vibe2A CLI is a zero-dependency npm command-line tool (\`npx vibe2a\`) that grades live websites from any terminal or CI pipeline and runs a local stdio MCP server.
 
 ## Commands
 
@@ -151,7 +151,7 @@ npx vibe2a grade https://example.com --refresh --fail-under 85
       "Endpoint, request parameters, JSON response fields, error codes, and rate limits for the public Vibe2A grading API.",
     markdown: `# Vibe2A Public Grading API Reference
 
-> Grade any public URL over HTTP with \`GET\` or \`POST https://vibe2a.com/api/v1/grade\`.
+The Vibe2A Public Grading API is an HTTP endpoint (\`GET\` and \`POST https://vibe2a.com/api/v1/grade\`) that scans any public URL and returns category scores, a shareable report URL, and prioritized fixes in JSON.
 
 ## Endpoints
 
@@ -233,7 +233,7 @@ curl -X POST https://vibe2a.com/api/v1/grade \\
       "What SEO, Security, Performance, Structure, and AI Readiness measure in a Vibe2A report and how to fix common issues.",
     markdown: `# Vibe2A Report Guide
 
-> Understand what each Vibe2A category measures and how to fix the highest-impact issues quickly.
+A Vibe2A report is an automated website scorecard that evaluates five core categories — SEO, Security, Performance, Structure, and AI Readiness — and lists concrete fixes for each failed check.
 
 ## SEO
 
@@ -269,7 +269,7 @@ curl -X POST https://vibe2a.com/api/v1/grade \\
       "Run Vibe2A automatically on every pull request or deployment, comment the scorecard on PRs, and gate merges with fail-under.",
     markdown: `# Vibe2A GitHub Action Guide
 
-> Grade every preview or production URL automatically on pull requests and deployments, post an updating scorecard comment, and optionally fail checks below your target score.
+The Vibe2A GitHub Action is a CI workflow step that grades preview or production URLs on pull requests, posts an updating scorecard comment, and optionally fails checks below a target score.
 
 ## Copy-paste workflow (\`.github/workflows/vibe2a.yml\`)
 
@@ -313,7 +313,7 @@ jobs:
       "Short grade, fix, and redeploy guides for checking your live site on Replit, Vercel, Netlify, and Cloudflare Pages.",
     markdown: `# Platform How-To Guides
 
-> Run the same fast loop on every host: **deploy → grade → fix → redeploy → regrade**.
+Vibe2A platform guides are step-by-step deploy, grade, fix, and redeploy checklists for hosting providers including Replit, Vercel, Netlify, and Cloudflare Pages.
 
 ## Check your Replit site before launch
 
@@ -352,7 +352,7 @@ jobs:
       "How to resolve unreachable sites, JavaScript-only pages, blocked crawlers, and rate limit errors in Vibe2A.",
     markdown: `# Troubleshooting Vibe2A
 
-> Quick fixes for the most common CLI, API, and MCP errors.
+Vibe2A troubleshooting is a diagnostic reference for resolving unreachable URLs, JavaScript-only pages, blocked crawlers, and rate limit errors across the CLI, API, and MCP server.
 
 ## Unreachable site (\`URL_UNREACHABLE\` or \`TIMEOUT\`)
 
