@@ -49,3 +49,8 @@ Thumbs.db
 .local/
 /.pnpm-patch/
 /generated-artifacts/
+
+# Local publish artifacts and private keys
+*.pem
+*.tgz
+mcp-publisher

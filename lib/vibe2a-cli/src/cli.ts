@@ -6,7 +6,8 @@ import { DEFAULT_API_BASE, gradeWebsite } from "./client.js";
 import { formatError, formatGradeSummary } from "./format.js";
 import { startStdioMcpServer } from "./mcp.js";
 
-export const CLI_VERSION = "0.1.0";
+import { CLI_VERSION } from "./version.js";
+export { CLI_VERSION };
 
 export const HELP_TEXT = `Vibe2A CLI (v${CLI_VERSION}) — Free Website Grader by TriFused (https://vibe2a.com)
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { parseArgs, runCli } from "./cli.js";
+import { CLI_VERSION, parseArgs, runCli } from "./cli.js";
 import { startStdioMcpServer } from "./mcp.js";
 import type { GradeReport } from "./client.js";
 
@@ -281,4 +281,16 @@ test("compiled CLI binary executes end-to-end when invoked through a bin symlink
     await rm(tempDir, { recursive: true, force: true });
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test("keeps CLI_VERSION, package.json, and server.json metadata in sync", async () => {
+  const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const pkg = JSON.parse(await readFile(path.join(pkgRoot, "package.json"), "utf8"));
+  const server = JSON.parse(await readFile(path.join(pkgRoot, "server.json"), "utf8"));
+
+  assert.equal(CLI_VERSION, pkg.version);
+  assert.equal(server.version, pkg.version);
+  assert.equal(server.packages[0].version, pkg.version);
+  assert.equal(server.packages[0].identifier, pkg.name);
+  assert.equal(server.name, pkg.mcpName);
 });

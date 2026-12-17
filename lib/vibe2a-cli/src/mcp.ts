@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { callRemoteMcpTool, gradeWebsite } from "./client.js";
+import { CLI_VERSION } from "./version.js";
 
 export const CLI_MCP_TOOLS = [
   {
@@ -86,7 +87,7 @@ export async function handleStdioRpcMessage(
         capabilities: { tools: {} },
         serverInfo: {
           name: "vibe2a-cli-mcp",
-          version: "0.1.0",
+          version: CLI_VERSION,
         },
       },
     };
