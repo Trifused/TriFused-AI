@@ -1,6 +1,7 @@
 {
   "name": "vibe2a",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "mcpName": "com.vibe2a/vibe2a",
   "description": "Vibe2A by TriFused CLI and MCP server — grade live websites for SEO, security, performance, and AI readiness",
   "license": "MIT",
   "type": "module",
@@ -28,6 +29,11 @@
     "cli"
   ],
   "homepage": "https://vibe2a.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Trifused/TriFused-AI.git",
+    "directory": "lib/vibe2a-cli"
+  },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js",
     "prepublishOnly": "pnpm run build",

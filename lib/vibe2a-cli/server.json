@@ -1,0 +1,53 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.vibe2a/vibe2a",
+  "title": "Vibe2A Website Grader",
+  "description": "Grade any live website for SEO, security, performance and AI readiness, with fixes.",
+  "websiteUrl": "https://vibe2a.com",
+  "repository": {
+    "url": "https://github.com/Trifused/TriFused-AI",
+    "source": "github",
+    "subfolder": "lib/vibe2a-cli"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "vibe2a",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "VIBE2A_API_KEY",
+          "description": "Optional Vibe2A API key for higher rate limits",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://vibe2a.com/api/mcp",
+      "headers": [
+        {
+          "name": "X-API-Key",
+          "description": "Optional Vibe2A API key for higher rate limits",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

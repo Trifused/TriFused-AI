@@ -1,3 +1,4 @@
+import { CLI_VERSION } from "./version.js";
 export const DEFAULT_API_BASE = "https://vibe2a.com";
 
 export interface GradeIssue {
@@ -107,7 +108,7 @@ export async function gradeWebsite(options: GradeRequestOptions): Promise<GradeC
   const fetchFn = options.fetchImpl ?? fetch;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "User-Agent": "vibe2a-cli/0.1.0",
+    "User-Agent": `vibe2a-cli/${CLI_VERSION}`,
   };
   if (options.apiKey) {
     headers.Authorization = `Bearer ${options.apiKey}`;
@@ -180,7 +181,7 @@ export async function callRemoteMcpTool(options: {
   const fetchFn = options.fetchImpl ?? fetch;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "User-Agent": "vibe2a-cli/0.1.0",
+    "User-Agent": `vibe2a-cli/${CLI_VERSION}`,
   };
   if (options.apiKey) {
     headers.Authorization = `Bearer ${options.apiKey}`;
